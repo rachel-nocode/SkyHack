@@ -9,8 +9,10 @@ const STEEL = 0
 const WRAP = 1
 const DARK = 2
 const HOT = 3
+/** Chain links are drawn as copies, where slot 0 means "use this copy's own colour". */
+const LINK = 4
 
-export const WEAPON_COLORS = ['#aeb6bd', '#b7402c', '#1b1e22', '#ff4f9a'] as const
+export const WEAPON_COLORS = ['#aeb6bd', '#b7402c', '#1b1e22', '#ff4f9a', '#aeb6bd'] as const
 
 /** How far the business end is from the fist, in metres. */
 export const WEAPON_LENGTH: Record<WeaponId, number> = { pipe: 0.86, hammer: 0.84, chain: 1.55, blade: 0.98 }
@@ -57,11 +59,30 @@ function link(m: Modeler): void {
     const angle = (i / 12) * TAU
     return v(Math.cos(angle) * 0.032, 0, Math.sin(angle) * 0.058 - 0.055)
   })
-  m.paint(STEEL, 0.36, 0.9).tube(oval, 0.0125, 7, false)
+  m.paint(LINK, 0.36, 0.9).tube(oval, 0.0125, 7, false)
+}
+
+/** A coil of chain, for picking up. */
+export function drawCoil(m: Modeler): void {
+  for (let ring = 0; ring < 3; ring += 1) {
+    const radius = 0.3 - ring * 0.035
+    const count = 20 - ring * 2
+    for (let i = 0; i < count; i += 1) {
+      const angle = ((i + ring * 0.4) / count) * TAU
+      const spot: [number, number, number] = [(ring - 1) * 0.075 * Math.cos(angle * 2), Math.sin(angle) * radius, Math.cos(angle) * radius]
+      m.place(spot, [-angle + Math.PI / 2, 0, i % 2 ? Math.PI / 2 : 0.2], () => link(m))
+    }
+  }
+}
+
+const DRAW: Record<WeaponId, (m: Modeler) => void> = { pipe, hammer, blade, chain: link }
+
+export function drawWeapon(m: Modeler, id: WeaponId): void {
+  DRAW[id](m)
 }
 
 export function buildWeapon(id: WeaponId): THREE.BufferGeometry {
   const m = new Modeler()
-  ;({ pipe, hammer, blade, chain: link })[id](m)
+  drawWeapon(m, id)
   return m.build()
 }

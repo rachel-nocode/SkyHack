@@ -3,13 +3,13 @@ import { clamp, damp, smoothstep } from '../sim/math'
 import { moveLength, type WeaponId } from '../sim/moves'
 import type { Rider, Side } from '../sim/rider'
 import { curvatureAt } from '../sim/track'
-import { buildBike, bikeColors, EXHAUSTS, FRONT_AXLE, REAR_AXLE, STEER_AXIS, STEER_TOP, type BikeParts } from './bike-model'
+import { buildBike, bikeColors, FRONT_AXLE, REAR_AXLE, STEER_AXIS, STEER_TOP, type BikeParts } from './bike-model'
 import { buildBody, suitColors } from './body-model'
 import type { Look } from './cast'
 import { paintBikeLivery, paintSuitLivery } from './livery'
 import { createPaintMaterial, type PaintMaterial } from './materials'
 import { RiderPose, type PoseInput } from './pose'
-import { roadMatrix } from './ribbon'
+import { roadMatrix, roadSpot, type RoadSpot } from './ribbon'
 import { createAim, createJoints, createSkeleton, JOINTS, poseBones, type Aim, type Joints } from './skeleton'
 import { Streamers } from './streamers'
 import {
@@ -19,14 +19,20 @@ import { buildWeapon, CHAIN_LINKS, WEAPON_COLORS, WEAPON_LENGTH } from './weapon
 
 /** Models every racer shares. Only paint and body shape differ. */
 export interface Garage {
-  bike: BikeParts
+  /** Full detail for close by, simpler for far away. */
+  bikes: Record<Closeness, BikeParts>
+  detail: Record<Closeness, number>
   weapons: Record<WeaponId, THREE.BufferGeometry>
   weaponPaint: PaintMaterial
 }
 
-export function createGarage(detail: number): Garage {
+type Closeness = 'near' | 'far'
+
+export function createGarage(near: number): Garage {
+  const detail = { near, far: near * 0.42 }
   return {
-    bike: buildBike(detail),
+    detail,
+    bikes: { near: buildBike(detail.near), far: buildBike(detail.far) },
     weapons: { pipe: buildWeapon('pipe'), hammer: buildWeapon('hammer'), chain: buildWeapon('chain'), blade: buildWeapon('blade') },
     weaponPaint: createPaintMaterial(WEAPON_COLORS, { grime: 1, motion: 0 }),
   }
@@ -50,8 +56,17 @@ export interface Crash {
   overEdge: boolean
 }
 
+interface Wheel {
+  tyre: THREE.Mesh
+  spinner: THREE.Mesh
+  blur: THREE.Mesh
+  radius: number
+}
+
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const MAX_LEAN = 0.86
+/** Riders usually have the sun behind them, so they carry a little light of their own. */
+const FILL = 0.3
 
 /** One rider and bike, drawn from the race's numbers and thrown about when they crash. */
 export class Racer {
@@ -63,8 +78,9 @@ export class Racer {
   readonly joints: Joints = createJoints()
   readonly weaponTip = v()
   readonly weaponGrip = v()
-  readonly exhausts = [v(), v()]
   readonly look: Look
+  /** Where the rider's body is on the road. In a crash this leaves the bike behind. */
+  readonly spot: RoadSpot = { s: 0, x: 0, h: 0 }
   lean = 0
   crashed = false
   onImpact: (impact: Impact, bike: boolean) => void = () => {}
@@ -72,7 +88,11 @@ export class Racer {
   private readonly aim: Aim = createAim()
   private readonly bike = new THREE.Group()
   private readonly steering = new THREE.Group()
-  private readonly wheels: Array<{ spinner: THREE.Mesh; blur: THREE.Mesh; radius: number }>
+  private readonly wheels: Wheel[]
+  private readonly frame: THREE.Mesh
+  private readonly fork: THREE.Mesh
+  private readonly bodies: Record<Closeness, THREE.BufferGeometry>
+  private closeness: Closeness = 'near'
   private readonly body: THREE.SkinnedMesh
   private readonly bones: THREE.Matrix4[]
   private readonly bikePaint: PaintMaterial
@@ -96,22 +116,25 @@ export class Racer {
     this.look = look
     this.garage = garage
     const { livery, shape } = look
-    this.bikePaint = createPaintMaterial(bikeColors(livery.paint, livery.accent), { grime: 0.5, motion: 0, decal: 'bike' })
+    this.bikePaint = createPaintMaterial(bikeColors(livery.paint, livery.accent), { grime: 0.5, motion: 0, decal: 'bike', fill: FILL })
     this.bikePaint.paint.uDecal.value = paintBikeLivery(livery, canvasSize)
-    this.suitPaint = createPaintMaterial(suitColors(livery.paint, livery.accent, livery.suit), { grime: 0.6, motion: 0, decal: 'suit' })
+    this.suitPaint = createPaintMaterial(suitColors(livery.paint, livery.accent, livery.suit), { grime: 0.6, motion: 0, decal: 'suit', fill: FILL })
     this.suitPaint.paint.uDecal.value = paintSuitLivery(livery, canvasSize)
 
-    const { bike } = garage
+    const bike = garage.bikes.near
     this.bike.matrixAutoUpdate = false
-    this.bike.add(solid(bike.body, this.bikePaint), this.steering)
-    this.steering.add(solid(bike.steering, this.bikePaint))
+    this.frame = solid(bike.body, this.bikePaint)
+    this.fork = solid(bike.steering, this.bikePaint)
+    this.bike.add(this.frame, this.steering)
+    this.steering.add(this.fork)
     this.wheels = [
       this.addWheel(this.steering, bike.front, FRONT_AXLE), this.addWheel(this.bike, bike.rear, REAR_AXLE),
     ]
 
     const skeleton = createSkeleton()
     this.bones = skeleton.bones.map((bone) => bone.matrixWorld)
-    this.body = new THREE.SkinnedMesh(buildBody(shape), this.suitPaint)
+    this.bodies = { near: buildBody(shape, garage.detail.near), far: buildBody(shape, garage.detail.far) }
+    this.body = new THREE.SkinnedMesh(this.bodies.near, this.suitPaint)
     this.body.bind(skeleton, new THREE.Matrix4())
     this.body.frustumCulled = false
     this.body.castShadow = true
@@ -127,7 +150,27 @@ export class Racer {
     if (this.streamers) this.group.add(this.streamers.mesh)
   }
 
-  private addWheel(parent: THREE.Group, parts: BikeParts['front'], axle: THREE.Vector3) {
+  /** Swaps in simpler models, and drops the shadow, once a rider is small on screen. */
+  setDistance(metres: number): void {
+    const closeness: Closeness = metres > (this.closeness === 'near' ? 38 : 32) ? 'far' : 'near'
+    if (closeness === this.closeness) return
+    this.closeness = closeness
+    const { body, steering, front, rear } = this.garage.bikes[closeness]
+    this.frame.geometry = body
+    this.fork.geometry = steering
+    this.body.geometry = this.bodies[closeness]
+    this.wheels.forEach((wheel, i) => {
+      const parts = i === 0 ? front : rear
+      wheel.tyre.geometry = parts.tyre
+      wheel.spinner.geometry = parts.spokes
+      wheel.blur.geometry = parts.blur
+    })
+    this.group.traverse((child) => {
+      child.castShadow = closeness === 'near'
+    })
+  }
+
+  private addWheel(parent: THREE.Group, parts: BikeParts['front'], axle: THREE.Vector3): Wheel {
     const tyre = solid(parts.tyre, this.bikePaint)
     const spinner = solid(parts.spokes, this.bikePaint)
     const blur = solid(parts.blur, this.bikePaint)
@@ -135,7 +178,7 @@ export class Racer {
       mesh.position.copy(axle)
       parent.add(mesh)
     }
-    return { spinner, blur, radius: axle.y }
+    return { tyre, spinner, blur, radius: axle.y }
   }
 
   /** A white blink when hit. */
@@ -179,15 +222,16 @@ export class Racer {
   /** `dt` is race time, so slow motion slows the bodies too. */
   update(rider: Rider, context: RideContext, dt: number): void {
     this.flash = Math.max(0, this.flash - dt * 9)
-    const blink = rider.safe > 0 && !this.crashed ? 0.22 + 0.22 * Math.sin(context.time * 34) : 0
-    this.bikePaint.paint.uHurt.value = this.flash * 0.55 + blink
-    this.suitPaint.paint.uHurt.value = this.flash * 0.9 + blink
+    const blink = rider.safe > 0 && !this.crashed ? 0.1 + 0.1 * Math.sin(context.time * 34) : 0
+    this.bikePaint.paint.uHurt.value = this.flash * 0.18 + blink
+    this.suitPaint.paint.uHurt.value = this.flash * 0.42 + blink
     if (this.crashed) this.updateCrash(dt)
     else this.updateRide(rider, context, dt)
     poseBones(this.joints, this.aim, this.bones)
     this.updateWeapon(rider.weapon)
     this.updateStreamers(rider, context.time, dt)
-    this.exhausts.forEach((out, i) => out.copy(EXHAUSTS[i]).applyMatrix4(this.matrix))
+    if (this.crashed) roadSpot(this.ragdoll.middle(ALONG), this.ragdoll.s, this.spot)
+    else Object.assign(this.spot, { s: rider.s, x: rider.x, h: rider.h })
   }
 
   private updateCrash(dt: number): void {
@@ -338,7 +382,8 @@ export class Racer {
     this.suitPaint.paint.uDecal.value?.dispose()
     this.bikePaint.dispose()
     this.suitPaint.dispose()
-    this.body.geometry.dispose()
+    this.bodies.near.dispose()
+    this.bodies.far.dispose()
     this.chain.dispose()
     this.streamers?.dispose()
   }

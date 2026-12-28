@@ -169,7 +169,7 @@ void main() {
   color = mix(color, color * color * (3.0 - 2.0 * color), 0.22);
   color += (1.0 - smoothstep(0.0, 0.35, luma)) * vec3(-0.004, 0.0, 0.009);
 
-  color = mix(color, vec3(0.78, 0.05, 0.03) * (0.35 + luma), clamp(uHurtEdge * smoothstep(0.06, 0.5, corner) * 1.35, 0.0, 0.85));
+  color = mix(color, vec3(0.78, 0.05, 0.03) * (0.35 + luma), clamp(uHurtEdge * smoothstep(0.1, 0.62, corner) * 1.35, 0.0, 0.8));
   color = mix(color, vec3(1.0, 0.97, 0.93), uWhite);
   color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
   color += (noise(gl_FragCoord.xy + fract(uClock * 7.13) * 113.0) - 0.5) * 0.022;

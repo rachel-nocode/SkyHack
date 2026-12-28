@@ -87,10 +87,12 @@ export interface PaintOptions {
   /** 1 for things fixed to the world, 0 for things that ride along with the camera. */
   motion?: number
   decal?: keyof typeof DECALS
+  /** Soft light from the camera's side, so a model never turns into a silhouette. */
+  fill?: number
 }
 
 export function createPaintMaterial(
-  colors: readonly string[], { grime = 1, motion = 1, decal = 'none' }: PaintOptions = {},
+  colors: readonly string[], { grime = 1, motion = 1, decal = 'none', fill = 0 }: PaintOptions = {},
 ): PaintMaterial {
   const paint: PaintUniforms = {
     uSlots: {
@@ -100,7 +102,7 @@ export function createPaintMaterial(
     uHurt: { value: 0 },
     uDecal: { value: null },
   }
-  const material = withAir(new THREE.MeshStandardMaterial(), { key: `paint-${grime}-${decal}`, motion, extend: (shader) => {
+  const material = withAir(new THREE.MeshStandardMaterial(), { key: `paint-${grime}-${decal}-${fill}`, motion, extend: (shader) => {
     Object.assign(shader.uniforms, paint)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_HEADER}`)
@@ -119,6 +121,7 @@ export function createPaintMaterial(
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
       .replace('#include <emissivemap_fragment>', /* glsl */ `
         totalEmissiveRadiance += vPaint * vFinish.z * uShine + vec3(1.0, 0.85, 0.7) * uHurt;
+        ${fill > 0 ? `totalEmissiveRadiance += diffuseColor.rgb * (uHorizon * 0.75 + 0.12) * ${fill.toFixed(2)} * pow(max(dot(normal, normalize(vViewPosition)), 0.0), 1.5);` : ''}
       `)
   } }) as PaintMaterial
   material.paint = paint
@@ -145,7 +148,6 @@ export function createStructureMaterial(colors: readonly string[], concrete: THR
   material.customProgramCacheKey = () => 'structure'
   return material
 }
-
 
 /**
  * Blending for effects. The lens keeps its streak amounts in alpha, so effects may add

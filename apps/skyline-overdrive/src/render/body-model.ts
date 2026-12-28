@@ -87,7 +87,7 @@ function limb(m: Modeler, { from, bend, to, bones, radii, blend }: LimbShape, sl
     if (along < blend) return [above, upper, clamp01(0.5 + along / (blend * 2))]
     return [upper, lower, smoothstep(upperLength - blend, upperLength + blend, along)]
   })
-  const rings = (radii.length - 1) * 3
+  const rings = (radii.length - 1) * (m.detail < 0.6 ? 2 : 3)
   const curve = new THREE.CatmullRomCurve3(radii.map((r, i) => v(i, r, 0)))
   const path = Array.from({ length: rings + 1 }, (_, i) => root.clone().addScaledVector(axis, (i / rings) * total))
   m.paint(slot, 0.48, 0.02).tube(path, path.map((_, i) => curve.getPoint(i / rings).y), 16, true)
@@ -188,8 +188,8 @@ function shell(angle: number, height: number, grow = 0): THREE.Vector3 {
 
 function helmet(m: Modeler, crest: Crest): void {
   m.bind(BONE.head)
-  const rings = 18
-  const sides = 30
+  const rings = m.round(18)
+  const sides = m.round(30)
   const sheet = (from: number, to: number, low: number, high: number, rows: number, columns: number, grow: number) =>
     Array.from({ length: rows + 1 }, (_, i) =>
       Array.from({ length: columns + 1 }, (_, j) => shell(lerp(to, from, j / columns), lerp(low, high, i / rows), grow)))
@@ -270,8 +270,8 @@ const CRESTS: Record<Crest, (m: Modeler) => void> = {
   },
 }
 
-export function buildBody({ crest, bulk }: BodyShape): THREE.BufferGeometry {
-  const m = new Modeler()
+export function buildBody({ crest, bulk }: BodyShape, detail: number): THREE.BufferGeometry {
+  const m = new Modeler(detail)
   torso(m, bulk)
   for (const side of [1, -1] as const) {
     arm(m, side, bulk)

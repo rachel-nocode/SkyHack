@@ -51,6 +51,17 @@ export class Modeler {
   private readonly skinIndex: number[] = []
   private readonly skinWeight: number[] = []
   private skin: Skin | null = null
+  /** Scales how many sides round shapes get. Far-away copies are built with less. */
+  readonly detail: number
+
+  constructor(detail = 1) {
+    this.detail = detail
+  }
+
+  /** How many sides to really use for a shape that would like `sides`. */
+  round(sides: number): number {
+    return Math.max(Math.min(sides, 5), Math.round(sides * this.detail))
+  }
 
   paint(slot: number, rough = 0.4, metal = 0, glow = 0): this {
     this.surface = { slot, rough, metal, glow }
@@ -123,8 +134,9 @@ export class Modeler {
 
   /** Skins a body over a list of slices, front to back or back to front. */
   loft(slices: Slice[], sides = 20, caps = true): this {
+    const around = this.round(sides)
     const rows = slices.map((slice) =>
-      Array.from({ length: sides }, (_, j) => slicePoint(slice, (j / sides) * TAU)))
+      Array.from({ length: around }, (_, j) => slicePoint(slice, (j / around) * TAU)))
     // Keep faces pointing outwards whichever way the slices were listed.
     if (slices[slices.length - 1].z < slices[0].z) rows.reverse()
     return this.grid(rows, { loop: true, capStart: caps, capEnd: caps })
@@ -132,11 +144,12 @@ export class Modeler {
 
   tube(path: THREE.Vector3[], radius: number | number[], sides = 8, caps = true): this {
     const frames = pathFrames(path)
+    const around = this.round(sides)
     const rows = path.map((point, i) => {
       const r = typeof radius === 'number' ? radius : radius[i]
       const { side, up } = frames[i]
-      return Array.from({ length: sides }, (_, j) => {
-        const angle = (j / sides) * TAU
+      return Array.from({ length: around }, (_, j) => {
+        const angle = (j / around) * TAU
         return point.clone().addScaledVector(side, Math.cos(angle) * r).addScaledVector(up, Math.sin(angle) * r)
       })
     })
@@ -149,8 +162,9 @@ export class Modeler {
 
   /** Spins a profile of [radius, x] points around the X axis. For wheels, discs and cans. */
   spin(profile: Array<[number, number]>, sides = 28): this {
-    const rows = Array.from({ length: sides + 1 }, (_, i) => {
-      const angle = (i / sides) * TAU
+    const around = this.round(sides)
+    const rows = Array.from({ length: around + 1 }, (_, i) => {
+      const angle = (i / around) * TAU
       return profile.map(([r, x]) => v(x, Math.sin(angle) * r, Math.cos(angle) * r))
     })
     return this.grid(rows)
@@ -172,10 +186,12 @@ export class Modeler {
 
   ball(radius: number | [number, number, number], rings = 12, sides = 16): this {
     const [rx, ry, rz] = typeof radius === 'number' ? [radius, radius, radius] : radius
-    const rows = Array.from({ length: rings + 1 }, (_, i) => {
-      const lat = (i / rings - 0.5) * Math.PI
-      return Array.from({ length: sides }, (_, j) => {
-        const lon = (j / sides) * TAU
+    const up = this.round(rings)
+    const around = this.round(sides)
+    const rows = Array.from({ length: up + 1 }, (_, i) => {
+      const lat = (i / up - 0.5) * Math.PI
+      return Array.from({ length: around }, (_, j) => {
+        const lon = (j / around) * TAU
         return v(Math.cos(lat) * Math.cos(lon) * rx, Math.sin(lat) * ry, -Math.cos(lat) * Math.sin(lon) * rz)
       })
     })

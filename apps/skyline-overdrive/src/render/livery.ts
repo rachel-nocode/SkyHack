@@ -150,6 +150,16 @@ function finish(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   return texture
 }
 
+/** Whichever choice is easiest to read on a background. */
+function standOut(background: string, choices: string[]): string {
+  const base = new THREE.Color(background)
+  const apart = (hex: string) => {
+    const { r, g, b } = new THREE.Color(hex)
+    return Math.abs(Math.sqrt(r) - Math.sqrt(base.r)) + Math.abs(Math.sqrt(g) - Math.sqrt(base.g)) * 1.5 + Math.abs(Math.sqrt(b) - Math.sqrt(base.b)) * 0.6
+  }
+  return choices.reduce((best, choice) => (apart(choice) > apart(best) ? choice : best))
+}
+
 function blank(size: number): [HTMLCanvasElement, Pen] {
   const canvas = document.createElement('canvas')
   canvas.width = size
@@ -173,7 +183,7 @@ export function paintBikeLivery(livery: Livery, size: number): THREE.CanvasTextu
     PATTERNS[livery.pattern](pen, livery)
     letter(pen, livery.number, -0.22, 0.55, 0.24, livery.ink, right)
     letter(pen, livery.name, 0.68, 0.905, 0.055, livery.ink, right)
-    letter(pen, 'OVERDRIVE', -0.73, 0.86, 0.045, livery.ink, right)
+    letter(pen, 'OVERDRIVE', -0.68, 0.865, 0.033, livery.ink, right)
     pen.restore()
   }
   pen.save()
@@ -221,10 +231,10 @@ export function paintSuitLivery(livery: Livery, size: number): THREE.CanvasTextu
       pen.fillRect(side * 0.135 - 0.02, 0, 0.04, 0.9)
     }
     // Seen from behind, the rider's right is on the viewer's right.
-    if (front) letter(pen, 'OVERDRIVE', 0, 1.3, 0.045, livery.ink, true, 0)
+    if (front) letter(pen, 'OVERDRIVE', 0, 1.325, 0.027, livery.ink, true, 0)
     else {
       letter(pen, livery.name, 0, 1.345, 0.05, livery.ink, false, 0)
-      letter(pen, livery.number, 0, 1.17, 0.23, livery.paint, false, 0)
+      letter(pen, livery.number, 0, 1.17, 0.23, standOut(livery.suit, [livery.paint, livery.accent]), false, 0)
     }
     pen.restore()
   }

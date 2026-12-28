@@ -36,6 +36,28 @@ export function roadPoint(s: number, x: number, h: number, out = new THREE.Vecto
   )
 }
 
+export interface RoadSpot {
+  s: number
+  x: number
+  h: number
+}
+
+/** The other way round: finds where on the road a world point is, starting from a nearby guess. */
+export function roadSpot(point: THREE.Vector3, guess: number, out: RoadSpot): RoadSpot {
+  out.s = guess
+  for (let pass = 0; pass < 2; pass += 1) {
+    const { position, forward } = frameAt(out.s, frame)
+    out.s += (point.x - position.x) * forward.x + (point.y - position.y) * forward.y + (point.z - position.z) * forward.z
+  }
+  const { position, right: r, up: u } = frameAt(out.s, frame)
+  const dx = point.x - position.x
+  const dy = point.y - position.y
+  const dz = point.z - position.z
+  out.x = dx * r.x + dy * r.y + dz * r.z
+  out.h = dx * u.x + dy * u.y + dz * u.z
+  return out
+}
+
 export interface SweepPart {
   /** Outline across the road, as [x, h] pairs. Left to right gives an upward face. */
   outline: ReadonlyArray<readonly [number, number]>

@@ -39,17 +39,17 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const slices = (rows: Array<[z: number, y: number, halfWidth: number, halfHeight: number]>, square: number, taper = 0): Slice[] =>
   rows.map(([z, y, halfWidth, halfHeight]) => ({ z, y, halfWidth, halfHeight, square, taper }))
 
-function wheel(radius: number, width: number, front: boolean, sides: number): THREE.BufferGeometry {
-  const m = new Modeler()
+function wheel(radius: number, width: number, front: boolean, detail: number): THREE.BufferGeometry {
+  const m = new Modeler(detail)
   const w = width / 2
   // Tyre: a round crown for leaning on, then the sidewall down to the rim.
   const crown = Array.from({ length: 9 }, (_, i): [number, number] => {
     const angle = (i / 8 - 0.5) * 2.5
     return [radius - 0.055 + Math.cos(angle) * 0.055, Math.sin(angle) * w]
   })
-  m.paint(RUBBER, 0.78, 0).spin([[radius * 0.7, -w * 0.7], [radius * 0.78, -w * 0.98], ...crown, [radius * 0.78, w * 0.98], [radius * 0.7, w * 0.7]], sides)
+  m.paint(RUBBER, 0.78, 0).spin([[radius * 0.7, -w * 0.7], [radius * 0.78, -w * 0.98], ...crown, [radius * 0.78, w * 0.98], [radius * 0.7, w * 0.7]], 36)
   const rim = radius * 0.72
-  m.paint(ACCENT, 0.32, 0.55).spin([[rim, -w * 0.72], [rim + 0.012, -w * 0.6], [rim - 0.022, -w * 0.36], [rim - 0.022, w * 0.36], [rim + 0.012, w * 0.6], [rim, w * 0.72]], sides)
+  m.paint(ACCENT, 0.32, 0.55).spin([[rim, -w * 0.72], [rim + 0.012, -w * 0.6], [rim - 0.022, -w * 0.36], [rim - 0.022, w * 0.36], [rim + 0.012, w * 0.6], [rim, w * 0.72]], 36)
   m.paint(STEEL, 0.4, 0.85).spin([[0.001, -w * 0.85], [0.045, -w * 0.85], [0.05, -w * 0.5], [0.05, w * 0.5], [0.045, w * 0.85], [0.001, w * 0.85]], 14)
   // Brake discs.
   const disc = front ? 0.155 : 0.11
@@ -103,8 +103,8 @@ function onNose(low: [Point, Point], high: [Point, Point], lift: number): THREE.
 }
 
 /** The part of a wheel you can see turning: five split spokes and the tread. */
-function spokes(radius: number, width: number): THREE.BufferGeometry {
-  const m = new Modeler()
+function spokes(radius: number, width: number, detail: number): THREE.BufferGeometry {
+  const m = new Modeler(detail)
   const w = width / 2
   const rim = radius * 0.72
   for (let i = 0; i < 5; i += 1) {
@@ -125,8 +125,8 @@ function spokes(radius: number, width: number): THREE.BufferGeometry {
 }
 
 /** Stands in for the spokes when they turn too fast to see. */
-function spokeBlur(radius: number): THREE.BufferGeometry {
-  const m = new Modeler()
+function spokeBlur(radius: number, detail: number): THREE.BufferGeometry {
+  const m = new Modeler(detail)
   const rim = radius * 0.72
   m.paint(RUBBER, 0.5, 0.75)
   m.spin([[0.04, 0.012], [rim * 0.6, 0.016], [rim - 0.01, 0.008]], 30)
@@ -135,12 +135,12 @@ function spokeBlur(radius: number): THREE.BufferGeometry {
 }
 
 /** Everything that turns with the handlebars, drawn around the front axle's resting place. */
-function steering(sides: number): THREE.BufferGeometry {
-  const m = new Modeler()
+function steering(detail: number): THREE.BufferGeometry {
+  const m = new Modeler(detail)
   m.mirror(() => {
     // Gold upside-down forks.
-    m.paint(STEEL, 0.2, 1).rod([0.1, 0.3, -0.71], [0.1, 0.56, -0.584], 0.021, sides)
-    m.paint(GOLD, 0.3, 0.9).rod([0.1, 0.52, -0.604], [0.1, 0.93, -0.405], 0.029, sides)
+    m.paint(STEEL, 0.2, 1).rod([0.1, 0.3, -0.71], [0.1, 0.56, -0.584], 0.021, 12)
+    m.paint(GOLD, 0.3, 0.9).rod([0.1, 0.52, -0.604], [0.1, 0.93, -0.405], 0.029, 12)
     m.paint(STEEL, 0.35, 0.85).move(0.1, 0.3, -0.7, () => m.box(0.05, 0.09, 0.075))
     m.paint(GOLD, 0.35, 0.8).place([0.083, 0.4, -0.58], [-0.5, 0, 0], () => m.box(0.05, 0.12, 0.05))
     // Clip-on bars, grips and levers.
@@ -236,7 +236,7 @@ function swingarm(m: Modeler): void {
   m.grid(arc.map((row) => row.map((p) => p.clone().lerp(REAR_AXLE, 0.02))).reverse())
 }
 
-function bodywork(m: Modeler, sides: number): void {
+function bodywork(m: Modeler): void {
   // Tank: broad shoulders at the front, cut away for the knees.
   m.paint(PAINT, 0.18, 0.2)
   m.loft([
@@ -247,12 +247,12 @@ function bodywork(m: Modeler, sides: number): void {
     { z: -0.02, y: 0.87, halfWidth: 0.14, halfHeight: 0.105, square: 3.2, taper: 0.26 },
     { z: 0.08, y: 0.84, halfWidth: 0.105, halfHeight: 0.07, square: 3, taper: 0.1 },
     { z: 0.14, y: 0.815, halfWidth: 0.09, halfHeight: 0.045, square: 2.6 },
-  ], sides + 4)
+  ], 24)
   m.paint(STEEL, 0.25, 0.95).place([0, 1.036, -0.19], [-0.02, 0, Math.PI / 2], () => m.spin([[0.001, 0.008], [0.03, 0.007], [0.034, -0.004]], 16))
 
   // Nose cowl: a low, sharp beak.
   m.paint(PAINT, 0.18, 0.2)
-  m.loft(NOSE, sides + 8)
+  m.loft(NOSE, 28)
   // Smoked screen.
   m.paint(RUBBER, 0.06, 0.55)
   const screen = Array.from({ length: 6 }, (_, i) => {
@@ -284,8 +284,9 @@ function bodywork(m: Modeler, sides: number): void {
       [[0.175, 0.68, -0.13], [0.2, 0.56, -0.02], [0.208, 0.44, 0.08], [0.19, 0.32, 0.14], [0.13, 0.21, 0.19]],
     ]
     const shell = rows.map((row) => row.map(([x, y, z]) => v(x, y, z)))
-    m.grid(smooth(shell).reverse())
-    m.paint(RUBBER, 0.7, 0).grid(smooth(shell.map((row) => row.map((p) => p.clone().add(v(-0.012, 0, 0))))))
+    const steps = m.detail < 0.6 ? 1 : 3
+    m.grid(smooth(shell, steps).reverse())
+    m.paint(RUBBER, 0.7, 0).grid(smooth(shell.map((row) => row.map((p) => p.clone().add(v(-0.012, 0, 0)))), 1))
   })
   m.paint(RUBBER, 0.5, 0.2).loft(slices([[-0.33, 0.27, 0.13, 0.03], [-0.15, 0.2, 0.15, 0.03], [0.05, 0.19, 0.145, 0.03], [0.22, 0.22, 0.11, 0.03]], 3), 14)
 
@@ -297,7 +298,7 @@ function bodywork(m: Modeler, sides: number): void {
     { z: 0.66, y: 0.9, halfWidth: 0.135, halfHeight: 0.075, square: 3.6, taper: 0.34 },
     { z: 0.84, y: 0.94, halfWidth: 0.112, halfHeight: 0.048, square: 3.4, taper: 0.3 },
     { z: 1.0, y: 0.968, halfWidth: 0.082, halfHeight: 0.02, square: 3 },
-  ], sides + 4)
+  ], 24)
   m.paint(RUBBER, 0.6, 0.2).loft(slices([[0.42, 0.745, 0.1, 0.03], [0.7, 0.8, 0.1, 0.035], [0.95, 0.88, 0.075, 0.03]], 3), 14)
   m.mirror(() => {
     for (let i = 0; i < 3; i += 1) m.place([0.121 - i * 0.006, 0.878 + i * 0.012, 0.66 + i * 0.07], [0.5, 0, 0], () => m.box(0.02, 0.008, 0.06))
@@ -315,9 +316,9 @@ function bodywork(m: Modeler, sides: number): void {
   })
 }
 
-/** Doubles the rows and columns of a rough shell with soft curves through every point. */
-function smooth(rows: THREE.Vector3[][]): THREE.Vector3[][] {
-  const refine = (points: THREE.Vector3[]) => new THREE.CatmullRomCurve3(points).getPoints((points.length - 1) * 3)
+/** Adds rows and columns to a rough shell, with soft curves through every point. */
+function smooth(rows: THREE.Vector3[][], steps: number): THREE.Vector3[][] {
+  const refine = (points: THREE.Vector3[]) => new THREE.CatmullRomCurve3(points).getPoints((points.length - 1) * steps)
   const wide = rows.map(refine)
   const columns = wide[0].map((_, j) => refine(wide.map((row) => row[j])))
   return columns[0].map((_, i) => columns.map((column) => column[i]))
@@ -336,20 +337,20 @@ export interface BikeParts {
   rear: WheelParts
 }
 
+/** `detail` of 1 is for close-ups. Below that, everything round gets fewer sides. */
 export function buildBike(detail: number): BikeParts {
-  const sides = Math.round(20 * detail)
-  const m = new Modeler()
+  const m = new Modeler(detail)
   engine(m)
   swingarm(m)
-  bodywork(m, sides)
+  bodywork(m)
   const wheelParts = (radius: number, width: number, front: boolean): WheelParts => ({
-    tyre: wheel(radius, width, front, Math.round(36 * detail)),
-    spokes: spokes(radius, width),
-    blur: spokeBlur(radius),
+    tyre: wheel(radius, width, front, detail),
+    spokes: spokes(radius, width, detail),
+    blur: spokeBlur(radius, detail),
   })
   return {
     body: m.build(),
-    steering: steering(Math.max(6, Math.round(12 * detail))),
+    steering: steering(detail),
     front: wheelParts(0.3, 0.12, true),
     rear: wheelParts(0.318, 0.19, false),
   }
