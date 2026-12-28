@@ -1,0 +1,291 @@
+import * as THREE from 'three'
+import { GAP, PAD_HALF_WIDTH, PAD_LENGTH, PADS, RAMPS, ROAD_HALF_WIDTH, TRACK_LENGTH } from '../sim/track'
+import { air, AIR_FUNCTIONS, AIR_UNIFORMS, withAir } from './atmosphere'
+import type { BakedTextures } from './bake'
+import { eachChunk, roadPoint, sweep, type SweepPart } from './ribbon'
+
+const EDGE = ROAD_HALF_WIDTH
+/** Palette slots used by the roadside structure material. */
+export const STRUCTURE_COLORS = [
+  '#a39c94', // 0 concrete
+  '#24282f', // 1 dark steel
+  '#8d959e', // 2 light steel
+  '#f0a92b', // 3 warning amber
+  '#c23a2c', // 4 signal red
+  '#ffd9a0', // 5 warm lamp
+  '#e9eef2', // 6 white paint
+  '#59d0ff', // 7 cool lamp
+] as const
+
+function deckMaterial(textures: BakedTextures): THREE.Material {
+  const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 })
+  return withAir(material, 'deck', (shader) => {
+    shader.uniforms.uAsphalt = { value: textures.asphalt }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vRoad;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad = vec2(uv.x - EDGE_X, uv.y);'.replace('EDGE_X', EDGE.toFixed(2)))
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', /* glsl */ `
+        #include <common>
+        varying vec2 vRoad;
+        uniform sampler2D uAsphalt;
+        float band(float x, float at, float half, float soft) {
+          return smoothstep(half + soft, half - soft, abs(x - at));
+        }
+        vec4 roadTex;
+        float roadPaint;
+        float roadPool;
+      `)
+      .replace('#include <map_fragment>', /* glsl */ `
+        vec2 soft = fwidth(vRoad) * 0.75 + 0.004;
+        vec4 nearTex = texture2D(uAsphalt, vRoad / 5.0);
+        vec4 wideTex = texture2D(uAsphalt, vRoad.yx / 23.0 + 0.31);
+        roadTex = vec4(nearTex.rg, mix(nearTex.ba, wideTex.ba, 0.45));
+        vec4 blot = texture2D(uNoise, vRoad * vec2(0.045, 0.012));
+
+        // Four lanes, darkened where tyres run, with resurfaced strips and expansion joints.
+        float lane = abs(fract((vRoad.x + 7.2) / 3.6) - 0.5) * 3.6;
+        float rubber = band(lane, 0.78, 0.34, 0.3) * step(abs(vRoad.x), 7.2);
+        float patchId = floor(vRoad.y / 37.0);
+        float patched = step(0.62, fract(sin(patchId * 91.7) * 437.5)) *
+          band(vRoad.x, (floor(fract(sin(patchId * 17.3) * 91.3) * 4.0) - 1.5) * 3.6, 1.7, soft.x) *
+          band(fract(vRoad.y / 37.0), 0.5, 0.34, soft.y / 37.0);
+        float joint = band(mod(vRoad.y, 40.0), 20.0, 0.11, soft.y);
+        float asphalt = (roadTex.a * 0.13 + 0.035) * (1.0 - rubber * 0.28) * (1.0 - patched * 0.42);
+        vec3 tone = asphalt * vec3(1.0, 0.985, 1.02);
+
+        float dash = band(mod(vRoad.y, 12.0), 6.0, 2.1, soft.y);
+        float lines = (band(abs(vRoad.x), 3.6, 0.075, soft.x) + band(vRoad.x, 0.0, 0.075, soft.x)) * dash;
+        lines += band(abs(vRoad.x), 7.35, 0.09, soft.x);
+        float scuffed = smoothstep(0.18, 0.62, roadTex.a + blot.b * 0.35);
+        roadPaint = clamp(lines, 0.0, 1.0) * scuffed;
+        tone = mix(tone, vec3(0.62, 0.61, 0.58), roadPaint * 0.9);
+        tone = mix(tone, vec3(0.035), joint);
+
+        // Water settles in the low spots. More of it in the storm and after.
+        float low = blot.a * 0.62 + (1.0 - roadTex.a) * 0.16 + blot.r * 0.22;
+        float level = mix(0.86, 0.36, uWet);
+        roadPool = smoothstep(level, level + 0.13, low) * smoothstep(EDGE_X, EDGE_X - 0.5, abs(vRoad.x));
+        tone *= mix(1.0, 0.45, max(roadPool, uWet * 0.55));
+        diffuseColor.rgb = tone;
+      `.replaceAll('EDGE_X', EDGE.toFixed(2)))
+      .replace('#include <roughnessmap_fragment>', /* glsl */ `
+        float dry = mix(roadTex.b * 0.92, 0.5, roadPaint * 0.6);
+        dry = mix(dry, dry * 0.52, uWet);
+        float roughnessFactor = mix(dry, 0.045, roadPool);
+      `)
+      .replace('#include <normal_fragment_maps>', /* glsl */ `
+        {
+          vec3 tangentX = normalize(dFdx(vWorld));
+          vec3 alongRoad = normalize(cross(normal, (viewMatrix * vec4(tangentX, 0.0)).xyz));
+          vec3 acrossRoad = normalize(cross(alongRoad, normal));
+          vec2 tilt = (roadTex.rg * 2.0 - 1.0) * (1.0 - roadPool) * 0.55;
+          if (uStorm > 0.02) {
+            // Rain rings on standing water.
+            vec2 cell = floor(vRoad * 2.6);
+            vec2 local = fract(vRoad * 2.6) - 0.5;
+            float seed = fract(sin(dot(cell, vec2(12.98, 78.23))) * 43758.5);
+            float age = fract(uTime * 1.7 + seed);
+            float ring = sin((length(local) - age * 0.5) * 40.0) * smoothstep(0.08, 0.0, abs(length(local) - age * 0.5));
+            tilt += normalize(local + 1e-4) * ring * (1.0 - age) * 0.35 * uStorm;
+          }
+          normal = normalize(normal + acrossRoad * tilt.x + alongRoad * tilt.y);
+        }
+      `)
+  })
+}
+
+/** Light strip along both barriers. Colour and rhythm follow the time of day. */
+function stripMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: air,
+    toneMapped: false,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      varying vec2 vRoad;
+      void main() {
+        vRoad = uv;
+        vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec3 vWorld;
+      varying vec2 vRoad;
+      ${AIR_UNIFORMS}
+      ${AIR_FUNCTIONS}
+      void main() {
+        vec3 day = vec3(1.0, 0.46, 0.14);
+        vec3 gale = vec3(1.0, 0.72, 0.28);
+        vec3 dark = mix(vec3(0.12, 0.72, 1.0), vec3(1.0, 0.16, 0.42), smoothstep(3700.0, 4300.0, vRoad.y));
+        vec3 hue = mix(mix(day, gale, uStorm), dark, smoothstep(0.6, 1.0, uNight));
+        float chase = smoothstep(0.55, 1.0, fract(vRoad.y / 26.0 - uTime * 1.6));
+        float cells = smoothstep(0.02, 0.08, abs(fract(vRoad.y / 2.0) - 0.5));
+        float power = mix(0.8, 2.4, max(uNight, uStorm * 0.8)) * (0.55 + chase * 1.1) * cells;
+        gl_FragColor = vec4(throughAir(hue * power, vWorld, cameraPosition), 1.0);
+      }
+    `,
+  })
+}
+
+/** Arrows that race forward over the boost pads and up the ramps. */
+function arrowMaterial(hue: string): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...air, uHue: { value: new THREE.Color(hue) } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      void main() {
+        vUv = uv;
+        vWorld = position;
+        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      uniform vec3 uHue;
+      ${AIR_UNIFORMS}
+      void main() {
+        float across = abs(vUv.x - 0.5) * 2.0;
+        float arrow = fract(vUv.y * 4.0 + across * 0.55 - uTime * 2.6);
+        float shape = smoothstep(0.42, 0.5, arrow) * smoothstep(1.0, 0.92, arrow);
+        float edge = smoothstep(0.88, 0.94, across) * 0.7;
+        float fade = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+        float haze = exp(-pow(length(vWorld - cameraPosition) * uFog, 1.25));
+        gl_FragColor = vec4(uHue * (shape * 1.7 + edge + 0.10) * fade * haze, 1.0);
+      }
+    `,
+  })
+}
+
+function patchOnRoad(from: number, length: number, x: number, halfWidth: number, rise: (t: number) => number): THREE.BufferGeometry {
+  const rows = 8
+  const positions: number[] = []
+  const uvs: number[] = []
+  const index: number[] = []
+  for (let i = 0; i <= rows; i += 1) {
+    const t = i / rows
+    for (const side of [-1, 1]) {
+      const point = roadPoint(from + length * t, x + side * halfWidth, rise(t))
+      positions.push(point.x, point.y, point.z)
+      uvs.push(side * 0.5 + 0.5, t)
+    }
+    if (i < rows) {
+      const a = i * 2
+      index.push(a, a + 1, a + 3, a, a + 3, a + 2)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(index)
+  return geometry
+}
+
+const DECK: SweepPart[] = [{ outline: [[-EDGE, 0], [EDGE, 0]] }]
+
+const CONCRETE = [0, 0.86, 0, 0] as const
+const DARK_STEEL = [1, 0.42, 0.8, 0] as const
+const LIGHT_STEEL = [2, 0.34, 0.9, 0] as const
+
+/** Barriers, rails and the box girder that holds the road up. */
+const SHELL: SweepPart[] = [
+  { surface: CONCRETE, outline: [[EDGE, 0], [EDGE + 0.16, 0.22], [EDGE + 0.24, 0.62], [EDGE + 0.52, 0.62], [EDGE + 0.6, -0.1]] },
+  { surface: CONCRETE, outline: [[-EDGE - 0.6, -0.1], [-EDGE - 0.52, 0.62], [-EDGE - 0.24, 0.62], [-EDGE - 0.16, 0.22], [-EDGE, 0]] },
+  { surface: LIGHT_STEEL, outline: [[EDGE + 0.32, 0.96], [EDGE + 0.32, 1.06], [EDGE + 0.46, 1.06], [EDGE + 0.46, 0.96], [EDGE + 0.32, 0.96]] },
+  { surface: LIGHT_STEEL, outline: [[-EDGE - 0.46, 0.96], [-EDGE - 0.46, 1.06], [-EDGE - 0.32, 1.06], [-EDGE - 0.32, 0.96], [-EDGE - 0.46, 0.96]] },
+  {
+    surface: CONCRETE,
+    outline: [
+      [EDGE + 0.6, -0.1], [EDGE + 0.6, -0.5], [EDGE - 1.6, -0.95], [EDGE - 3, -2.6], [-EDGE + 3, -2.6], [-EDGE + 1.6, -0.95],
+      [-EDGE - 0.6, -0.5], [-EDGE - 0.6, -0.1],
+    ],
+  },
+  { surface: DARK_STEEL, outline: [[EDGE - 3.2, -2.62], [EDGE - 3.6, -2.95], [EDGE - 4.2, -2.62]] },
+  { surface: DARK_STEEL, outline: [[-EDGE + 4.2, -2.62], [-EDGE + 3.6, -2.95], [-EDGE + 3.2, -2.62]] },
+]
+
+const STRIP: SweepPart[] = [
+  { outline: [[EDGE + 0.225, 0.5], [EDGE + 0.235, 0.6]] },
+  { outline: [[-EDGE - 0.235, 0.6], [-EDGE - 0.225, 0.5]] },
+]
+
+export interface Road {
+  group: THREE.Group
+  dispose: () => void
+}
+
+export function createRoad(textures: BakedTextures, structure: THREE.Material): Road {
+  const group = new THREE.Group()
+  const deck = deckMaterial(textures)
+  const strip = stripMaterial()
+  const padArrows = arrowMaterial('#39c6ff')
+  const rampArrows = arrowMaterial('#ff9a2e')
+  const geometries: THREE.BufferGeometry[] = []
+
+  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, shadows: { cast?: boolean; receive?: boolean } = {}) => {
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.castShadow = shadows.cast ?? false
+    mesh.receiveShadow = shadows.receive ?? false
+    geometries.push(geometry)
+    group.add(mesh)
+    return mesh
+  }
+
+  eachChunk(100, (from, to) => {
+    for (const [a, b] of aroundGap(from, to)) {
+      add(sweep(DECK, a, b, 4), deck, { receive: true })
+      add(sweep(SHELL, a, b, 5), structure, { cast: true, receive: true })
+      add(sweep(STRIP, a, b, 5), strip)
+    }
+  })
+
+  for (const pad of PADS) {
+    const mesh = add(patchOnRoad(pad.s, PAD_LENGTH, pad.x, PAD_HALF_WIDTH, () => 0.03), padArrows)
+    mesh.renderOrder = 6
+  }
+  for (const ramp of RAMPS) {
+    const half = Math.min(ramp.halfWidth, EDGE - 0.1)
+    const mesh = add(patchOnRoad(ramp.from, ramp.length, ramp.x, half, (t) => t * ramp.height + 0.05), rampArrows)
+    mesh.renderOrder = 6
+  }
+  const finish = add(patchOnRoad(TRACK_LENGTH - 2, 4, 0, EDGE, () => 0.02), chequerMaterial())
+  finish.renderOrder = 6
+
+  return {
+    group,
+    dispose: () => {
+      geometries.forEach((geometry) => geometry.dispose())
+      for (const material of [deck, strip, padArrows, rampArrows]) material.dispose()
+    },
+  }
+}
+
+function chequerMaterial(): THREE.Material {
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })
+  return withAir(material, 'chequer', (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vCheck;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCheck = uv;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vCheck;')
+      .replace('#include <map_fragment>', /* glsl */ `
+        vec2 q = floor(vCheck * vec2(20.0, 4.0));
+        diffuseColor.rgb = vec3(mix(0.03, 0.85, mod(q.x + q.y, 2.0)));
+      `)
+  })
+}
+
+/** Splits a stretch of road so nothing is built across the broken bridge. */
+function aroundGap(from: number, to: number): Array<[number, number]> {
+  if (to <= GAP.from || from >= GAP.to) return [[from, to]]
+  const pieces: Array<[number, number]> = []
+  if (from < GAP.from) pieces.push([from, GAP.from])
+  if (to > GAP.to) pieces.push([GAP.to, to])
+  return pieces
+}
