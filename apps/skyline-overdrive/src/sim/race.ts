@@ -96,6 +96,8 @@ export class Race {
   topSpeed = 0
   place = FIELD_SIZE
   stats: RaceStats | null = null
+  /** How fast race time is running against real time. Below 1 in slow motion. */
+  pace = 1
 
   private readonly rng: Rng
   private events: RaceEvent[] = []
@@ -126,7 +128,8 @@ export class Race {
     this.input = input
     if (input.strike) this.buffered = { kind: 'strike', age: 0 }
     if (input.kick) this.buffered = { kind: 'kick', age: 0 }
-    let remaining = realDt * this.slow.tick(realDt)
+    this.pace = this.slow.tick(realDt)
+    let remaining = realDt * this.pace
     while (remaining > 1e-6) {
       const dt = Math.min(remaining, MAX_STEP)
       this.advance(dt)

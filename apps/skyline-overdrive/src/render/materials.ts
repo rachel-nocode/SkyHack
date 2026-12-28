@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { withAir } from './atmosphere'
+import { SIDE_VIEW, TOP_VIEW } from './livery'
 
 /**
  * One material for every solid model. Colour, roughness, metal and glow are stored per corner
@@ -14,6 +15,7 @@ export interface PaintUniforms {
   uShine: { value: number }
   /** Whitens the model for a blink when it gets hit. */
   uHurt: { value: number }
+  uDecal: { value: THREE.Texture | null }
 }
 
 export interface PaintMaterial extends THREE.MeshStandardMaterial {
@@ -29,6 +31,8 @@ uniform vec3 uSlots[${PALETTE_SIZE}];
 varying vec3 vPaint;
 varying vec3 vFinish;
 varying vec3 vLocal;
+varying vec3 vFacing;
+flat varying int vSlot;
 `
 
 const VERTEX_BODY = /* glsl */ `
@@ -40,25 +44,63 @@ vPaint = uSlots[slot];
 #endif
 vFinish = surface.yzw;
 vLocal = position;
+vFacing = normal;
+vSlot = slot;
 `
 
 const FRAGMENT_HEADER = /* glsl */ `
 uniform float uShine;
 uniform float uHurt;
+uniform sampler2D uDecal;
 varying vec3 vPaint;
 varying vec3 vFinish;
 varying vec3 vLocal;
+varying vec3 vFacing;
+flat varying int vSlot;
 `
 
-export function createPaintMaterial(colors: readonly string[], { grime = 1, motion = 1 } = {}): PaintMaterial {
+/** Where on the painted canvas each kind of model looks up its graphics. */
+const DECALS = {
+  none: '',
+  bike: /* glsl */ `
+    if (vSlot == 0) {
+      float along = (vLocal.z - (${SIDE_VIEW.fromZ.toFixed(3)})) / ${(SIDE_VIEW.toZ - SIDE_VIEW.fromZ).toFixed(3)};
+      float up = clamp((vLocal.y - ${SIDE_VIEW.fromY.toFixed(3)}) / ${(SIDE_VIEW.toY - SIDE_VIEW.fromY).toFixed(3)}, 0.004, 0.996);
+      vec2 side = vec2(along, vLocal.x < 0.0 ? 0.75 + up * 0.25 : 0.5 + up * 0.25);
+      vec2 top = vec2(along, 0.25 - clamp(vLocal.x / ${TOP_VIEW.toFixed(3)}, -0.99, 0.99) * 0.25);
+      vec4 art = vFacing.y > 0.72 ? texture2D(uDecal, top) : texture2D(uDecal, side);
+      diffuseColor.rgb = mix(diffuseColor.rgb, art.rgb * (1.0 + wear), art.a);
+    }
+  `,
+  suit: /* glsl */ `
+    if (vSlot == 2) {
+      float across = clamp(vLocal.x, -0.49, 0.49);
+      vec2 at = vec2((vFacing.z > 0.0 ? 0.25 : 0.75) + across * 0.5, vLocal.y * 0.5);
+      vec4 art = texture2D(uDecal, at);
+      diffuseColor.rgb = mix(diffuseColor.rgb, art.rgb * (1.0 + wear), art.a);
+    }
+  `,
+} as const
+
+export interface PaintOptions {
+  grime?: number
+  /** 1 for things fixed to the world, 0 for things that ride along with the camera. */
+  motion?: number
+  decal?: keyof typeof DECALS
+}
+
+export function createPaintMaterial(
+  colors: readonly string[], { grime = 1, motion = 1, decal = 'none' }: PaintOptions = {},
+): PaintMaterial {
   const paint: PaintUniforms = {
     uSlots: {
       value: Array.from({ length: PALETTE_SIZE }, (_, i) => new THREE.Color(colors[i] ?? '#808080')),
     },
     uShine: { value: 1 },
     uHurt: { value: 0 },
+    uDecal: { value: null },
   }
-  const material = withAir(new THREE.MeshStandardMaterial(), { key: `paint-${grime}`, motion, extend: (shader) => {
+  const material = withAir(new THREE.MeshStandardMaterial(), { key: `paint-${grime}-${decal}`, motion, extend: (shader) => {
     Object.assign(shader.uniforms, paint)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_HEADER}`)
@@ -69,6 +111,7 @@ export function createPaintMaterial(colors: readonly string[], { grime = 1, moti
         vec3 grit = texture2D(uNoise, vLocal.zy * 0.9 + vLocal.x * 0.37).rgb;
         float wear = (grit.r - 0.5) * 0.10 + (grit.b - 0.5) * 0.12;
         diffuseColor.rgb = vPaint * (1.0 + wear * ${grime.toFixed(2)});
+        ${DECALS[decal]}
       `)
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
         float roughnessFactor = clamp(vFinish.x + wear * 0.9 * ${grime.toFixed(2)} - uWet * 0.18, 0.05, 1.0);

@@ -34,6 +34,9 @@ export interface GridOptions {
   capEnd?: boolean
 }
 
+/** Picks two bones for a point, and how much the second one pulls (0 to 1). */
+export type Skin = (point: THREE.Vector3) => readonly [first: number, second: number, pull: number]
+
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
 export class Modeler {
@@ -45,9 +48,18 @@ export class Modeler {
   private normalMatrix = new THREE.Matrix3()
   private flipped = false
   private surface: Surface = { slot: 0, rough: 0.5, metal: 0, glow: 0 }
+  private readonly skinIndex: number[] = []
+  private readonly skinWeight: number[] = []
+  private skin: Skin | null = null
 
   paint(slot: number, rough = 0.4, metal = 0, glow = 0): this {
     this.surface = { slot, rough, metal, glow }
+    return this
+  }
+
+  /** Ties what is drawn next to bones. A body made this way bends at the joints. */
+  bind(skin: Skin | number): this {
+    this.skin = typeof skin === 'number' ? () => [skin, skin, 0] : skin
     return this
   }
 
@@ -213,6 +225,10 @@ export class Modeler {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3))
     geometry.setAttribute('surface', new THREE.Float32BufferAttribute(this.surfaces, 4))
+    if (this.skinIndex.length > 0) {
+      geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.skinIndex, 4))
+      geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.skinWeight, 4))
+    }
     geometry.setIndex(this.index)
     geometry.computeBoundingSphere()
     return geometry
@@ -231,6 +247,10 @@ export class Modeler {
     this.normals.push(n.x, n.y, n.z)
     const { slot, rough, metal, glow } = this.surface
     this.surfaces.push(slot, rough, metal, glow)
+    if (!this.skin) return
+    const [first, second, pull] = this.skin(p)
+    this.skinIndex.push(first, second, 0, 0)
+    this.skinWeight.push(1 - pull, pull, 0, 0)
   }
 
   private quad(a: number, b: number, c: number, d: number): void {

@@ -149,7 +149,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
             float age = fract(uTime * 1.7 + seed);
             float ring = sin((length(local) - age * 0.5) * 40.0) * smoothstep(0.08, 0.0, abs(length(local) - age * 0.5))
               * smoothstep(34.0, 8.0, length(vWorld - cameraPosition));
-            roadTilt += normalize(local + 1e-4) * ring * (1.0 - age) * 0.35 * uStorm;
+            roadTilt += normalize(local + 1e-4) * ring * (1.0 - age) * 0.12 * uStorm;
           }
           normal = normalize(normal + (viewMatrix * vec4(acrossRoad * roadTilt.x + alongRoad * roadTilt.y, 0.0)).xyz);
         }
