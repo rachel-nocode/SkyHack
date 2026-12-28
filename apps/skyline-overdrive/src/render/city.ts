@@ -25,7 +25,7 @@ interface TowerPlan extends Site {
 
 const BASE = CLOUD_TOP - 46
 
-class WallBuilder {
+export class WallBuilder {
   private readonly positions: number[] = []
   private readonly normals: number[] = []
   private readonly uvs: number[] = []
@@ -76,19 +76,19 @@ class WallBuilder {
 
 export function facadeMaterial(): THREE.Material {
   const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })
-  return withAir(material, 'facade', (shader) => {
+  return withAir(material, { key: 'facade', extend: (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', /* glsl */ `
         #include <common>
         attribute vec3 facade;
-        varying vec3 vFacade;
+        flat varying vec3 vFacade;
         varying vec2 vWall;
       `)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacade = facade;\nvWall = uv;')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', /* glsl */ `
         #include <common>
-        varying vec3 vFacade;
+        flat varying vec3 vFacade;
         varying vec2 vWall;
         float pick(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + vFacade.y * 41.7) * 43758.5453); }
         float pane(float x, float gap, float soft) {
@@ -100,7 +100,7 @@ export function facadeMaterial(): THREE.Material {
       .replace('#include <map_fragment>', /* glsl */ `
         int style = int(vFacade.x + 0.5);
         // Window size, frame thickness and frame colour for four kinds of building.
-        vec2 bay = style == 0 ? vec2(3.0, 3.6) : style == 1 ? vec2(9.0, 3.8) : style == 2 ? vec2(1.9, 11.0) : vec2(4.2, 4.2);
+        vec2 bay = style == 0 ? vec2(1.5, 3.3) : style == 1 ? vec2(5.0, 3.3) : style == 2 ? vec2(1.1, 6.6) : vec2(2.2, 3.3);
         vec2 frameSize = style == 0 ? vec2(0.045, 0.10) : style == 1 ? vec2(0.012, 0.27) : style == 2 ? vec2(0.24, 0.05) : vec2(0.2, 0.2);
         vec3 frameTone = style == 0 ? vec3(0.16, 0.18, 0.21) : style == 1 ? vec3(0.52, 0.48, 0.44) : style == 2 ? vec3(0.30, 0.25, 0.22) : vec3(0.56, 0.50, 0.45);
         frameTone *= 0.75 + vFacade.z * 0.5;
@@ -118,11 +118,12 @@ export function facadeMaterial(): THREE.Material {
         float grime = texture2D(uNoise, vWall * vec2(0.021, 0.006)).a;
         diffuseColor.rgb = mix(frameTone * (0.7 + grime * 0.6), glassTone, glassMask);
 
-        // Whole floors tend to be lit together, with odd rooms on or off.
-        float floorLit = step(0.52, pick(vec2(7.0, id.y)));
-        float roomLit = step(mix(0.9, 0.42, floorLit), pick(id));
+        // Rooms are a few windows wide. Whole floors tend to be lit together, with odd rooms on or off.
+        vec2 room = vec2(floor(id.x / (style == 1 ? 1.0 : 3.0)), id.y);
+        float floorLit = step(0.62, pick(vec2(7.0, id.y)));
+        float roomLit = step(mix(0.88, 0.46, floorLit), pick(room)) * (0.55 + 0.45 * step(0.12, pick(id + 2.0)));
         float dusk = mix(0.16, 1.0, max(uNight, uStorm * 0.8));
-        vec3 lampTone = mix(vec3(1.0, 0.62, 0.30), vec3(0.72, 0.86, 1.0), step(0.78, pick(id.yx + 11.0)));
+        vec3 lampTone = mix(vec3(1.0, 0.62, 0.30), vec3(0.72, 0.86, 1.0), step(0.78, pick(room.yx + 11.0)));
         float ceiling = mix(0.7, 0.55 + 0.9 * smoothstep(0.35, 0.95, local.y), detail);
         float lit = mix(0.33, roomLit, detail);
         roomLight = lampTone * lit * ceiling * glassMask * dusk * (0.55 + 0.7 * pick(id + 5.0));
@@ -130,7 +131,7 @@ export function facadeMaterial(): THREE.Material {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.82, 0.07 + 0.1 * pick(id + 9.0) * detail, glassMask);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(0.0, 0.88, glassMask);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += roomLight * 1.25;')
-  })
+  } })
 }
 
 function outline(plan: TowerPlan, sides: number, square: number, scale: number, twist: number, y: number): THREE.Vector3[] {
@@ -217,7 +218,7 @@ export interface City {
   dispose: () => void
 }
 
-export function createCity(structure: THREE.Material, density: number): City {
+export function createCity(structure: THREE.Material, wallMaterial: THREE.Material, density: number): City {
   const rng = new Rng(20260)
   const roadPoints = sampleRoad()
   const sites: Site[] = []
@@ -269,7 +270,6 @@ export function createCity(structure: THREE.Material, density: number): City {
   }
 
   const group = new THREE.Group()
-  const wallMaterial = facadeMaterial()
   const geometries: THREE.BufferGeometry[] = []
   for (const { walls, props } of sectors.values()) {
     for (const [geometry, material] of [[walls.build(), wallMaterial], [props.build(), structure]] as const) {
@@ -279,10 +279,7 @@ export function createCity(structure: THREE.Material, density: number): City {
   }
   return {
     group,
-    dispose: () => {
-      geometries.forEach((geometry) => geometry.dispose())
-      wallMaterial.dispose()
-    },
+    dispose: () => geometries.forEach((geometry) => geometry.dispose()),
   }
 }
 

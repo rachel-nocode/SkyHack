@@ -11,7 +11,7 @@ export const PALETTE_SIZE = 8
 export interface PaintUniforms {
   uSlots: { value: THREE.Color[] }
   /** Scales everything that glows. */
-  uGlow: { value: number }
+  uShine: { value: number }
   /** Whitens the model for a blink when it gets hit. */
   uHurt: { value: number }
 }
@@ -43,22 +43,22 @@ vLocal = position;
 `
 
 const FRAGMENT_HEADER = /* glsl */ `
-uniform float uGlow;
+uniform float uShine;
 uniform float uHurt;
 varying vec3 vPaint;
 varying vec3 vFinish;
 varying vec3 vLocal;
 `
 
-export function createPaintMaterial(colors: readonly string[], grime = 1): PaintMaterial {
+export function createPaintMaterial(colors: readonly string[], { grime = 1, motion = 1 } = {}): PaintMaterial {
   const paint: PaintUniforms = {
     uSlots: {
       value: Array.from({ length: PALETTE_SIZE }, (_, i) => new THREE.Color(colors[i] ?? '#808080')),
     },
-    uGlow: { value: 1 },
+    uShine: { value: 1 },
     uHurt: { value: 0 },
   }
-  const material = withAir(new THREE.MeshStandardMaterial(), `paint-${grime}`, (shader) => {
+  const material = withAir(new THREE.MeshStandardMaterial(), { key: `paint-${grime}`, motion, extend: (shader) => {
     Object.assign(shader.uniforms, paint)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_HEADER}`)
@@ -75,9 +75,9 @@ export function createPaintMaterial(colors: readonly string[], grime = 1): Paint
       `)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
       .replace('#include <emissivemap_fragment>', /* glsl */ `
-        totalEmissiveRadiance += vPaint * vFinish.z * uGlow + vec3(1.0, 0.85, 0.7) * uHurt;
+        totalEmissiveRadiance += vPaint * vFinish.z * uShine + vec3(1.0, 0.85, 0.7) * uHurt;
       `)
-  }) as PaintMaterial
+  } }) as PaintMaterial
   material.paint = paint
   return material
 }
@@ -90,7 +90,7 @@ export function createStructureMaterial(colors: readonly string[], concrete: THR
     base.call(material, shader, renderer)
     shader.uniforms.uConcrete = { value: concrete }
     shader.fragmentShader = shader.fragmentShader
-      .replace('uniform float uGlow;', 'uniform sampler2D uConcrete;\nuniform float uGlow;')
+      .replace('uniform float uShine;', 'uniform sampler2D uConcrete;\nuniform float uShine;')
       .replace('diffuseColor.rgb = vPaint *', /* glsl */ `
         vec3 facing = abs(normalize(cross(dFdx(vWorld), dFdy(vWorld))));
         vec2 flatUv = facing.y > 0.6 ? vWorld.xz : (facing.x > facing.z ? vWorld.zy : vWorld.xy);
@@ -103,3 +103,16 @@ export function createStructureMaterial(colors: readonly string[], concrete: THR
   return material
 }
 
+
+/**
+ * Blending for effects. The lens keeps its streak amounts in alpha, so effects may add
+ * colour to the picture but must leave alpha alone.
+ */
+export const ADD_LIGHT = {
+  transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending,
+  blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+} as const satisfies THREE.ShaderMaterialParameters
+
+export const COVER = {
+  ...ADD_LIGHT, blendDst: THREE.OneMinusSrcAlphaFactor,
+} as const satisfies THREE.ShaderMaterialParameters

@@ -1,0 +1,134 @@
+import * as THREE from 'three'
+import { air, CLOUD_TOP, keyDirection, MOODS, moodAt, setMood, type LightState, type MoodId } from './atmosphere'
+import { bakeTextures, type BakedTextures } from './bake'
+import { createAirships, type Airships } from './airships'
+import { createAtrium, type Atrium } from './atrium'
+import { createCity, facadeMaterial, type City } from './city'
+import { CloudSea } from './cloud-sea'
+import { createStructureMaterial, type PaintMaterial } from './materials'
+import type { Quality } from './quality'
+import { roadPoint } from './ribbon'
+import { createRoad, FIRST_LAMP, LAMP_GAP, STRUCTURE_COLORS, type Road } from './road'
+import { createRoadside, lampStands, type Roadside } from './roadside'
+import { SignFaces, signMaterial } from './signs'
+import { Sky } from './sky'
+
+/** Everything that is part of the place rather than part of the race. */
+export class World {
+  readonly scene = new THREE.Scene()
+  light: LightState = { keyPower: 0, ambient: 0, exposure: 1 }
+
+  private readonly textures: BakedTextures
+  private readonly sky: Sky
+  private readonly clouds: CloudSea
+  private readonly road: Road
+  private readonly city: City
+  private readonly roadside: Roadside
+  private readonly signs: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+  private readonly structure: PaintMaterial
+  private readonly facade = facadeMaterial()
+  private readonly atrium: Atrium
+  private readonly airships: Airships
+  private readonly key = new THREE.DirectionalLight('#ffffff', 1)
+  private mood: MoodId | null = null
+  private readonly scratch = new THREE.Vector3()
+
+  constructor(renderer: THREE.WebGLRenderer, quality: Quality) {
+    this.textures = bakeTextures(renderer, quality.textureSize)
+    air.uNoise.value = this.textures.noise
+    this.sky = new Sky(renderer)
+    this.clouds = new CloudSea(CLOUD_TOP, quality.cloudDetail)
+    this.structure = createStructureMaterial(STRUCTURE_COLORS, this.textures.concrete)
+    this.road = createRoad(this.textures, this.structure)
+    this.city = createCity(this.structure, this.facade, quality.cityDensity)
+    const faces = new SignFaces()
+    this.roadside = createRoadside(this.structure, faces, quality.cableStep)
+    this.atrium = createAtrium(this.textures, this.facade, faces)
+    this.signs = new THREE.Mesh(faces.build(), signMaterial(renderer.capabilities.getMaxAnisotropy()))
+    this.signs.receiveShadow = true
+    this.airships = createAirships(this.structure, this.signs.material)
+    this.scene.add(
+      this.sky.mesh, this.clouds.mesh, this.road.group, this.city.group, this.roadside.group, this.signs,
+      this.atrium.group, this.airships.group,
+      this.key, this.key.target,
+    )
+    this.setUpShadows(quality.shadowSize)
+  }
+
+  private setUpShadows(size: number): void {
+    const { key } = this
+    key.castShadow = true
+    key.shadow.mapSize.set(size, size)
+    key.shadow.bias = -0.0004
+    key.shadow.normalBias = 0.05
+    const { camera } = key.shadow
+    camera.left = -30
+    camera.right = 30
+    camera.top = 30
+    camera.bottom = -30
+    camera.near = 1
+    camera.far = 260
+  }
+
+  /** `focus` is where the action is, `s` is how far along the road that is. */
+  update(focus: THREE.Vector3, camera: THREE.Vector3, s: number, dt: number): void {
+    air.uTime.value += dt
+    const { from, to, t } = moodAt(s)
+    this.light = setMood(MOODS[from], MOODS[to], t)
+    this.useReflections(t < 0.5 ? from : to, t)
+    this.placeKeyLight(focus, t < 0.5 ? from : to)
+    this.clouds.follow(camera)
+    this.roadside.update(s)
+    this.airships.update()
+    this.placeLamps(s)
+    // Street lights and signs come up as the daylight goes.
+    this.structure.paint.uShine.value = 0.45 + Math.max(air.uNight.value, air.uStorm.value) * 0.75
+  }
+
+  /** Hands the four lamps around the player to every material, fading each in and out with distance. */
+  private placeLamps(s: number): void {
+    const first = Math.floor((s - FIRST_LAMP) / LAMP_GAP)
+    const power = 260 * Math.max(air.uNight.value, air.uStorm.value)
+    air.uLamps.value.forEach((lamp, i) => {
+      const at = FIRST_LAMP + (first + Math.floor(i / 2)) * LAMP_GAP
+      const point = roadPoint(at, i % 2 ? 5.6 : -5.6, 9.3, this.scratch)
+      const near = Math.max(0, 1 - Math.abs(at - s) / LAMP_GAP)
+      lamp.set(point.x, point.y, point.z, lampStands(at) ? power * Math.min(1, near * 4) : 0)
+    })
+  }
+
+  /** The reflected sky changes in one step, hidden by a dip in brightness inside the storm wall. */
+  private useReflections(mood: MoodId, t: number): void {
+    if (mood !== this.mood) {
+      this.mood = mood
+      this.scene.environment = this.sky.reflections[mood]
+    }
+    const dip = 1 - Math.max(0, 1 - Math.abs(t - 0.5) * 6) * 0.45
+    this.scene.environmentIntensity = this.light.ambient * dip
+  }
+
+  private placeKeyLight(focus: THREE.Vector3, mood: MoodId): void {
+    const { key } = this
+    keyDirection(MOODS[mood], key.position)
+    key.color.set(MOODS[mood].key)
+    key.intensity = this.light.keyPower
+    key.position.multiplyScalar(130).add(focus)
+    key.target.position.copy(focus)
+  }
+
+  dispose(): void {
+    this.sky.dispose()
+    this.clouds.dispose()
+    this.road.dispose()
+    this.city.dispose()
+    this.roadside.dispose()
+    this.atrium.dispose()
+    this.airships.dispose()
+    this.facade.dispose()
+    this.signs.geometry.dispose()
+    this.signs.material.map?.dispose()
+    this.signs.material.dispose()
+    this.structure.dispose()
+    this.textures.dispose()
+  }
+}

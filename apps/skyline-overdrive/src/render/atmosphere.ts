@@ -33,21 +33,21 @@ export type MoodId = 'golden' | 'storm' | 'night'
 
 export const MOODS: Record<MoodId, Mood> = {
   golden: {
-    azimuth: 0.62, elevation: 0.17, key: '#ffb071', keyPower: 5.2,
-    zenith: '#2c4f86', mid: '#b98a9c', horizon: '#eba583', glow: '#ffc27a', glowPower: 1.5,
-    cloudLit: '#ffd7ae', cloudShade: '#8a6f97', fog: 0.00115, ambient: 0.85, exposure: 0.92,
+    azimuth: 0.62, elevation: 0.17, key: '#ffa766', keyPower: 6,
+    zenith: '#1f3f85', mid: '#c27693', horizon: '#f0956a', glow: '#ffb565', glowPower: 1.45,
+    cloudLit: '#ffd2a6', cloudShade: '#7c6496', fog: 0.00086, ambient: 0.9, exposure: 0.86,
     storm: 0, night: 0, wet: 0.16,
   },
   storm: {
-    azimuth: 0.2, elevation: 1.1, key: '#a9bccd', keyPower: 0.75,
-    zenith: '#1d2630', mid: '#2d3944', horizon: '#4a5863', glow: '#56656f', glowPower: 1,
-    cloudLit: '#5c6a76', cloudShade: '#27313b', fog: 0.0092, ambient: 0.75, exposure: 1.12,
+    azimuth: 0.2, elevation: 1.1, key: '#b4c7d6', keyPower: 1,
+    zenith: '#36444f', mid: '#4d5e6a', horizon: '#6f828e', glow: '#8b9ba4', glowPower: 1,
+    cloudLit: '#7f909b', cloudShade: '#3a4752', fog: 0.0085, ambient: 1.15, exposure: 1.05,
     storm: 1, night: 0.55, wet: 1,
   },
   night: {
-    azimuth: 0.98, elevation: 0.4, key: '#a9c4ff', keyPower: 1.7,
-    zenith: '#04060f', mid: '#0b1430', horizon: '#22305c', glow: '#4d6096', glowPower: 1.15,
-    cloudLit: '#6d83bd', cloudShade: '#131a35', fog: 0.0011, ambient: 0.62, exposure: 1.18,
+    azimuth: 0.98, elevation: 0.4, key: '#a9c4ff', keyPower: 2,
+    zenith: '#050817', mid: '#101c42', horizon: '#2a3b70', glow: '#5a70ab', glowPower: 1.15,
+    cloudLit: '#7b92cc', cloudShade: '#151d3c', fog: 0.00095, ambient: 0.8, exposure: 1.2,
     storm: 0, night: 1, wet: 0.62,
   },
 }
@@ -72,7 +72,11 @@ export const air = {
   uNight: { value: 0 },
   uWet: { value: 0 },
   uFlash: { value: 0 },
+  /** Metres the camera travels while the shutter is open. Drives the streaks in the lens. */
+  uRush: { value: 0 },
   uNoise: { value: null as THREE.Texture | null },
+  /** Street lamps around the player: world position, and brightness in w. */
+  uLamps: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
 }
 
 export const AIR_UNIFORMS = /* glsl */ `
@@ -90,11 +94,28 @@ uniform float uStorm;
 uniform float uNight;
 uniform float uWet;
 uniform float uFlash;
+uniform float uRush;
 uniform sampler2D uNoise;
+uniform vec4 uLamps[4];
+#define LAMP_COLOR vec3(1.0, 0.68, 0.36)
 #define CLOUD_TOP ${CLOUD_TOP.toFixed(1)}
 `
 
 export const AIR_FUNCTIONS = /* glsl */ `
+/** How far a point streaks across the lens as the camera rushes past. Goes in the alpha channel. */
+float streak(vec3 world, vec3 eye) { return uRush / max(length(world - eye), 1.0); }
+
+/** Low sun behind far towers throws long parallel bands of shade across the road. */
+float keyShade(vec3 world) {
+  float day = (1.0 - uStorm) * (1.0 - smoothstep(0.0, 0.4, uNight));
+  vec2 flatKey = normalize(uKeyDir.xz + vec2(1e-5));
+  float across = dot(world.xz, vec2(-flatKey.y, flatKey.x));
+  float wall = texture2D(uNoise, vec2(across * 0.0031, 0.23)).a;
+  float gaps = texture2D(uNoise, vec2(across * 0.013, 0.61)).a;
+  float open = smoothstep(0.44, 0.475, wall * 0.75 + gaps * 0.3);
+  return mix(1.0, 0.10 + 0.90 * open, day);
+}
+
 vec3 skyGradient(vec3 dir) {
   vec2 flatDir = normalize(dir.xz + vec2(1e-5));
   vec2 flatKey = normalize(uKeyDir.xz + vec2(1e-5));
@@ -123,16 +144,47 @@ vec3 throughAir(vec3 surface, vec3 world, vec3 eye) {
 }
 `
 
-/**
- * Adds the shared air to a built-in Three.js material. `extend` can patch the shader further.
- * `key` must be unique for each different `extend`, because Three.js reuses compiled shaders by key.
- */
-export function withAir<T extends THREE.Material>(
-  material: T,
-  key = 'air',
-  extend?: (shader: THREE.WebGLProgramParametersWithUniforms) => void,
-): T {
+/** Light from the street lamps on anything that is not the road itself. */
+const LAMP_LIGHT = /* glsl */ `
+#include <lights_fragment_end>
+if (uNight + uStorm > 0.02) {
+  vec3 worldNormal = inverseTransformDirection(normal, viewMatrix);
+  vec3 toEye = normalize(cameraPosition - vWorld);
+  for (int i = 0; i < 4; i++) {
+    vec3 toLamp = uLamps[i].xyz - vWorld;
+    float reach = dot(toLamp, toLamp);
+    toLamp /= sqrt(reach);
+    float cone = pow(clamp(toLamp.y, 0.0, 1.0), 2.5);
+    vec3 beam = LAMP_COLOR * uLamps[i].w * cone / (reach + 6.0);
+    float shine = pow(max(dot(worldNormal, normalize(toLamp + toEye)), 0.0), mix(160.0, 6.0, material.roughness));
+    reflectedLight.directDiffuse += beam * max(dot(worldNormal, toLamp) * 0.85 + 0.15, 0.0) * material.diffuseColor * RECIPROCAL_PI;
+    reflectedLight.directSpecular += beam * shine * mix(1.4, 0.05, material.roughness) * material.specularColor;
+  }
+}
+`
+
+/** The stock lighting step, with the long tower shadows added to the key light. */
+const LIGHTS_WITH_SHADE = THREE.ShaderChunk.lights_fragment_begin.replaceAll(
+  'getDirectionalLightInfo( directionalLight, directLight );',
+  'getDirectionalLightInfo( directionalLight, directLight );\ndirectLight.color *= keyShade(vWorld);',
+)
+
+export interface AirOptions {
+  /** Must be unique for each different `extend`, because Three.js reuses compiled shaders by key. */
+  key?: string
+  /** 1 for things fixed to the world, 0 for things that ride along with the camera. */
+  motion?: number
+  /** Set false for surfaces that work out their own lamp light. */
+  lamps?: boolean
+  /** Patches the shader further. */
+  extend?: (shader: THREE.WebGLProgramParametersWithUniforms) => void
+}
+
+/** Adds the shared air to a built-in Three.js material. */
+export function withAir<T extends THREE.Material>(material: T, { key = 'air', motion = 1, lamps = true, extend }: AirOptions = {}): T {
   material.onBeforeCompile = (shader) => {
+    // Patches go in first, so the shared air ends up declared above them.
+    extend?.(shader)
     Object.assign(shader.uniforms, air)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
@@ -146,10 +198,14 @@ export function withAir<T extends THREE.Material>(
       `)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWorld;\n${AIR_UNIFORMS}\n${AIR_FUNCTIONS}`)
-      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = throughAir(gl_FragColor.rgb, vWorld, cameraPosition);')
-    extend?.(shader)
+      .replace('#include <lights_fragment_begin>', LIGHTS_WITH_SHADE)
+      .replace('#include <lights_fragment_end>', lamps ? LAMP_LIGHT : '#include <lights_fragment_end>')
+      .replace('#include <fog_fragment>', /* glsl */ `
+        gl_FragColor.rgb = throughAir(gl_FragColor.rgb, vWorld, cameraPosition);
+        gl_FragColor.a = streak(vWorld, cameraPosition) * ${motion.toFixed(3)};
+      `)
   }
-  material.customProgramCacheKey = () => key
+  material.customProgramCacheKey = () => `${key}-${motion}`
   return material
 }
 

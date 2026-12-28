@@ -70,7 +70,7 @@ void main() {
   float haze = 1.0 - exp(-pow(dist * uFog * 0.9, 1.35));
   c = mix(c, airColor, haze);
   c = mix(c, airColor, smoothstep(1700.0, 3300.0, dist));
-  gl_FragColor = vec4(c + uFlash * 0.2, 1.0);
+  gl_FragColor = vec4(c + uFlash * 0.2, streak(vWorld, cameraPosition));
 }
 `
 

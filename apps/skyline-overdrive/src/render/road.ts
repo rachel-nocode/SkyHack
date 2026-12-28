@@ -2,9 +2,13 @@ import * as THREE from 'three'
 import { GAP, PAD_HALF_WIDTH, PAD_LENGTH, PADS, RAMPS, ROAD_HALF_WIDTH, TRACK_LENGTH } from '../sim/track'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS, withAir } from './atmosphere'
 import type { BakedTextures } from './bake'
+import { ADD_LIGHT } from './materials'
 import { eachChunk, roadPoint, sweep, type SweepPart } from './ribbon'
 
 const EDGE = ROAD_HALF_WIDTH
+/** Metres between street lamps. The road shader needs it too, to draw their light. */
+export const LAMP_GAP = 45
+export const FIRST_LAMP = 20
 /** Palette slots used by the roadside structure material. */
 export const STRUCTURE_COLORS = [
   '#a39c94', // 0 concrete
@@ -17,9 +21,21 @@ export const STRUCTURE_COLORS = [
   '#59d0ff', // 7 cool lamp
 ] as const
 
+/** Colour of the light strip on the barriers, by distance along the road. */
+const STRIP_LIGHT = /* glsl */ `
+vec3 stripLight(float s) {
+  vec3 day = vec3(1.0, 0.46, 0.14);
+  vec3 gale = vec3(1.0, 0.62, 0.2);
+  vec3 dark = mix(vec3(0.10, 0.66, 1.0), vec3(1.0, 0.14, 0.40), smoothstep(3700.0, 4300.0, s));
+  vec3 hue = mix(mix(day, gale, uStorm), dark, smoothstep(0.6, 1.0, uNight));
+  float chase = smoothstep(0.55, 1.0, fract(s / 26.0 - uTime * 1.6));
+  return hue * mix(0.8, 3.4, max(uNight, uStorm * 0.9)) * (0.55 + chase * 1.1);
+}
+`
+
 function deckMaterial(textures: BakedTextures): THREE.Material {
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 })
-  return withAir(material, 'deck', (shader) => {
+  return withAir(material, { key: 'deck', lamps: false, extend: (shader) => {
     shader.uniforms.uAsphalt = { value: textures.asphalt }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vRoad;')
@@ -29,15 +45,63 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         #include <common>
         varying vec2 vRoad;
         uniform sampler2D uAsphalt;
-        float band(float x, float at, float half, float soft) {
-          return smoothstep(half + soft, half - soft, abs(x - at));
+        float band(float x, float at, float reach, float soft) {
+          return smoothstep(reach + soft, reach - soft, abs(x - at));
         }
+        ${STRIP_LIGHT}
         vec4 roadTex;
         float roadPaint;
         float roadPool;
-      `)
+        vec2 roadTilt;
+        vec3 acrossRoad;
+        vec3 alongRoad;
+
+        /** Lamps and light strips, worked out in road space so every pool of light is drawn, near or far. */
+        vec3 roadLights(vec3 toEye, vec3 albedo, float rough) {
+          vec3 n = normalize(vec3(roadTilt.x, 1.0, roadTilt.y));
+          float alpha = max(rough * rough, 0.012);
+          float alpha2 = alpha * alpha;
+          float gloss = mix(0.045, 0.28, pow(1.0 - clamp(toEye.y, 0.0, 1.0), 4.0));
+          vec3 light = vec3(0.0);
+          float first = floor((vRoad.y - 20.0) / LAMP_GAP);
+          for (int k = -1; k <= 2; k++) {
+            float at = 20.0 + (first + float(k)) * LAMP_GAP;
+            for (int side = -1; side <= 1; side += 2) {
+              vec3 toLamp = vec3(float(side) * 5.6 - vRoad.x, 9.3, at - vRoad.y);
+              float reach = dot(toLamp, toLamp);
+              toLamp /= sqrt(reach);
+              float cone = pow(toLamp.y, 3.0);
+              light += albedo * 0.318 * 230.0 * cone * toLamp.y / (reach + 6.0);
+              vec3 h = normalize(toLamp + toEye);
+              float nh = max(dot(n, h), 0.0);
+              float d = nh * nh * (alpha2 - 1.0) + 1.0;
+              light += gloss * min(alpha2 / (3.1416 * d * d), 60.0) * 1.7 * smoothstep(0.03, 0.3, toLamp.y) / (1.0 + reach * 0.004);
+            }
+          }
+          light *= LAMP_COLOR;
+          vec3 bounce = reflect(-toEye, n);
+          for (int side = -1; side <= 1; side += 2) {
+            float wall = float(side) * STRIP_X;
+            float t = (wall - vRoad.x) / (abs(bounce.x) < 1e-4 ? 1e-4 : bounce.x);
+            if (t < 0.0 || t > 60.0) continue;
+            float h = t * bounce.y - 0.55;
+            float spread = 0.07 + t * alpha * 1.3;
+            light += stripLight(vRoad.y + t * bounce.z) * exp(-h * h / (spread * spread)) * gloss * 5.0 * 0.07 / spread;
+            float beside = abs(wall - vRoad.x);
+            light += stripLight(vRoad.y) * albedo * 0.10 / (0.35 + beside * beside);
+          }
+          return light * max(uNight, uStorm);
+        }
+      `.replaceAll('LAMP_GAP', LAMP_GAP.toFixed(1)).replaceAll('STRIP_X', (EDGE + 0.23).toFixed(2)))
       .replace('#include <map_fragment>', /* glsl */ `
         vec2 soft = fwidth(vRoad) * 0.75 + 0.004;
+        {
+          vec3 stepX = dFdx(vWorld), stepY = dFdy(vWorld);
+          vec2 roadX = dFdx(vRoad), roadY = dFdy(vRoad);
+          float turn = sign(roadX.x * roadY.y - roadX.y * roadY.x);
+          acrossRoad = normalize(stepX * roadY.y - stepY * roadX.y) * turn;
+          alongRoad = normalize(stepY * roadX.x - stepX * roadY.x) * turn;
+        }
         vec4 nearTex = texture2D(uAsphalt, vRoad / 5.0);
         vec4 wideTex = texture2D(uAsphalt, vRoad.yx / 23.0 + 0.31);
         roadTex = vec4(nearTex.rg, mix(nearTex.ba, wideTex.ba, 0.45));
@@ -76,23 +140,30 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
       `)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         {
-          vec3 tangentX = normalize(dFdx(vWorld));
-          vec3 alongRoad = normalize(cross(normal, (viewMatrix * vec4(tangentX, 0.0)).xyz));
-          vec3 acrossRoad = normalize(cross(alongRoad, normal));
-          vec2 tilt = (roadTex.rg * 2.0 - 1.0) * (1.0 - roadPool) * 0.55;
+          roadTilt = (roadTex.rg * 2.0 - 1.0) * (1.0 - roadPool) * 0.55;
           if (uStorm > 0.02) {
             // Rain rings on standing water.
             vec2 cell = floor(vRoad * 2.6);
             vec2 local = fract(vRoad * 2.6) - 0.5;
             float seed = fract(sin(dot(cell, vec2(12.98, 78.23))) * 43758.5);
             float age = fract(uTime * 1.7 + seed);
-            float ring = sin((length(local) - age * 0.5) * 40.0) * smoothstep(0.08, 0.0, abs(length(local) - age * 0.5));
-            tilt += normalize(local + 1e-4) * ring * (1.0 - age) * 0.35 * uStorm;
+            float ring = sin((length(local) - age * 0.5) * 40.0) * smoothstep(0.08, 0.0, abs(length(local) - age * 0.5))
+              * smoothstep(34.0, 8.0, length(vWorld - cameraPosition));
+            roadTilt += normalize(local + 1e-4) * ring * (1.0 - age) * 0.35 * uStorm;
           }
-          normal = normalize(normal + acrossRoad * tilt.x + alongRoad * tilt.y);
+          normal = normalize(normal + (viewMatrix * vec4(acrossRoad * roadTilt.x + alongRoad * roadTilt.y, 0.0)).xyz);
         }
       `)
-  })
+      .replace('#include <emissivemap_fragment>', /* glsl */ `
+        if (uNight + uStorm > 0.02) {
+          vec3 toEye = normalize(cameraPosition - vWorld);
+          vec3 deckUp = normalize(cross(acrossRoad, -alongRoad));
+          deckUp *= sign(deckUp.y);
+          vec3 eye = vec3(dot(toEye, acrossRoad), dot(toEye, deckUp), dot(toEye, alongRoad));
+          totalEmissiveRadiance += roadLights(eye, diffuseColor.rgb, roughnessFactor);
+        }
+      `)
+  } })
 }
 
 /** Light strip along both barriers. Colour and rhythm follow the time of day. */
@@ -114,15 +185,10 @@ function stripMaterial(): THREE.ShaderMaterial {
       varying vec2 vRoad;
       ${AIR_UNIFORMS}
       ${AIR_FUNCTIONS}
+      ${STRIP_LIGHT}
       void main() {
-        vec3 day = vec3(1.0, 0.46, 0.14);
-        vec3 gale = vec3(1.0, 0.72, 0.28);
-        vec3 dark = mix(vec3(0.12, 0.72, 1.0), vec3(1.0, 0.16, 0.42), smoothstep(3700.0, 4300.0, vRoad.y));
-        vec3 hue = mix(mix(day, gale, uStorm), dark, smoothstep(0.6, 1.0, uNight));
-        float chase = smoothstep(0.55, 1.0, fract(vRoad.y / 26.0 - uTime * 1.6));
         float cells = smoothstep(0.02, 0.08, abs(fract(vRoad.y / 2.0) - 0.5));
-        float power = mix(0.8, 2.4, max(uNight, uStorm * 0.8)) * (0.55 + chase * 1.1) * cells;
-        gl_FragColor = vec4(throughAir(hue * power, vWorld, cameraPosition), 1.0);
+        gl_FragColor = vec4(throughAir(stripLight(vRoad.y) * cells, vWorld, cameraPosition), streak(vWorld, cameraPosition));
       }
     `,
   })
@@ -132,10 +198,7 @@ function stripMaterial(): THREE.ShaderMaterial {
 function arrowMaterial(hue: string): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { ...air, uHue: { value: new THREE.Color(hue) } },
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
+    ...ADD_LIGHT,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       varying vec3 vWorld;
@@ -268,7 +331,7 @@ export function createRoad(textures: BakedTextures, structure: THREE.Material): 
 
 function chequerMaterial(): THREE.Material {
   const material = new THREE.MeshStandardMaterial({ roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })
-  return withAir(material, 'chequer', (shader) => {
+  return withAir(material, { key: 'chequer', extend: (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vCheck;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCheck = uv;')
@@ -278,7 +341,7 @@ function chequerMaterial(): THREE.Material {
         vec2 q = floor(vCheck * vec2(20.0, 4.0));
         diffuseColor.rgb = vec3(mix(0.03, 0.85, mod(q.x + q.y, 2.0)));
       `)
-  })
+  } })
 }
 
 /** Splits a stretch of road so nothing is built across the broken bridge. */
