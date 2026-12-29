@@ -56,7 +56,7 @@ A ✓ means built and checked.
 3. **Riders.** ✓ Bikes and jointed riders that steer, swing, kick, get hit and fall. *Done when* hands hold the bars and weapons, and knockouts tumble believably.
 4. **Feel.** ✓ Camera, impact, particles, sound, music, touch and gamepad. *Done when* a hit reads with the sound off, and with the picture off.
 5. **Booth.** ✓ Start screen, results, name tag, leaderboard display. *Done when* two runs back to back need no staff.
-6. **Release check.** No clipping, no stuck states, no errors in a full run on desktop and phone sizes.
+6. **Release check.** ✓ No clipping, no stuck states, no errors in a full run on desktop and phone sizes.
 
 ## Added after the first playtest
 
