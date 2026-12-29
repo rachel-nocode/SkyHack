@@ -53,6 +53,7 @@ export const STORY: Record<AreaId, Chapter> = {
     cues: {
       wave2: [{ who: 'toll', text: 'Nine took the boss’s heart! Get it back!' }],
       wave4: [{ who: 'salt', text: 'Nine? Tell me it isn’t true.' }],
+      wave5: [{ who: 'toll', text: 'Nine is almost at the gate! Everybody, now!' }],
       cleared: [{ who: 'doc', text: 'That’s all of them. Get through the gate!' }],
     },
     ...GATE,

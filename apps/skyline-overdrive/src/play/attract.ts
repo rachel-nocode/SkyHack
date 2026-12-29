@@ -30,9 +30,9 @@ const CLIPS: Record<AreaId | 'race', readonly Clip[]> = {
   ],
   golden: [
     { seed: 45, from: -40, seconds: 9, shots: CHASE },
-    { seed: 93, from: 1314, seconds: 8, shots: CHASE },
-    { seed: 6, from: 2108, seconds: 8, shots: [[0, 'side'], [1.1, 'chase']] },
+    { seed: 111, from: 2643, seconds: 8, shots: CHASE },
     { seed: 78, from: 696, seconds: 7, shots: [[0, 'chase'], [5.2, 'front']] },
+    { seed: 113, from: 1207, seconds: 8, shots: [[0, 'side'], [1, 'chase']] },
   ],
   thunderhead: [
     { seed: 65, from: 162, seconds: 7, shots: CHASE },

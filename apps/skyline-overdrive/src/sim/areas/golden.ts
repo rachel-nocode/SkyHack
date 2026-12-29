@@ -43,12 +43,19 @@ export const GOLDEN: Area = {
       foes: [{ foe: RUNNER, from: 'ahead' }, { foe: RUNNER, from: 'ahead', after: 0.4 }],
     },
     {
-      from: 1120, at: 1640, title: 'Pile in', note: 'Three at once', attackers: 1, crowd: 7,
+      from: 1000, at: 1560, title: 'Pile in', note: 'Three at once', attackers: 1, crowd: 7,
       foes: [{ foe: RUNNER, from: 'behind', x: -5.4 }, { foe: RUNNER, from: 'ahead' }, { foe: BRUISER, from: 'behind', x: 5.4, after: 3 }],
     },
     {
-      from: 1840, at: 2340, title: 'Salt and Pepper', note: 'They used to ride with you', attackers: 2, crowd: 6,
-      foes: [{ foe: SALT, from: 'behind', x: -5.4 }, { foe: PEPPER, from: 'behind', x: 5.4, after: 0.6 }, { foe: RUNNER, from: 'ahead', after: 7 }],
+      from: 1720, at: 2240, title: 'Salt and Pepper', note: 'They used to ride with you', attackers: 2, crowd: 6,
+      foes: [{ foe: SALT, from: 'behind', x: -5.4 }, { foe: PEPPER, from: 'behind', x: 5.4, after: 0.6 }],
+    },
+    {
+      from: 2380, at: 2760, title: 'Last chance', note: 'Four of them, right behind you', attackers: 2, crowd: 5,
+      foes: [
+        { foe: RUNNER, from: 'behind', x: -5.4 }, { foe: RUNNER, from: 'behind', x: 5.4, after: 0.3 },
+        { foe: BRUISER, from: 'behind', x: -1.8, after: 0.8 }, { foe: RUNNER, from: 'behind', x: 1.8, after: 1.4 },
+      ],
     },
   ],
 }

@@ -1,26 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { Autopilot } from './autopilot'
 import { SKYLINE } from './courses'
-import type { RaceEvent, RaceEventType } from './events'
 import type { QuickRace, RaceStats } from './quick-race'
-import { NEUTRAL_INPUT, Race, type RaceInput } from './race'
+import { NEUTRAL_INPUT, Race } from './race'
 import { EDGE } from './rider'
 import { FIELD_SIZE } from './roster'
+import { emptyRoad, FRAME, hold, rideOut, tap } from './test-rides'
 import { LANES } from './track'
 import { VEHICLE_SHAPES, type Vehicle } from './traffic'
 
-const FRAME = 1 / 60
-
 function run(seed: number, skill: number) {
-  const race = new Race(seed)
-  const pilot = new Autopilot(skill, seed + 1)
-  const events: RaceEvent[] = []
-  for (let i = 0; i < 60 * 240 && race.phase !== 'finished'; i += 1) {
-    race.step(FRAME, pilot.drive(race, FRAME))
-    events.push(...race.drainEvents())
-  }
-  const { stats } = race.goal as QuickRace
-  return { race, stats: stats as RaceStats, events, count: (type: RaceEventType) => events.filter((event) => event.type === type).length }
+  const ride = rideOut(seed, skill)
+  const { stats } = ride.race.goal as QuickRace
+  return { ...ride, stats: stats as RaceStats }
 }
 
 function start(seed = 1): Race {
@@ -30,20 +21,10 @@ function start(seed = 1): Race {
   return race
 }
 
-function hold(race: Race, input: Partial<RaceInput>, seconds: number): RaceEvent[] {
-  const events: RaceEvent[] = []
-  for (let t = 0; t < seconds; t += FRAME) {
-    race.step(FRAME, { ...NEUTRAL_INPUT, ...input })
-    events.push(...race.drainEvents())
-  }
-  return events
-}
-
 /** Puts one rival beside the player and sends everyone else, and all traffic, far away. */
 function sparring(seed = 3) {
   const race = start(seed)
-  race.traffic.vehicles.length = 0
-  race.traffic.step = () => {}
+  emptyRoad(race)
   race.rivals.forEach((rival, i) => {
     rival.s = i === 0 ? race.player.s : race.player.s + 900 + i * 50
     rival.cooldown = 99
@@ -77,8 +58,7 @@ describe('fighting', () => {
   it('a strike hurts the rival beside you and only lands once a swing', () => {
     const { race, rival } = sparring()
     const before = rival.health
-    race.step(FRAME, { ...NEUTRAL_INPUT, strike: true })
-    const hits = hold(race, {}, 0.35).filter((event) => event.type === 'hit')
+    const hits = tap(race, 'strike', 0.35).filter((event) => event.type === 'hit')
     expect(hits).toHaveLength(1)
     expect(rival.health).toBeLessThan(before)
   })
@@ -88,8 +68,7 @@ describe('fighting', () => {
     race.player.x = 4.2
     rival.x = 6
     rival.health = 35
-    race.step(FRAME, { ...NEUTRAL_INPUT, kick: true })
-    const events = hold(race, {}, 0.9)
+    const events = tap(race, 'kick', 0.9)
     const knockout = events.find((event) => event.type === 'knockout')
     expect(knockout).toMatchObject({ cause: 'barrier', overEdge: true, side: 1 })
   })
@@ -97,8 +76,7 @@ describe('fighting', () => {
   it('hitting a rival during the wind-up counts as a counter', () => {
     const { race, rival } = sparring()
     race.rivalAttacks(rival, 'strike')
-    race.step(FRAME, { ...NEUTRAL_INPUT, strike: true })
-    const events = hold(race, {}, 0.3)
+    const events = tap(race, 'strike', 0.3)
     expect(events.some((event) => event.type === 'hit' && event.counter)).toBe(true)
     expect(rival.attack).toBeNull()
   })
