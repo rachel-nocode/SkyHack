@@ -1,12 +1,14 @@
 # Skyline Overdrive
 
+**[Play it now](https://skyline-overdrive.vercel.app)**
+
 Motorcycle combat on a highway above the clouds. Eight riders, one road, about 80 seconds. Knock the other seven off it.
 
 ![Two riders trade blows on a night highway, with a neon bridge ahead](public/preview.jpg)
 
 Made for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 3: Event Mini Game. It runs in a web browser, on computers and phones, with nothing to install.
 
-## Play it on your computer
+## Run it on your computer
 
 ```bash
 npm install

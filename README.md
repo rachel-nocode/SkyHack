@@ -2,9 +2,9 @@
 
 One home for all of Rachel's hackathon projects. Each project has its own folder, its own checks and its own website.
 
-| Project | What it is | Hackathon |
-|---|---|---|
-| [Skyline Overdrive](apps/skyline-overdrive) | Motorcycle combat on a highway above the clouds. A browser game for event booths. | Cloud9 x JetBrains "Sky's The Limit" 2026, Category 3: Event Mini Game |
+| Project | Play it | What it is | Hackathon |
+|---|---|---|---|
+| [Skyline Overdrive](apps/skyline-overdrive) | [skyline-overdrive.vercel.app](https://skyline-overdrive.vercel.app) | Motorcycle combat on a highway above the clouds. A browser game for event booths. | Cloud9 x JetBrains "Sky's The Limit" 2026, Category 3: Event Mini Game |
 
 ![Skyline Overdrive: two riders trade blows on a night highway](apps/skyline-overdrive/public/preview.jpg)
 
@@ -31,7 +31,7 @@ You need [Node](https://nodejs.org) 22.12 or newer.
 1. Make a folder in `apps/` with a `package.json`, a `package-lock.json`, a `README.md` and a `LICENSE`.
 2. Give it these commands: `dev` to work on it, `build` to make the website, and `check` to test everything.
 3. In Vercel, choose **Add New → Project**, pick this repo, and set **Root Directory** to the new folder.
-4. Add a row to the table at the top.
+4. Add a row to the table at the top, with the new address.
 
 ## Send a project to a hackathon
 
