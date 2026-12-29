@@ -23,6 +23,7 @@
 
 /* The way to the hospital, on one line */
 .stops {
+  isolation: isolate;
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
@@ -39,6 +40,7 @@
 .stops li + li::before {
   content: '';
   position: absolute;
+  z-index: -1;
   top: 0.95em;
   right: 50%;
   width: 100%;
@@ -207,8 +209,12 @@
 
 /* How it went */
 .report h2 {
-  font: italic 800 clamp(46px, 9.5vmin, 134px) / 0.86 var(--font);
+  font: italic 800 clamp(42px, 8.2vmin, 116px) / 0.86 var(--font);
   letter-spacing: -0.015em;
+}
+
+.report .stamp {
+  font-size: clamp(48px, 9vmin, 128px);
 }
 
 .report.lost h2 {
@@ -255,4 +261,115 @@
 
 .button.side small {
   font: 600 0.68em/1.15 var(--font);
+}
+
+@media (max-aspect-ratio: 23 / 20) {
+  .title-rides {
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  .button.side {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  .page .button.big {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* Phones on their side */
+@media (max-height: 520px) {
+  .stops {
+    font-size: 14px;
+  }
+
+  /* The ride itself shows where the thumbs go. */
+  .title .guide-touch {
+    display: none;
+  }
+
+  .title .pitch {
+    max-width: none;
+    margin: 12px 0;
+    font-size: clamp(17px, 5vh, 21px);
+  }
+
+  .title-rides {
+    margin-top: 10px;
+  }
+
+  .button.side {
+    font-size: 21px;
+  }
+
+  /* The way to go moves up beside the name of the area. */
+  .page {
+    gap: clamp(8px, 2.8vh, 14px);
+  }
+
+  .page .stops {
+    position: absolute;
+    top: var(--top);
+    right: var(--right);
+    width: 45%;
+  }
+
+  .telling {
+    font-size: clamp(16px, 5vh, 22px);
+  }
+
+  .page footer {
+    margin-top: 0;
+  }
+
+  .page .button.big {
+    font-size: 30px;
+  }
+
+  .report .result-card {
+    display: block;
+    width: min(440px + var(--inset), 58%);
+  }
+
+  .report header {
+    display: flex;
+  }
+
+  .report h2 {
+    font-size: 42px;
+  }
+
+  .report .verdict {
+    display: block;
+    max-width: none;
+    margin-top: 6px;
+    font-size: 18px;
+    line-height: 1.2;
+  }
+
+  .report .final-score {
+    font-size: 46px;
+  }
+
+  .report dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 24px;
+  }
+
+  .report dl div {
+    font-size: 18px;
+  }
+
+  .report .stops {
+    display: none;
+  }
+
+  .report .menu-list .button {
+    font-size: 21px;
+  }
 }

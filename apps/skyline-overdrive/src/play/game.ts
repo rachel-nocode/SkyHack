@@ -251,7 +251,8 @@ export class Game {
       this.shudder(event)
       this.events.emit(event)
     }
-    radio.update(dt)
+    // Nobody talks over a takedown.
+    if (!race.takedown) radio.update(dt)
     show.update(race, input, dt)
     // The world fades down under the results, so the music has the room.
     sound.update(race, input, VOLUME[this.state.screen] ?? 0, dt)

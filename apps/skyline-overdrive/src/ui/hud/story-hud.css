@@ -261,8 +261,20 @@
   font-size: clamp(42px, 12vmin, 80px);
 }
 
+/* The words fit between the thumbs. */
+.hud-touch .radio {
+  max-width: 44vw;
+}
+
 @media (max-aspect-ratio: 23 / 20) {
-  .radio {
+  .radio,
+  .hud-touch .radio {
     max-width: 88vw;
+  }
+
+  /* Below the corners there is room for a wide one. */
+  .boss-bar {
+    width: 60vw;
+    margin: 104px 0 0 -13vw;
   }
 }
