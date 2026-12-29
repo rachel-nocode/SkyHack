@@ -20,11 +20,13 @@
   transition: none;
 }
 
+/* On a screen too narrow for the whole photo, keep the rider in sight. */
 .curtain img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 80% 50%;
 }
 
 /* Creeps closer, so even a slow phone shows that something is going on. */
@@ -125,7 +127,7 @@
   gap: clamp(10px, 1.8vmin, 24px);
   padding-left: calc(var(--left) + clamp(0px, 3.4vw, 64px));
   padding-bottom: calc(var(--bottom) + 5vh);
-  background: linear-gradient(8deg, rgb(12 19 34 / 0.94) 0%, rgb(12 19 34 / 0.66) 34%, rgb(12 19 34 / 0) 66%);
+  background: linear-gradient(48deg, rgb(12 19 34 / 0.94) 0%, rgb(12 19 34 / 0.62) 27%, rgb(12 19 34 / 0) 56%);
 }
 
 .cover h2 {

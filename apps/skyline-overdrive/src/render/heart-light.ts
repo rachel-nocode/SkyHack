@@ -47,14 +47,18 @@ float trace(vec2 p) {
   for (int i = 0; i < 10; i++) near = min(near, segment(p, spots[i], spots[i + 1]));
   return near;
 }
+/** A soft line of light: 1 in the middle, and gone a little further out. */
+float ridge(float off) {
+  return exp(-off * off);
+}
 void main() {
   vec2 p = vCard * 0.86 / (1.0 + 0.045 * uSqueeze);
   float d = heart(p);
   float dist = length(vWorld - cameraPosition);
   float thin = max(0.012, dist * uPixel * 1.7 / uWide);
-  float rim = exp(-pow((d + 0.02) / thin, 2.0)) + 0.4 * exp(-pow((d + 0.09) / thin, 2.0));
+  float rim = ridge((d + 0.02) / thin) + 0.4 * ridge((d + 0.09) / thin);
   float inside = smoothstep(0.012, -0.012, d);
-  float line = exp(-pow(trace(p - vec2(0.0, 0.06)) / (thin * 0.7), 2.0)) * smoothstep(-0.1, -0.13, d);
+  float line = ridge(trace(p - vec2(0.0, 0.06)) / (thin * 0.7)) * smoothstep(-0.1, -0.13, d);
   // A bright dot runs along the line, with a tail behind it.
   float behind = fract(uTime * 0.55 - p.x * 1.05);
   float glow = exp(-max(d, 0.0) * 7.0) * (1.0 - smoothstep(0.75, 1.0, max(abs(vCard.x), abs(vCard.y))));

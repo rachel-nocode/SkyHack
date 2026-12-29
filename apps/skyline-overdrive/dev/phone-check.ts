@@ -1,32 +1,49 @@
 import * as THREE from 'three'
 import { Mixer } from '../src/audio/mixer'
+import { Epilogue } from '../src/play/epilogue'
 import { bringAll, loadArt } from '../src/render/art'
 import { FullscreenPass, screenMaterial } from '../src/render/bake'
 import { guessQuality, QUALITY, type QualityId } from '../src/render/quality'
 import { Show } from '../src/render/show'
 import { Stage } from '../src/render/stage'
+import { AREAS, deliveryThrough } from '../src/sim/areas'
 import type { RaceEventType } from '../src/sim/events'
-import { Race } from '../src/sim/race'
+import { Race, type Ride } from '../src/sim/race'
 import { Playback, STEP } from './playback'
 import { beStrict } from './strict-maths'
 
 /**
- * Developer-only page that rides the whole road twice and counts broken pixels: the black dots and white glare
+ * Developer-only page that goes on every ride there is and counts broken pixels: the black dots and white glare
  * that iPhones draw when a shader gets a sum wrong. Devices that forgive those sums are made strict first.
  * It also times the pictures and tries the sound. Open /dev/phone-check.html on a computer, or on a phone on the
- * same Wi-Fi. Add ?quality=high to pick a quality.
+ * same Wi-Fi. Add ?quality=high to pick a quality, and ?rides=0,3 to go on only some of the rides.
  */
 
-/** An expert who wins, and a beginner who gets hit a lot. */
-const RIDES = [{ seed: 44, skill: 0.95 }, { seed: 7, skill: 0.35 }]
+interface Trip {
+  name: string
+  seed: number
+  /** 1 rides like a champion. Low numbers get hit a lot. */
+  skill: number
+  /** The quick race, unless it says otherwise. */
+  ride?: Ride
+  /** Seconds to keep watching after the line, while the rider celebrates. */
+  afterwards?: number
+}
+
+const TRIPS: readonly Trip[] = [
+  { name: 'Quick race, expert', seed: 44, skill: 0.95 },
+  { name: 'Quick race, beginner', seed: 7, skill: 0.35 },
+  ...AREAS.map((area) => ({ name: area.name, seed: 7, skill: 0.85, ride: deliveryThrough(area), afterwards: area.arrival && 14 })),
+]
+const LAST_SCENE = TRIPS.length
+/** Metres to watch of the last scene. */
+const SCENERY = 1100
 /** Metres between pictures. */
 const EVERY = 50
 /** These get a few pictures of their own, this many seconds apart. */
 const MOMENTS: ReadonlySet<RaceEventType> = new Set(['knockout', 'wreck', 'blast', 'leap', 'land', 'finish'])
 const CLOSE_UPS = 4
 const BETWEEN_CLOSE_UPS = 0.25
-/** Seconds to keep watching after the line, while the rider celebrates. */
-const AFTERWARDS = 3
 /** A screen that shows 60 pictures a second needs each one within this many milliseconds. */
 const SMOOTH = 1000 / 60
 
@@ -72,8 +89,9 @@ const [facts] = document.getElementsByTagName('dl')
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!
 const art = await loadArt(new Race(1))
 await bringAll(art)
-const asked = new URLSearchParams(location.search).get('quality') as QualityId
-const quality = QUALITY[asked] ?? guessQuality()
+const asked = new URLSearchParams(location.search)
+const quality = QUALITY[asked.get('quality') as QualityId] ?? guessQuality()
+const chosen = asked.get('rides')?.split(',').map(Number) ?? Array.from({ length: LAST_SCENE + 1 }, (_, i) => i)
 const stage = new Stage(canvas, quality, art)
 stage.resize(innerWidth, innerHeight)
 const { renderer } = stage
@@ -97,16 +115,23 @@ function look(where: string): void {
 
 const nextFrame = () => new Promise<void>((done) => requestAnimationFrame(() => done()))
 
-async function ride({ seed, skill }: (typeof RIDES)[number], name: string): Promise<void> {
-  const playback = new Playback(show, seed, skill)
+/** Takes a picture, says so, and gives the page a moment to breathe. */
+async function snap(name: string, s: number): Promise<void> {
+  look(`${name}, ${Math.round(s)} m`)
+  note.textContent = `${name}: ${Math.round(s).toLocaleString('en-US')} m. ${times.length} pictures so far.`
+  await nextFrame()
+}
+
+async function travel({ name, seed, skill, ride, afterwards = 3 }: Trip): Promise<void> {
+  const playback = new Playback(show, seed, skill, ride)
   const { race } = playback
-  let due = 0
+  let due = -Infinity
   let closeUps = 0
   let wait = 0
-  let afterwards = 0
-  while (afterwards < AFTERWARDS) {
+  let over = 0
+  while (over < afterwards) {
     if (playback.step().some(({ type }) => MOMENTS.has(type))) closeUps = CLOSE_UPS
-    if (race.phase === 'finished') afterwards += STEP
+    if (race.phase === 'finished') over += STEP
     wait -= STEP
     const { s } = race.player
     const closeUp = closeUps > 0 && wait <= 0
@@ -115,9 +140,26 @@ async function ride({ seed, skill }: (typeof RIDES)[number], name: string): Prom
       closeUps -= 1
       wait = BETWEEN_CLOSE_UPS
     } else due = s + EVERY
-    look(`${name}, ${Math.round(s)} m`)
-    note.textContent = `${name}: ${Math.round(s).toLocaleString('en-US')} m. ${times.length} pictures so far.`
-    await nextFrame()
+    await snap(name, s)
+  }
+}
+
+async function lastScene(): Promise<void> {
+  const film = new Epilogue()
+  const race = film.next()
+  show.enter(race)
+  const { player } = race
+  const end = player.s + SCENERY
+  for (let due = player.s; player.s < end;) {
+    const angle = film.cue(STEP)
+    if (angle) show.camera.switchTo(angle, true)
+    const input = film.drive(STEP)
+    race.step(STEP, input)
+    race.drainEvents()
+    show.update(race, input, STEP)
+    if (player.s < due && !angle) continue
+    due = player.s + EVERY
+    await snap('Last scene', player.s)
   }
 }
 
@@ -144,7 +186,7 @@ function report(): void {
   const usual = sorted[Math.floor(sorted.length / 2)]
   const slow = sorted[Math.floor(sorted.length * 0.95)]
   title.textContent = troubles.length === 0 ? 'No broken pixels' : `Broken pixels in ${troubles.length} pictures`
-  note.textContent = `Looked at ${times.length} pictures from two whole rides.`
+  note.textContent = `Looked at ${times.length} pictures from ${chosen.length} whole ${chosen.length === 1 ? 'ride' : 'rides'}.`
   const rows = {
     'Usual picture': `${usual.toFixed(1)} ms`,
     'Slow picture': `${slow.toFixed(1)} ms`,
@@ -171,8 +213,7 @@ function report(): void {
 
 title.textContent = 'Checking'
 if (honest || seesTrouble()) {
-  await ride(RIDES[0], 'Expert')
-  await ride(RIDES[1], 'Beginner')
+  for (const number of chosen) await (number === LAST_SCENE ? lastScene() : travel(TRIPS[number]))
   report()
 } else {
   title.textContent = 'This device can’t be checked'
