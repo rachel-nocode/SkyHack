@@ -105,6 +105,7 @@ varying vec2 vAge;
 varying vec3 vWorld;
 varying float vClear;
 flat varying int vKind;
+const vec3 SOOT = vec3(0.1, 0.085, 0.075);
 void main() {
   float left = 1.0 - vAge.x;
   float r = length(vUv);
@@ -125,7 +126,11 @@ void main() {
     shape = body * left * smoothstep(0.0, 0.08, vAge.x);
     float top = clamp(vUv.y * 0.4 + billow * 0.75, 0.0, 1.0);
     vec3 sky = mix(uCloudShade, uCloudLit, top) + LAMP_COLOR * 0.25 * uNight * top;
-    light *= mix(sky, vec3(1.0), smoothstep(1.0, 4.0, max(light.r, light.g)));
+    // Fire starts white hot, burns down to red, and leaves smoke behind.
+    float fire = smoothstep(1.0, 4.0, max(light.r, light.g));
+    float burning = smoothstep(0.34, 0.78, billow) * left * left;
+    vec3 flame = light * mix(vec3(1.0, 0.16, 0.02), vec3(1.0), burning) * (0.06 + burning);
+    light = mix(light * sky, flame + SOOT * sky, fire);
     cover = vTone.a * shape;
   } else if (vKind == 2) {
     float edge = abs(r - 0.86);

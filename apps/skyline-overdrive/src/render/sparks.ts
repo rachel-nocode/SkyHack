@@ -140,10 +140,10 @@ export class Sparks {
     const middle = { ...spot, h: spot.h + 0.8 }
     this.flare(middle, v, 5, FIRE, 9, 0.2)
     this.shockwave(middle, v, FIRE, 8)
-    this.repeat(12, () => ({
-      ...this.smoke(middle, v, between(0.8, 1.7), 0, FIRE), vx: jitter() * 6, vh: between(1, 7), life: between(0.2, 0.5), power: 7,
+    // Every puff starts as fire and ends as smoke.
+    this.repeat(24, () => ({
+      ...this.smoke(middle, v, between(0.8, 1.9), 0.8, FIRE), vx: jitter() * 6, vh: between(1, 7), life: between(0.45, 1.6), power: 4.5,
     }))
-    this.repeat(14, () => ({ ...this.smoke(middle, v, between(0.9, 2), 0.6), vx: jitter() * 5, vh: between(1, 6), life: between(0.8, 1.7) }))
     this.repeat(60, () => ({
       kind: 'spark', ...middle, vs: v + jitter() * 18, vx: jitter() * 15, vh: between(1, 15),
       life: between(0.35, 1.1), size: between(0.016, 0.045), gravity: 19, drag: 1, bounce: 0.45, color: HOT, power: between(6, 16), streak: 0.035,
