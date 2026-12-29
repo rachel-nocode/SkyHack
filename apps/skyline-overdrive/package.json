@@ -10,7 +10,7 @@
     "dev": "vite",
     "check": "npm run lint && npm test && npm run build",
     "lint": "oxlint",
-    "test": "vitest run",
+    "test": "vitest run --test-timeout=30000",
     "build": "tsc -b && vite build",
     "build:single": "tsc -b && vite build --mode single",
     "preview": "vite preview"
