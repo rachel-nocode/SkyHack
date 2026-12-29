@@ -1,0 +1,175 @@
+import type { RaceInput } from '../sim/race'
+import { clamp } from '../sim/math'
+
+export type Device = 'keys' | 'pad' | 'touch'
+/** Buttons that work the menus, whatever they came from. */
+export type MenuKey = 'confirm' | 'back' | 'left' | 'right' | 'up' | 'down'
+
+const HOLD: Record<string, 'left' | 'right' | 'nitro' | 'brake'> = {
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  KeyW: 'nitro', ArrowUp: 'nitro', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyS: 'brake', ArrowDown: 'brake',
+}
+const TAP: Record<string, 'strike' | 'kick'> = {
+  Space: 'strike', KeyJ: 'strike', KeyK: 'kick', KeyE: 'kick', KeyL: 'kick',
+}
+const MENU: Record<string, MenuKey> = {
+  Enter: 'confirm', NumpadEnter: 'confirm', Space: 'confirm', Escape: 'back', KeyP: 'back',
+  ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+}
+
+/** Standard gamepad layout. */
+const PAD = { south: 0, east: 1, west: 2, north: 3, leftTrigger: 6, rightTrigger: 7, start: 9, up: 12, down: 13, left: 14, right: 15 } as const
+const DEAD_ZONE = 0.16
+
+/** Keyboard, gamepad and touch, all turned into the same handful of numbers. */
+export class Controls {
+  device: Device = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'
+  onMenu: (key: MenuKey) => void = () => {}
+  onDevice: (device: Device) => void = () => {}
+  /** Any deliberate press at all. Used to switch sound on and to tell that someone is there. */
+  onTouch: () => void = () => {}
+
+  private readonly held = new Set<string>()
+  private strike = false
+  private kick = false
+  private padBefore = new Set<string>()
+  private steer = 0
+  /** What the on-screen stick and buttons are doing. */
+  private readonly touch = { steer: 0, nitro: false, brake: false }
+  private typing = false
+
+  constructor() {
+    window.addEventListener('keydown', this.keyDown)
+    window.addEventListener('keyup', this.keyUp)
+    window.addEventListener('blur', this.release)
+    window.addEventListener('pointerdown', this.pointerDown)
+  }
+
+  dispose(): void {
+    window.removeEventListener('keydown', this.keyDown)
+    window.removeEventListener('keyup', this.keyUp)
+    window.removeEventListener('blur', this.release)
+    window.removeEventListener('pointerdown', this.pointerDown)
+  }
+
+  /** The on-screen stick: how far it is pushed sideways, and whether it is pulled down. */
+  thumb(steer: number, brake: boolean): void {
+    this.touch.steer = steer
+    this.touch.brake = brake
+  }
+
+  holdNitro(on: boolean): void {
+    this.touch.nitro = on
+  }
+
+  /** While a name is being typed, letter keys are letters. */
+  setTyping(typing: boolean): void {
+    this.typing = typing
+  }
+
+  press(action: 'strike' | 'kick'): void {
+    if (action === 'strike') this.strike = true
+    else this.kick = true
+  }
+
+  use(device: Device): void {
+    if (device === this.device) return
+    this.device = device
+    this.onDevice(device)
+  }
+
+  /** Call once a frame. Taps are handed over once, then forgotten. */
+  read(dt: number): RaceInput {
+    const { held, touch } = this
+    const pad = this.readPad()
+    const keys = Number(held.has('right')) - Number(held.has('left'))
+    // Keys are all or nothing, so they ease in. A stick already says exactly what it means.
+    const rate = keys === 0 ? 14 : 9
+    this.steer += clamp(keys - this.steer, -rate * dt, rate * dt)
+    const input: RaceInput = {
+      steer: clamp(this.steer + touch.steer + pad.steer, -1, 1),
+      nitro: held.has('nitro') || touch.nitro || pad.nitro,
+      brake: held.has('brake') || touch.brake || pad.brake,
+      strike: this.strike,
+      kick: this.kick,
+    }
+    this.strike = false
+    this.kick = false
+    return input
+  }
+
+  private readPad(): { steer: number; nitro: boolean; brake: boolean } {
+    const pad = navigator.getGamepads?.().find((candidate) => candidate?.connected && candidate.mapping === 'standard')
+    if (!pad) return { steer: 0, nitro: false, brake: false }
+    const down = (button: number) => pad.buttons[button]?.pressed ?? false
+    const stick = pad.axes[0] ?? 0
+    const now = new Set<string>()
+    const mark = (name: string, on: boolean) => on && now.add(name)
+    mark('strike', down(PAD.west) || down(PAD.east))
+    mark('kick', down(PAD.south) || down(PAD.north))
+    mark('confirm', down(PAD.south) || down(PAD.start))
+    mark('back', down(PAD.east))
+    mark('left', down(PAD.left) || stick < -0.6)
+    mark('right', down(PAD.right) || stick > 0.6)
+    mark('up', down(PAD.up) || (pad.axes[1] ?? 0) < -0.6)
+    mark('down', down(PAD.down) || (pad.axes[1] ?? 0) > 0.6)
+    for (const name of now) {
+      if (this.padBefore.has(name)) continue
+      this.use('pad')
+      this.onTouch()
+      if (name === 'strike' || name === 'kick') this.press(name)
+      else this.onMenu(name as MenuKey)
+    }
+    this.padBefore = now
+    const past = Math.abs(stick) > DEAD_ZONE ? (stick - Math.sign(stick) * DEAD_ZONE) / (1 - DEAD_ZONE) : 0
+    const cross = Number(down(PAD.right)) - Number(down(PAD.left))
+    return { steer: clamp(past + cross, -1, 1), nitro: down(PAD.rightTrigger), brake: down(PAD.leftTrigger) }
+  }
+
+  /** Shakes the gamepad or the phone. */
+  rumble(strength: number, milliseconds: number): void {
+    if (this.device === 'touch') {
+      navigator.vibrate?.(Math.round(milliseconds * Math.min(1, strength + 0.2)))
+      return
+    }
+    if (this.device !== 'pad') return
+    const pad = navigator.getGamepads?.().find((candidate) => candidate?.connected)
+    void pad?.vibrationActuator?.playEffect?.('dual-rumble', {
+      duration: milliseconds, strongMagnitude: clamp(strength, 0, 1), weakMagnitude: clamp(strength * 0.7, 0, 1),
+    })
+  }
+
+  private readonly pointerDown = (event: PointerEvent): void => {
+    if (event.pointerType === 'touch') this.use('touch')
+    else if (this.device === 'touch') this.use('keys')
+    this.onTouch()
+  }
+
+  private readonly keyDown = (event: KeyboardEvent): void => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    this.onTouch()
+    if (this.typing && event.code.startsWith('Key')) return
+    const hold = HOLD[event.code]
+    const tap = TAP[event.code]
+    const menu = MENU[event.code]
+    if (!hold && !tap && !menu) return
+    // Stops the page scrolling, and stops Space from pressing whichever button has focus.
+    event.preventDefault()
+    this.use('keys')
+    if (hold) this.held.add(hold)
+    if (event.repeat) return
+    if (tap) this.press(tap)
+    if (menu) this.onMenu(menu)
+  }
+
+  private readonly keyUp = (event: KeyboardEvent): void => {
+    const hold = HOLD[event.code]
+    if (!hold) return
+    this.held.delete(hold)
+  }
+
+  private readonly release = (): void => {
+    this.held.clear()
+    Object.assign(this.touch, { steer: 0, nitro: false, brake: false })
+  }
+}

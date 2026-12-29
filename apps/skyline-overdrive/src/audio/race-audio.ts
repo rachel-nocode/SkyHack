@@ -1,0 +1,338 @@
+import type { PickupKind, RaceEvent } from '../sim/events'
+import { clamp, clamp01, damp, smoothstep } from '../sim/math'
+import { PLAYER_ID, type Race, type RaceInput } from '../sim/race'
+import { isWindingUp, type Rider } from '../sim/rider'
+import { STRETCHES, TUNNEL } from '../sim/track'
+import { Ambience } from './ambience'
+import type { Bank, SoundName } from './bank'
+import type { EngineSet } from './engine-loops'
+import { Gearbox, PlayerEngine, RivalEngine } from './engine-voice'
+import { Mixer, type PlayOptions } from './mixer'
+import type { SectionId } from './song'
+import { BAR_SECONDS, Soundtrack } from './soundtrack'
+
+const PICKUP_SOUND: Record<PickupKind, SoundName> = {
+  hammer: 'pickWeapon', chain: 'pickWeapon', repair: 'pickRepair', nitro: 'pickNitro',
+}
+const EARS = 3
+const LOW_HEALTH = 30
+
+/** Listens to a race and plays what it hears. Like the picture, it never changes the race. */
+export class RaceAudio {
+  readonly mixer: Mixer
+  readonly music: Soundtrack
+  private readonly bank: Bank
+  private readonly gearbox = new Gearbox()
+  private readonly engine: PlayerEngine
+  private readonly rivals: RivalEngine[]
+  private readonly ambience: Ambience
+  private readonly lastPlayed = new Map<SoundName, number>()
+  private readonly behind = new Set<number>()
+  private storm = 0
+  private boost = 0
+  private airborne = 0
+  private lastSpeed = 0
+  private revs = 0
+  private world = 0
+  private nextBeep = 0
+  private nextHeartbeat = 0
+  private bossMet = false
+
+  constructor(ctx: BaseAudioContext, bank: Bank, engines: EngineSet) {
+    this.bank = bank
+    this.mixer = new Mixer(ctx)
+    this.music = new Soundtrack(this.mixer, bank)
+    this.engine = new PlayerEngine(this.mixer, engines)
+    this.rivals = Array.from({ length: EARS }, () => new RivalEngine(this.mixer, engines))
+    this.ambience = new Ambience(this.mixer)
+  }
+
+  play(name: SoundName, options: PlayOptions = {}): void {
+    this.mixer.play(this.bank[name], options)
+  }
+
+  /** Clears whatever the last race left behind. */
+  reset(): void {
+    this.behind.clear()
+    this.gearbox.reset()
+    this.lastSpeed = 0
+    this.bossMet = false
+  }
+
+  // --- Events -------------------------------------------------------------
+
+  handle(event: RaceEvent, race: Race): void {
+    const { music, mixer } = this
+    switch (event.type) {
+      case 'count':
+        this.revs = 1
+        this.play('count', { rate: 1, space: 0.1 })
+        break
+      case 'go':
+        this.play('go', { space: 0.15 })
+        music.cut('golden')
+        break
+      case 'stretch':
+        if (race.time > 1) this.play('stretch', { gain: 0.8, space: 0.25 })
+        break
+      case 'tell':
+        this.play(event.kind === 'ram' ? 'ramWarning' : 'warning', { ...this.from(race, event.rider), gain: 0.85 })
+        break
+      case 'swing':
+        this.swing(event, race)
+        break
+      case 'hit':
+        this.hit(event, race)
+        break
+      case 'blocked':
+        this.play('blocked', { ...this.from(race, event.rider), gain: 0.9, rate: vary(0.05), space: 0.12 })
+        break
+      case 'knockout':
+        this.play('knockout', { ...this.from(race, event.rider), gain: 1, space: 0.25 })
+        this.play('slowdown', { gain: 0.8 })
+        if (event.cause === 'traffic') this.play('horn', { gain: 0.8, delay: 0.12, rate: 0.94 })
+        mixer.duck(0.75, 0.45)
+        break
+      case 'wreck':
+        this.play('crash', { space: 0.2 })
+        this.play('slowdown')
+        mixer.duck(1, 1.1)
+        break
+      case 'respawn':
+        this.play('respawn')
+        break
+      case 'scrape':
+        this.spaced('scrape', 0.12, { ...this.from(race, event.rider), pan: event.side * 0.6, gain: clamp(event.force * 0.09, 0.25, 0.9) * this.near(race, event.rider), rate: vary(0.12) })
+        break
+      case 'bump':
+        this.spaced('bump', 0.15, { pan: -event.side * 0.4, rate: vary(0.08) })
+        if (Math.random() < 0.6) this.spaced('horn', 0.8, { pan: -event.side * 0.5, gain: 0.7, delay: 0.1, rate: vary(0.12) })
+        break
+      case 'nearMiss':
+        this.spaced('horn', 0.7, { pan: Math.random() < 0.5 ? -0.5 : 0.5, gain: 0.55, rate: vary(0.12) })
+        break
+      case 'leap':
+        this.play('leap')
+        mixer.duck(0.5, 0.9)
+        break
+      case 'land':
+        this.land(event.rider, event.force, race)
+        break
+      case 'pad':
+        this.play('pad')
+        break
+      case 'boost':
+        this.play('ignite')
+        break
+      case 'empty':
+        this.play('empty')
+        break
+      case 'pickup':
+        this.play(PICKUP_SOUND[event.kind], { space: 0.1 })
+        break
+      case 'weaponBroke':
+        this.play('snap')
+        break
+      case 'mineDropped':
+        this.play('mineDrop', { ...this.from(race, event.rider), gain: 0.7 })
+        break
+      case 'blast': {
+        const { player } = race
+        this.play('explosion', { pan: sideways(event.x - player.x), gain: event.hitPlayer ? 1 : 0.8, space: 0.3 })
+        mixer.duck(event.hitPlayer ? 0.8 : 0.4, 0.4)
+        break
+      }
+      case 'leaderEnraged':
+        this.play('enraged', { ...this.from(race, race.rivals.length), space: 0.3 })
+        mixer.duck(0.7, 0.8)
+        break
+      case 'place':
+        if (race.time > 2) this.play(event.gained ? 'placeUp' : 'placeDown', { gain: 0.8 })
+        break
+      case 'finish':
+        music.cut('finish')
+        this.play('go', { rate: 1, space: 0.3 })
+        break
+    }
+  }
+
+  private swing(event: Extract<RaceEvent, { type: 'swing' }>, race: Race): void {
+    const { rider, kind, weapon, side } = event
+    const name: SoundName = kind === 'kick' ? 'swingKick' : weapon === 'chain' ? 'swingChain' : weapon === 'hammer' || kind === 'ram' ? 'swingHeavy' : 'swingLight'
+    const place = rider === PLAYER_ID ? { pan: side * 0.25 } : this.from(race, rider)
+    this.play(name, { ...place, gain: this.near(race, rider) * 0.9, rate: vary(0.1) })
+  }
+
+  private hit({ attacker, victim, kind, heavy, counter }: Extract<RaceEvent, { type: 'hit' }>, race: Race): void {
+    const other = attacker === PLAYER_ID ? victim : attacker
+    const name: SoundName = kind === 'kick' ? 'hitKick' : counter ? 'hitCounter' : heavy ? 'hitHeavy' : 'hitLight'
+    this.play(name, { ...this.from(race, other), gain: 1, rate: vary(0.07), space: heavy || counter ? 0.12 : 0.04 })
+    if (victim === PLAYER_ID) this.play('hitKick', { gain: 0.6, rate: 0.7 })
+    if (heavy || counter) this.mixer.duck(0.5, 0.14)
+  }
+
+  private land(id: number, force: number, race: Race): void {
+    const gain = this.near(race, id) * clamp(force * 0.1, 0.25, 1)
+    this.play(force > 7 ? 'landHeavy' : 'landLight', { ...this.from(race, id), gain, rate: vary(0.05) })
+  }
+
+  /** Thunder arrives late, because sound is slow. */
+  thunder(distance: number): void {
+    const near = distance < 120
+    this.play(near ? 'thunderNear' : 'thunderFar', {
+      gain: near ? 0.9 : clamp(150 / distance, 0.3, 0.8), delay: Math.min(1.6, distance / 343), pan: Math.random() - 0.5, rate: vary(0.1),
+    })
+  }
+
+  // --- Every frame --------------------------------------------------------
+
+  /** `volume` fades the whole world, for menus and the title screen. */
+  update(race: Race, input: RaceInput, volume: number, dt: number): void {
+    const { mixer, music } = this
+    this.world = damp(this.world, volume, 6, dt)
+    mixer.setPace(race.phase === 'finished' ? 1 : race.pace)
+    mixer.setTunnel(smoothstep(TUNNEL.from - 12, TUNNEL.from + 6, race.player.s) * (1 - smoothstep(TUNNEL.to - 6, TUNNEL.to + 12, race.player.s)))
+    this.driveEngine(race, input, dt)
+    this.hearRivals(race)
+    this.hearRoad(race, dt)
+    const racing = volume > 0.5 && race.phase === 'racing'
+    if (racing) this.warn(race)
+    music.update({ fight: racing ? this.fight(race) : 0, boost: racing ? this.boost : 0 })
+    if (racing) this.arrange(race)
+  }
+
+  private driveEngine(race: Race, input: RaceInput, dt: number): void {
+    const { player } = race
+    const { gearbox } = this
+    if (race.phase === 'grid') {
+      this.revs = damp(this.revs, 0, 3.4, dt)
+      gearbox.rev(this.revs > 0.35 ? 0.85 : 0, dt)
+    } else {
+      const gaining = (player.v - this.lastSpeed) / Math.max(dt, 1 / 240)
+      const push = race.boosting ? 1 : input.brake || player.state === 'down' ? 0 : clamp01(0.52 + gaining * 0.035)
+      gearbox.update(player.v * (player.airborne ? 1.12 : 1), push, dt)
+      if (this.boost > 0.6 && !race.boosting && race.phase === 'racing') this.spaced('backfire', 1.2, { gain: 0.6 })
+    }
+    this.lastSpeed = player.v
+    this.boost = damp(this.boost, race.boosting ? 1 : 0, race.boosting ? 12 : 8, dt)
+    const alive = player.state === 'down' ? 0.25 : 1
+    this.engine.update(gearbox, this.world * alive, race.phase === 'finished' ? 1 : race.pace)
+  }
+
+  private hearRivals(race: Race): void {
+    const { player } = race
+    const heard = race.rivals
+      .filter((rival) => rival.state !== 'down' && Math.abs(rival.s - player.s) < 45)
+      .sort((a, b) => Math.abs(a.s - player.s) - Math.abs(b.s - player.s))
+      .slice(0, EARS)
+    // Everyone keeps the voice they already have, so engines never swap mid-note.
+    const free = this.rivals.filter((voice) => !heard.some((rival) => rival.id === voice.owner))
+    for (const rival of heard) {
+      let voice = this.rivals.find(({ owner }) => owner === rival.id)
+      if (!voice) {
+        voice = free.pop()
+        if (!voice) continue
+        voice.owner = rival.id
+      }
+      const ds = rival.s - player.s
+      const closing = -Math.sign(ds) * (rival.v - player.v)
+      const kind = rival.profile.style === 'rammer' ? 'twin' : 'four'
+      voice.update(kind, rival.v, closing, rival.x - player.x, Math.hypot(ds, rival.x - player.x), this.world * 0.62, race.pace)
+    }
+    for (const voice of free) {
+      voice.owner = -1
+      voice.silence()
+    }
+  }
+
+  private hearRoad(race: Race, dt: number): void {
+    const { player } = race
+    const { from: stormFrom } = STRETCHES[2]
+    const { from: stormTo } = STRETCHES[3]
+    const wet = smoothstep(stormFrom + 60, stormFrom + 260, player.s) * (1 - smoothstep(stormTo - 40, stormTo + 200, player.s))
+    this.storm = damp(this.storm, wet, 3, dt)
+    this.airborne = damp(this.airborne, player.airborne ? 1 : 0, 14, dt)
+    this.ambience.update({ speed: player.v, airborne: this.airborne, storm: this.storm, boost: this.boost, volume: this.world }, dt)
+    this.hearTraffic(race)
+  }
+
+  /** Every car the player passes goes by with a rush of air. */
+  private hearTraffic(race: Race): void {
+    const { player } = race
+    const { vehicles } = race.traffic
+    for (const { id, s, x, v, halfWidth } of vehicles) {
+      if (s > player.s || this.behind.has(id)) continue
+      this.behind.add(id)
+      const space = Math.abs(x - player.x) - halfWidth
+      if (space > 7 || player.v - v < 8) continue
+      this.play('passBy', { pan: sideways(x - player.x), gain: this.world * clamp(1.1 - space * 0.13, 0.2, 1), rate: vary(0.12) * (halfWidth > 1.1 ? 0.8 : 1.05) })
+    }
+    if (this.behind.size > 200) this.behind.clear()
+  }
+
+  /** Warnings that keep repeating: mines ahead, and a heartbeat when one more hit is fatal. */
+  private warn(race: Race): void {
+    const { player } = race
+    const { now } = this.mixer
+    const mine = race.mines.filter(({ s, x }) => s > player.s && s - player.s < 75 && Math.abs(x - player.x) < 3.2)[0]
+    if (mine && now > this.nextBeep) {
+      this.play('mineBeep', { pan: sideways(mine.x - player.x) })
+      this.nextBeep = now + clamp((mine.s - player.s) / 260, 0.07, 0.3)
+    }
+    if (player.health < LOW_HEALTH && player.state !== 'down' && now > this.nextHeartbeat) {
+      this.play('heartbeat', { gain: 0.9 })
+      this.nextHeartbeat = now + 0.62 + player.health * 0.008
+    }
+  }
+
+  /** Picks the part of the song that fits this stretch of road. */
+  private arrange(race: Race): void {
+    const { player, rivals } = race
+    const boss = rivals[rivals.length - 1]
+    if (!this.bossMet && boss.mode === 'fight') {
+      this.bossMet = true
+      this.music.cue('boss')
+    }
+    if (this.bossMet) {
+      if (boss.state === 'down' && this.music.playing === 'boss' && boss.stateTime > 0.35) this.music.cut('afterdark')
+      return
+    }
+    // The change takes one bar to lead in, so it is called a bar and a half early.
+    const soon = player.s + player.v * BAR_SECONDS * 1.5
+    const ahead = [...STRETCHES].reverse().find(({ from }) => soon >= from)
+    if (ahead) this.music.cue(ahead.id satisfies SectionId)
+  }
+
+  private fight(race: Race): number {
+    const { player } = race
+    let most = 0
+    for (const rival of race.rivals) {
+      if (rival.state === 'down') continue
+      const near = clamp01(1.5 - Math.abs(rival.s - player.s) / 9)
+      most = Math.max(most, near * (isWindingUp(rival) ? 1 : 0.85))
+    }
+    return most
+  }
+
+  // --- Where sounds come from ----------------------------------------------
+
+  private from(race: Race, id: number): { pan: number } {
+    return { pan: id === PLAYER_ID ? 0 : sideways(race.rider(id).x - race.player.x) }
+  }
+
+  private near(race: Race, id: number): number {
+    const rider: Rider = race.rider(id)
+    return 1 / (1 + (Math.abs(rider.s - race.player.s) / 12) ** 2)
+  }
+
+  /** Plays a sound, unless the same one played a moment ago. */
+  private spaced(name: SoundName, gap: number, options: PlayOptions): void {
+    const { now } = this.mixer
+    if (now - (this.lastPlayed.get(name) ?? -Infinity) < gap) return
+    this.lastPlayed.set(name, now)
+    this.play(name, options)
+  }
+}
+
+const sideways = (dx: number) => clamp(dx / 4, -0.8, 0.8)
+const vary = (amount: number) => 1 + (Math.random() * 2 - 1) * amount

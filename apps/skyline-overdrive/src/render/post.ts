@@ -7,7 +7,7 @@ import type { Quality } from './quality'
  * the streaks of speed, the light shafts, the film response and the colour grade.
  *
  * The alpha channel of the scene holds how far each pixel should streak, so the road
- * smears while the riders you are racing against stay sharp.
+ * smears while the riders you are racing against stay sharp. Below zero means never.
  */
 
 export interface Lens {

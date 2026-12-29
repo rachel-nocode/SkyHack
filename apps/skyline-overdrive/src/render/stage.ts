@@ -12,6 +12,8 @@ export class Stage {
   readonly world: World
   private readonly quality: Quality
   private readonly lightAt = new THREE.Vector3()
+  private readonly size = new THREE.Vector2(1, 1)
+  private readonly aside = new THREE.Vector2()
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
     this.quality = quality
@@ -33,7 +35,21 @@ export class Stage {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
     this.post.resize(size.x, size.y)
     this.camera.aspect = width / height
-    this.camera.updateProjectionMatrix()
+    this.size.set(width, height)
+    this.frame()
+  }
+
+  /** Slides the picture right and up by a share of the screen, to leave room for a menu. */
+  setAside(right: number, up: number): void {
+    this.aside.set(right, up)
+    this.frame()
+  }
+
+  private frame(): void {
+    const { camera, size, aside } = this
+    if (aside.x === 0 && aside.y === 0) camera.clearViewOffset()
+    else camera.setViewOffset(size.x, size.y, -aside.x * size.x, aside.y * size.y, size.x, size.y)
+    camera.updateProjectionMatrix()
   }
 
   render(): void {

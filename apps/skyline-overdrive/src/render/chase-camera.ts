@@ -71,6 +71,11 @@ export class ChaseCamera {
     this.interest = { spot, power, hold }
   }
 
+  /** How far along the road the camera itself is. */
+  get at(): number {
+    return this.view.eye.s
+  }
+
   switchTo(mode: CameraMode, cut: boolean): void {
     if (mode === this.mode && !cut) return
     this.mode = mode
@@ -139,7 +144,7 @@ export class ChaseCamera {
         goal.fov = 56
         break
       case 'side':
-        orbit(1.32 + Math.sin(this.modeTime * 0.7) * 0.22, 4 + portrait * 1.5, 1.05, 0.9)
+        orbit(1.32 + Math.sin(this.modeTime * 0.7) * 0.22, 5 + portrait * 1.8, 1.15, 0.95)
         goal.fov = 58
         break
       case 'front':

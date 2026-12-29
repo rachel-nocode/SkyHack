@@ -180,6 +180,12 @@ export interface AirOptions {
   extend?: (shader: THREE.WebGLProgramParametersWithUniforms) => void
 }
 
+/**
+ * Streak amount for things that ride along with the camera. Well below zero, so a pixel that is only
+ * partly covered by a bike still counts as the bike and cannot smear into the road.
+ */
+const HELD_SHARP = '-4.0'
+
 /** Adds the shared air to a built-in Three.js material. */
 export function withAir<T extends THREE.Material>(material: T, { key = 'air', motion = 1, lamps = true, extend }: AirOptions = {}): T {
   material.onBeforeCompile = (shader) => {
@@ -202,7 +208,7 @@ export function withAir<T extends THREE.Material>(material: T, { key = 'air', mo
       .replace('#include <lights_fragment_end>', lamps ? LAMP_LIGHT : '#include <lights_fragment_end>')
       .replace('#include <fog_fragment>', /* glsl */ `
         gl_FragColor.rgb = throughAir(gl_FragColor.rgb, vWorld, cameraPosition);
-        gl_FragColor.a = streak(vWorld, cameraPosition) * ${motion.toFixed(3)};
+        gl_FragColor.a = ${motion === 0 ? HELD_SHARP : `streak(vWorld, cameraPosition) * ${motion.toFixed(3)}`};
       `)
   }
   material.customProgramCacheKey = () => `${key}-${motion}`

@@ -1,0 +1,143 @@
+/* The crowd's screen. Read from across a hall, so everything is large. */
+.board {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 5vw;
+  padding: 5vh 4vw;
+  overflow: auto;
+  background: linear-gradient(115deg, var(--ink) 0 52%, var(--ink-soft) 52.1% 100%);
+}
+
+.board-now {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.board .wordmark {
+  font-size: min(9.4vw, 20vh);
+}
+
+.invite {
+  color: var(--sun);
+  font: italic 800 min(6vw, 11vh) / 0.95 var(--font);
+}
+
+.riding {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  gap: 0 3vw;
+}
+
+.riding-label {
+  grid-column: 1 / -1;
+  color: var(--coral);
+  font-size: 2.2vw;
+}
+
+.riding-place {
+  font: italic 800 min(15vw, 30vh) / 0.8 var(--font);
+  letter-spacing: -0.03em;
+}
+
+.riding-place em {
+  color: var(--coral);
+  font-size: 0.36em;
+  vertical-align: 1.1em;
+}
+
+.riding-score {
+  color: var(--sun);
+  font: italic 800 min(7vw, 14vh) / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+.riding dl {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 3vw;
+  margin: 3vh 0 4vh;
+}
+
+.riding dt {
+  color: var(--dim);
+  font-size: 1.4vw;
+}
+
+.riding dd {
+  font: 800 2.6vw/1.1 var(--font);
+}
+
+.riding .track {
+  grid-column: 1 / -1;
+  height: 6px;
+}
+
+.riding .track em {
+  border-width: 14px;
+  border-top-width: 20px;
+  transition: left 0.25s linear;
+}
+
+.board-best h2 {
+  margin-bottom: 1.5vh;
+  font: italic 800 min(5vw, 9vh) / 1 var(--font);
+}
+
+.board .score-table li {
+  padding: 0.62vh 1vw;
+  font-size: min(2.5vw, 5vh);
+}
+
+.operator {
+  position: fixed;
+  right: 14px;
+  bottom: 8px;
+  text-align: right;
+}
+
+.operator:not(.open) > .quiet {
+  opacity: 0.35;
+}
+
+.operator > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 16px 18px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px rgb(255 247 236 / 0.25);
+}
+
+.operator {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+}
+
+@media (max-aspect-ratio: 1 / 1) {
+  .board {
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 5vh;
+    background: var(--ink);
+  }
+
+  .board .wordmark {
+    font-size: 19vw;
+  }
+
+  .board .invite {
+    margin-top: 3vh;
+  }
+
+  .board .score-table li {
+    font-size: 5vw;
+  }
+}

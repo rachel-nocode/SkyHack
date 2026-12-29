@@ -27,6 +27,7 @@ const JET = new THREE.Color('#59b8ff')
 const HEADLIGHT = new THREE.Color('#fff0d6')
 const TAIL_RED = new THREE.Color('#ff2010')
 const BOOST_TRAIL = new THREE.Color('#ff7a2c')
+const FIREWORKS = ['#ff6b3d', '#ffd166', '#46d2ff', '#ff4f9a', '#fff4de'].map((color) => new THREE.Color(color))
 /** Riders further away than this are not worth drawing. */
 const RIDER_SIGHT = 520
 
@@ -45,6 +46,8 @@ interface Entry {
 export class Show {
   readonly camera: ChaseCamera
   readonly weather: Weather
+  /** Called when a firework goes off, with how far away it was in metres. */
+  onFirework: (distance: number) => void = () => {}
   private readonly stage: Stage
   private readonly garage: Garage
   private readonly entries: Entry[]
@@ -62,6 +65,7 @@ export class Show {
   private whiteout = 0
   private drained = 0
   private rush = 0
+  private untilFirework = 0
 
   constructor(stage: Stage, quality: Quality, race: Race) {
     this.stage = stage
@@ -92,6 +96,8 @@ export class Show {
   reset(): void {
     for (const { racer, trail } of this.entries) {
       racer.recover()
+      // Anyone already out of this race counts as left far behind.
+      racer.spot.s = -1e6
       trail.clear()
     }
     this.particles.clear()
@@ -289,6 +295,7 @@ export class Show {
     this.traffic.update(race.traffic.vehicles, this.glow, this.time)
     this.props.update(race, player.s, this.time, this.glow)
     this.debris.update(raceDt)
+    if (race.phase === 'finished' && race.place <= 3) this.celebrate(raceDt)
 
     this.moveCamera(race, dt)
     const { spot } = this.player
@@ -387,6 +394,23 @@ export class Show {
       x = rival.x - race.player.x
     }
     return { x: clamp(x, -4, 4), power: clamp01(power) }
+  }
+
+  /** Fireworks for a podium finish, always on the side the camera is facing. */
+  private celebrate(dt: number): void {
+    this.untilFirework -= dt
+    if (this.untilFirework > 0) return
+    this.untilFirework = 0.3 + Math.random() * 0.55
+    const { spot } = this.player
+    const { camera } = this.stage
+    const facing = Math.sign(roadSpot(camera.getWorldDirection(POINT).multiplyScalar(20).add(camera.position), spot.s, SPOT).s - this.camera.at) || 1
+    const distance = 38 + Math.random() * 50
+    const side = Math.random() < 0.5 ? -1 : 1
+    this.sparks.firework(
+      { s: spot.s + facing * distance, x: side * (9 + Math.random() * 22), h: 15 + Math.random() * 17 },
+      FIREWORKS[Math.floor(Math.random() * FIREWORKS.length)],
+    )
+    this.onFirework(distance)
   }
 
   private focusLens(race: Race, dt: number): void {

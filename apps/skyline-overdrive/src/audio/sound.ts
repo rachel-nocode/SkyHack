@@ -1,0 +1,78 @@
+import type { Race, RaceInput } from '../sim/race'
+import type { RaceEvent } from '../sim/events'
+import { bakeBank, type Bank, type SoundName } from './bank'
+import { bakeEngines, type EngineSet } from './engine-loops'
+import { RaceAudio } from './race-audio'
+import type { SectionId } from './song'
+
+/**
+ * The game's one way in to sound. Browsers only allow sound after a tap or a key press,
+ * so everything is made ahead of time and switched on at that first touch.
+ */
+export class Sound {
+  private bank: Bank | null = null
+  private engines: EngineSet | null = null
+  private context: AudioContext | null = null
+  private audio: RaceAudio | null = null
+  private wanted: SectionId | null = null
+  private muted = false
+  private touched = false
+
+  async prepare(): Promise<void> {
+    if (typeof OfflineAudioContext === 'undefined') return
+    this.engines = bakeEngines()
+    this.bank = await bakeBank()
+    if (this.touched) this.unlock()
+  }
+
+  /** Call from any tap, click or key press. */
+  unlock(): void {
+    this.touched = true
+    const { bank, engines } = this
+    if (!bank || !engines) return
+    if (!this.audio) {
+      this.context = new AudioContext({ latencyHint: 'interactive' })
+      this.audio = new RaceAudio(this.context, bank, engines)
+      this.audio.mixer.setMuted(this.muted)
+      if (this.wanted) this.audio.music.cut(this.wanted, false)
+    }
+    if (this.context?.state !== 'running') void this.context?.resume()
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted
+    this.audio?.mixer.setMuted(muted)
+  }
+
+  /** Silent while the page is hidden. */
+  setAsleep(asleep: boolean): void {
+    if (asleep) void this.context?.suspend()
+    else if (this.touched) void this.context?.resume()
+  }
+
+  music(section: SectionId): void {
+    this.wanted = section
+    this.audio?.music.cut(section, false)
+  }
+
+  reset(): void {
+    this.audio?.reset()
+  }
+
+  play(name: SoundName, gain = 1): void {
+    this.audio?.play(name, { gain, out: this.audio.mixer.menus })
+  }
+
+  handle(event: RaceEvent, race: Race): void {
+    if (event.type === 'go') this.wanted = 'golden'
+    this.audio?.handle(event, race)
+  }
+
+  thunder(distance: number): void {
+    this.audio?.thunder(distance)
+  }
+
+  update(race: Race, input: RaceInput, volume: number, dt: number): void {
+    this.audio?.update(race, input, volume, dt)
+  }
+}

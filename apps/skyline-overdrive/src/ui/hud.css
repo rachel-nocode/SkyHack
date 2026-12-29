@@ -1,0 +1,744 @@
+.hud {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  text-shadow: var(--shade);
+  animation: hud-in 0.5s ease-out 0.4s both;
+}
+
+.hud.away {
+  visibility: hidden;
+}
+
+@keyframes hud-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.hud-left {
+  position: absolute;
+  top: var(--top);
+  bottom: var(--bottom);
+  left: var(--left);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.hud-right {
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
+  bottom: var(--bottom);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* Place */
+.place {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.05em;
+  font: italic 800 clamp(64px, 15.5vmin, 150px) / 0.74 var(--font);
+  letter-spacing: -0.03em;
+  transform-origin: 0 100%;
+}
+
+.place strong {
+  font-weight: 800;
+}
+
+.place span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+  padding-left: 0.18em;
+  font-size: 0.3em;
+  letter-spacing: 0;
+  line-height: 0.9;
+}
+
+.place em {
+  color: var(--coral);
+  font-size: 1.25em;
+}
+
+.place small {
+  font: 600 0.62em/1 var(--font);
+}
+
+/* One slash for every rival */
+.knockouts {
+  display: flex;
+  gap: 5px;
+  margin-top: clamp(12px, 2vmin, 20px);
+  padding-left: 4px;
+}
+
+.knockouts i {
+  width: clamp(9px, 1.5vmin, 14px);
+  height: clamp(18px, 3vmin, 28px);
+  background: rgb(12 19 34 / 0.5);
+  box-shadow: inset 0 0 0 2px rgb(255 247 236 / 0.4);
+  transform: skewX(-16deg);
+  transition: background-color 0.2s, scale 0.35s cubic-bezier(0.2, 2.4, 0.5, 1);
+}
+
+.knockouts i.on {
+  background: var(--tone);
+  box-shadow: 0 0 14px var(--tone);
+  scale: 1.12;
+}
+
+/* Bars */
+.bar {
+  position: relative;
+  width: clamp(150px, 31vmin, 310px);
+  height: clamp(12px, 2vmin, 19px);
+  overflow: hidden;
+  background: rgb(12 19 34 / 0.6);
+  box-shadow: inset 0 0 0 2px rgb(255 247 236 / 0.35);
+  transform: skewX(-20deg);
+}
+
+.bar i,
+.bar b {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--level, 1));
+  transform-origin: left;
+}
+
+.bar i {
+  background: var(--sun);
+  transition: transform 0.7s ease-in 0.12s;
+}
+
+.bar b {
+  background: var(--paper);
+  transition: transform 0.08s;
+}
+
+.armour {
+  margin-top: auto;
+}
+
+.armour.low .bar b {
+  background: var(--coral);
+  animation: throb 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes throb {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.weapon {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-top: 8px;
+  font-size: clamp(20px, 3.2vmin, 30px);
+  font-weight: 800;
+  line-height: 1.1;
+  transform-origin: 0 50%;
+}
+
+.weapon .icon {
+  display: none;
+  filter: drop-shadow(0 1px 2px rgb(12 19 34 / 0.8));
+}
+
+.weapon[data-weapon='pipe'] .icon:nth-of-type(1),
+.weapon[data-weapon='hammer'] .icon:nth-of-type(2),
+.weapon[data-weapon='chain'] .icon:nth-of-type(3) {
+  display: block;
+}
+
+.weapon:not([data-weapon='pipe']) {
+  color: #ffc14d;
+}
+
+.uses {
+  letter-spacing: 0.08em;
+}
+
+/* Speed and nitro */
+.speed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-top: auto;
+}
+
+.speed p {
+  font: italic 800 clamp(56px, 13vmin, 126px) / 0.86 var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.speed small {
+  margin-left: 0.3em;
+  font: 600 0.24em/1 var(--font);
+  letter-spacing: 0;
+}
+
+.bar.nitro {
+  margin-top: 8px;
+}
+
+.bar.nitro i {
+  background: #1c7fa8;
+}
+
+.bar.nitro b {
+  background: var(--cyan);
+}
+
+.burning .bar.nitro {
+  box-shadow: 0 0 26px rgb(70 210 255 / 0.75);
+}
+
+.burning p {
+  color: #c9f2ff;
+}
+
+/* Score */
+.score {
+  text-align: right;
+}
+
+.score > strong {
+  display: block;
+  font: italic 800 clamp(38px, 7.6vmin, 76px) / 0.86 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+.chain {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 8px;
+  color: var(--sun);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.chain.on {
+  opacity: 1;
+}
+
+.chain em {
+  font: italic 800 clamp(24px, 4.4vmin, 42px) / 1 var(--font);
+}
+
+.chain i {
+  order: -1;
+  width: clamp(60px, 11vmin, 110px);
+  height: 5px;
+  background: var(--sun);
+  transform: skewX(-30deg) scaleX(var(--level, 0));
+  transform-origin: right;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: clamp(18px, 2.9vmin, 26px);
+  line-height: 1.15;
+}
+
+.feed li {
+  animation: feed-in 0.22s ease-out both, fade-out 0.35s ease-in 1.15s forwards;
+}
+
+.feed b {
+  margin-left: 0.4em;
+  color: var(--sun);
+  font-weight: 800;
+}
+
+.feed .cool {
+  color: #bdeeff;
+}
+
+@keyframes feed-in {
+  from {
+    opacity: 0;
+    transform: translateX(34px);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The road, seen from above */
+.route {
+  position: absolute;
+  top: calc(var(--top) + 6px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  width: min(40vw, 560px);
+  transform: translateX(-50%);
+  font-size: clamp(18px, 2.7vmin, 25px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  background: rgb(255 247 236 / 0.55);
+  box-shadow: 0 0 0 1.5px rgb(12 19 34 / 0.45);
+}
+
+.track > * {
+  position: absolute;
+  top: 50%;
+}
+
+.track b {
+  width: 3px;
+  height: 14px;
+  background: var(--paper);
+  translate: -50% -50%;
+}
+
+.track u {
+  height: 5px;
+  background: var(--ink);
+  translate: 0 -50%;
+}
+
+.track i {
+  width: 10px;
+  height: 10px;
+  box-shadow: 0 0 0 2px var(--ink);
+  translate: -50% -50%;
+  rotate: 45deg;
+}
+
+.track i.out {
+  opacity: 0;
+}
+
+.track em {
+  width: 0;
+  height: 0;
+  border: 9px solid transparent;
+  border-top: 13px solid var(--coral);
+  border-bottom: 0;
+  filter: drop-shadow(0 0 2px var(--ink));
+  translate: -50% -115%;
+}
+
+/* Rival name plates */
+.plates > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.plate {
+  padding: 0 2px 7px;
+  font: 800 23px/1.05 var(--font);
+  text-align: center;
+}
+
+.plate i {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 62px;
+  height: 5px;
+  margin-left: -31px;
+  background: linear-gradient(var(--tone), var(--tone)) left / calc(var(--level, 1) * 100%) 100% no-repeat, rgb(12 19 34 / 0.7);
+  transform: skewX(-20deg);
+}
+
+.plate.leader i {
+  width: 132px;
+  height: 8px;
+  margin-left: -66px;
+}
+
+.plate.leader {
+  padding-bottom: 11px;
+  font-size: 29px;
+}
+
+.plates b {
+  width: 92px;
+  height: 92px;
+  border: 5px solid var(--coral);
+  border-radius: 50%;
+  box-shadow: 0 0 18px rgb(255 107 61 / 0.9), inset 0 0 14px rgb(255 107 61 / 0.6);
+}
+
+/* Which side the next swing comes from */
+.edges > * {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 17vw;
+  opacity: 0;
+}
+
+.edges i {
+  left: 0;
+  background: linear-gradient(90deg, rgb(255 84 40 / 0.72), transparent);
+}
+
+.edges b {
+  right: 0;
+  background: linear-gradient(-90deg, rgb(255 84 40 / 0.72), transparent);
+}
+
+/* Big moments */
+.callouts {
+  position: absolute;
+  top: 21%;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.callout {
+  text-align: center;
+  animation: callout-in 0.26s cubic-bezier(0.16, 1.3, 0.4, 1) both, callout-out 0.28s ease-in 1.62s forwards;
+}
+
+.callout strong {
+  display: block;
+  font: italic 800 clamp(42px, 10vmin, 104px) / 0.92 var(--font);
+  letter-spacing: -0.01em;
+}
+
+.callout span {
+  display: block;
+  margin-top: 6px;
+  font-size: clamp(20px, 3.5vmin, 34px);
+  line-height: 1.1;
+}
+
+.callout.hot strong {
+  color: var(--sun);
+}
+
+.callout.cool strong {
+  color: #c4efff;
+}
+
+.callout.boss strong {
+  color: #ff86b8;
+}
+
+@keyframes callout-in {
+  from {
+    opacity: 0;
+    transform: translateX(-60px) scale(1.25);
+  }
+}
+
+@keyframes callout-out {
+  to {
+    opacity: 0;
+    transform: translateX(50px);
+  }
+}
+
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.countdown strong {
+  font: italic 800 clamp(140px, 42vmin, 420px) / 0.8 var(--font);
+  animation: beat 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.countdown .go {
+  color: var(--coral);
+  animation: go 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes beat {
+  0% {
+    opacity: 0;
+    scale: 1.8;
+  }
+  22% {
+    opacity: 1;
+    scale: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+@keyframes go {
+  0% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  30% {
+    opacity: 1;
+    scale: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
+/* Tips */
+.coach {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--bottom) + 4vh);
+  left: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.coach p {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.24em 0.9em 0.3em;
+  background: rgb(12 19 34 / 0.74);
+  font: 800 clamp(22px, 3.5vmin, 32px) / 1.2 var(--font);
+  text-shadow: none;
+  transform: skewX(-9deg);
+  animation: tip-in 0.3s ease-out both;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+
+/* Thumbs */
+.touch > * {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.steer-zone {
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  height: 68%;
+}
+
+.touch .stick,
+.touch .steer-hint {
+  pointer-events: none;
+}
+
+.stick {
+  top: 0;
+  left: 0;
+  width: 132px;
+  height: 62px;
+  margin: -31px 0 0 -66px;
+  border: 3px solid rgb(255 247 236 / 0.5);
+  border-radius: 31px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.stick.on {
+  opacity: 1;
+}
+
+.stick i {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  margin-left: -23px;
+  border-radius: 50%;
+  background: var(--paper);
+  transform: translateX(calc(var(--pull, 0) * 35px));
+}
+
+.stick.braking i {
+  background: var(--coral);
+}
+
+.stick.on + .steer-hint {
+  opacity: 0;
+}
+
+.steer-hint {
+  bottom: calc(var(--bottom) + 34px);
+  left: calc(var(--left) + 20px);
+  width: 122px;
+  height: 58px;
+  border: 3px dashed rgb(255 247 236 / 0.45);
+  border-radius: 29px;
+  font-size: 20px;
+  line-height: 50px;
+  text-align: center;
+  transition: opacity 0.2s;
+}
+
+.pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  border: 3px solid rgb(255 247 236 / 0.75);
+  border-radius: 50%;
+  background: rgb(12 19 34 / 0.5);
+  font: 800 17px/1 var(--font);
+  text-shadow: none;
+}
+
+.pad .icon {
+  width: 42%;
+  height: 42%;
+}
+
+.pad:active {
+  border-color: var(--paper);
+  background: var(--coral);
+  scale: 0.94;
+}
+
+.pad-strike {
+  --size: clamp(92px, 24vmin, 118px);
+  right: calc(var(--right) + 2px);
+  bottom: calc(var(--bottom) + 8px);
+}
+
+.pad-kick {
+  --size: clamp(72px, 18vmin, 90px);
+  right: calc(var(--right) + 116px);
+  bottom: calc(var(--bottom) + 2px);
+}
+
+.pad-nitro {
+  --size: clamp(76px, 19vmin, 94px);
+  right: calc(var(--right) + 14px);
+  bottom: calc(var(--bottom) + 124px);
+  border-color: rgb(255 247 236 / 0.3);
+  background:
+    radial-gradient(closest-side, rgb(12 19 34 / 0.72) 84%, transparent 86%),
+    conic-gradient(var(--cyan) calc(var(--level, 0) * 360deg), rgb(12 19 34 / 0.5) 0);
+}
+
+.pad-nitro:active {
+  background:
+    radial-gradient(closest-side, #1c7fa8 84%, transparent 86%),
+    conic-gradient(var(--cyan) calc(var(--level, 0) * 360deg), rgb(12 19 34 / 0.5) 0);
+}
+
+.pad-pause {
+  top: calc(var(--top) + 34px);
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin-left: -24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 20px;
+}
+
+/* With thumbs on the glass, the corners below belong to the controls. */
+.hud-touch .hud-left,
+.hud-touch .hud-right {
+  bottom: auto;
+}
+
+.hud-touch .armour,
+.hud-touch .speed {
+  margin-top: 12px;
+}
+
+.hud-touch .place {
+  font-size: clamp(54px, 15vmin, 96px);
+}
+
+.hud-touch .speed {
+  order: -1;
+  margin: 0 0 8px;
+}
+
+.hud-touch .speed .nitro {
+  display: none;
+}
+
+.hud-touch .speed p {
+  font-size: clamp(40px, 11vmin, 70px);
+}
+
+.hud-touch .score > strong {
+  font-size: clamp(28px, 7.5vmin, 46px);
+}
+
+.hud-touch .bar {
+  width: clamp(108px, 30vmin, 170px);
+}
+
+.hud-touch .coach {
+  bottom: var(--bottom);
+}
+
+@media (max-aspect-ratio: 23 / 20) {
+  .hud-touch .steer-zone {
+    height: 46%;
+  }
+
+  .route {
+    width: 34vw;
+  }
+
+  .callouts {
+    top: 25%;
+  }
+
+  .hud-touch .coach {
+    bottom: 28%;
+  }
+
+  .plate {
+    font-size: 20px;
+  }
+}
