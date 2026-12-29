@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { HELD_SHARP } from './atmosphere'
 import { FullscreenPass, screenMaterial } from './bake'
 import type { Quality } from './quality'
 
@@ -238,6 +239,18 @@ void main() {
 }
 `
 
+/**
+ * How much of each pixel the things riding with the camera cover. They all write one low number into the
+ * streak channel, over a background cleared to 1, so whatever lies between the two is a soft edge.
+ */
+const CUT_OUT = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D uScene;
+void main() {
+  gl_FragColor = vec4(0.0, 0.0, 0.0, clamp((1.0 - texture2D(uScene, vUv).a) / ${(1 - HELD_SHARP).toFixed(1)}, 0.0, 1.0));
+}
+`
+
 export class Post {
   readonly lens = createLens()
   private readonly quality: Quality
@@ -257,6 +270,7 @@ export class Post {
   })
   private readonly streak: THREE.ShaderMaterial
   private readonly composite: THREE.ShaderMaterial
+  private readonly cutter: THREE.ShaderMaterial
 
   constructor(quality: Quality) {
     this.quality = quality
@@ -283,6 +297,10 @@ export class Post {
       uSaturation: { value: 1 },
       ...both,
     })
+    // Writes nothing but alpha.
+    this.cutter = screenMaterial(CUT_OUT, { uScene: { value: this.scene.texture } }, {
+      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor,
+    })
   }
 
   resize(width: number, height: number): void {
@@ -297,7 +315,8 @@ export class Post {
     this.composite.uniforms.uAspect.value = width / height
   }
 
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, clock: number): void {
+  /** Draws to the screen, or to `target` for a photo. */
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, clock: number, target: THREE.WebGLRenderTarget | null = null): void {
     renderer.setRenderTarget(this.scene)
     renderer.clear()
     renderer.render(scene, camera)
@@ -314,7 +333,18 @@ export class Post {
     u.uSaturation.value = lens.saturation
     u.uClock.value = clock
     this.pass.render(renderer, this.streak, this.streaked)
-    this.pass.render(renderer, this.composite, null)
+    this.pass.render(renderer, this.composite, target)
+  }
+
+  /** Leaves the colours of a finished photo alone, and makes it see-through wherever `scene` has nothing riding with the camera. */
+  cutOut(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, photo: THREE.WebGLRenderTarget): void {
+    renderer.setClearAlpha(1)
+    renderer.setRenderTarget(this.scene)
+    renderer.render(scene, camera)
+    renderer.setClearAlpha(0)
+    renderer.autoClear = false
+    this.pass.render(renderer, this.cutter, photo)
+    renderer.autoClear = true
   }
 
   private bloom(renderer: THREE.WebGLRenderer): void {
@@ -349,7 +379,7 @@ export class Post {
 
   dispose(): void {
     for (const target of [this.scene, this.streaked, this.shafts, ...this.mips]) target.dispose()
-    for (const material of [this.down, this.up, this.shaft, this.streak, this.composite]) material.dispose()
+    for (const material of [this.down, this.up, this.shaft, this.streak, this.composite, this.cutter]) material.dispose()
     this.pass.dispose()
   }
 }

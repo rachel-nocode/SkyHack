@@ -1,7 +1,8 @@
 import { Sound } from '../audio/sound'
+import { FONT } from '../font'
+import type { Photo } from '../render/photo'
 import { QUALITY, guessQuality, type Quality, type QualityId } from '../render/quality'
 import { loadSculptures, type Sculptures } from '../render/sculptures'
-import { SIGN_FONT } from '../render/signs'
 import { Show } from '../render/show'
 import { Stage } from '../render/stage'
 import type { RaceEvent } from '../sim/events'
@@ -22,6 +23,8 @@ export interface GameState {
   muted: boolean
   device: Device
   stats: RaceStats | null
+  /** The rider at the finish line, for the poster. Arrives just after the results do. */
+  photo: Photo | null
 }
 
 /** A slow frame never lets the race jump further than this. */
@@ -29,7 +32,9 @@ const LONGEST_STEP = 1 / 18
 const RESULTS_AFTER = 3.6
 /** The road runs out some way past the finish, so the reel takes over before then. */
 const REEL_AFTER = 13
+/** Seconds without a touch before the results give way to the next person, and once there is a poster to share. */
 const IDLE_LIMIT = 45
+const SHARING_LIMIT = 150
 const BOOTH_EVERY = 0.2
 /** How far the picture slides over to make room for the menus: sideways on wide screens, up on tall ones. */
 const MENU_ROOM = { right: 0.17, up: 0.075 }
@@ -59,13 +64,15 @@ export class Game {
   private request = 0
   private last = 0
   private sinceFinish = 0
+  private photoDue = false
   private idle = 0
+  private patience = IDLE_LIMIT
   private sinceBooth = 0
 
   constructor(canvas: HTMLCanvasElement, quality: Quality, sculptures: Sculptures, sound: Sound) {
     this.sound = sound
     const { muted } = loadPreferences()
-    this.state = { screen: 'title', paused: false, muted, device: this.controls.device, stats: null }
+    this.state = { screen: 'title', paused: false, muted, device: this.controls.device, stats: null, photo: null }
     sound.setMuted(muted)
     this.race = new Race(1)
     this.stage = new Stage(canvas, quality)
@@ -97,7 +104,7 @@ export class Game {
     this.sound.reset()
     this.sound.play('uiConfirm')
     this.sound.music('grid')
-    this.change({ screen: 'race', paused: false, stats: null })
+    this.change({ screen: 'race', paused: false, stats: null, photo: null })
   }
 
   pause(paused: boolean): void {
@@ -109,7 +116,7 @@ export class Game {
   toTitle(): void {
     this.playReel()
     this.sound.music('title')
-    this.change({ screen: 'title', paused: false, stats: null })
+    this.change({ screen: 'title', paused: false, stats: null, photo: null })
     this.tellBooth()
   }
 
@@ -124,6 +131,7 @@ export class Game {
     const { stats } = this.state
     if (!stats) return 0
     const { entries, id } = addScore(tag, stats)
+    this.patience = SHARING_LIMIT
     savePreferences({ tag })
     this.booth.send({ type: 'scores', entries, newest: id })
     return entries.findIndex((entry) => entry.id === id) + 1
@@ -164,6 +172,11 @@ export class Game {
 
   private stepRace(input: RaceInput, dt: number): void {
     const { race, show, sound } = this
+    if (this.photoDue) {
+      // One frame after the flash, so the screen is white for as long as the photo takes.
+      this.photoDue = false
+      this.change({ photo: show.photograph(race.player.weapon) })
+    }
     race.step(dt, input)
     for (const event of race.drainEvents()) {
       show.handle(event, race)
@@ -197,20 +210,26 @@ export class Game {
     this.show.reset()
   }
 
+  private toResults(): void {
+    this.idle = 0
+    this.patience = IDLE_LIMIT
+    this.photoDue = true
+    this.show.flash()
+    this.sound.play('shutter')
+    this.sound.music('results')
+    this.change({ screen: 'results', stats: this.race.stats })
+  }
+
   /** Changes screen when it is time to, without anyone pressing anything. */
   private moveOn(dt: number): void {
     const { race, state } = this
     if (this.live && race.phase === 'finished') {
       this.sinceFinish += dt
-      if (state.screen === 'race' && this.sinceFinish > RESULTS_AFTER) {
-        this.idle = 0
-        this.sound.music('results')
-        this.change({ screen: 'results', stats: race.stats })
-      }
+      if (state.screen === 'race' && this.sinceFinish > RESULTS_AFTER) this.toResults()
       if (this.sinceFinish > REEL_AFTER) this.playReel()
     }
     // Nobody is here any more, so get ready for the next person.
-    if (state.screen === 'results' && this.idle > IDLE_LIMIT) this.toTitle()
+    if (state.screen === 'results' && this.idle > this.patience) this.toTitle()
   }
 
   private shudder(event: RaceEvent): void {
@@ -295,8 +314,8 @@ function chooseQuality(): Quality {
 /** Gets everything ready, reporting how far along it is from 0 to 1. */
 export async function loadGame(canvas: HTMLCanvasElement, progress: (share: number) => void): Promise<Game> {
   const models = loadSculptures()
-  // Signs and bike numbers are painted with this font, so it has to be here first.
-  await Promise.all([600, 800].map((weight) => document.fonts.load(`${weight} 64px ${SIGN_FONT}`))).catch(() => {})
+  // Signs, bike numbers and posters are painted with this font, so it has to be here first.
+  await Promise.all(['600', '800', 'italic 800'].map((style) => document.fonts.load(`${style} 64px ${FONT}`))).catch(() => {})
   const sculptures = await models
   progress(0.15)
   await breathe()

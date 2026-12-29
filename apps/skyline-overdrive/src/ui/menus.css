@@ -14,6 +14,7 @@
   color: var(--ink);
   font: 800 clamp(22px, 3.4vmin, 32px) / 1.1 var(--font);
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
   transform: skewX(-9deg);
   transition: translate 0.14s ease-out, background-color 0.14s;
@@ -352,6 +353,7 @@
   padding: 4px 8px;
   font-size: 21px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .score-table li + li {
@@ -386,6 +388,51 @@
 
 .score-table .you > * {
   color: inherit;
+}
+
+/* The poster: a print leaning against the screen, next to the board. */
+.with-poster {
+  flex-direction: row;
+  align-items: center;
+  gap: clamp(16px, 3vw, 56px);
+  background: linear-gradient(101deg, rgb(12 19 34 / 0.93) 0%, rgb(12 19 34 / 0.8) 40%, rgb(12 19 34 / 0.45) 100%);
+}
+
+.with-poster .result-card {
+  flex: none;
+}
+
+.poster {
+  display: grid;
+  flex: 1;
+  /* One cell exactly as big as the space there is, so the picture knows how far it can grow. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+
+.poster img {
+  max-width: 100%;
+  max-height: 94%;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgb(255 247 236 / 0.18), 0 26px 70px rgb(0 0 0 / 0.6);
+  rotate: 2.5deg;
+  animation: poster 0.38s cubic-bezier(0.2, 1.4, 0.5, 1) both;
+  /* Holding a finger on it offers to save it. */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+@keyframes poster {
+  from {
+    opacity: 0;
+    scale: 1.5;
+    rotate: -9deg;
+  }
 }
 
 @media (max-aspect-ratio: 23 / 20) {
@@ -435,6 +482,33 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0 20px;
+  }
+
+  /* On a tall screen the poster takes the stage, and says everything the headline did. */
+  .with-poster {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    background: linear-gradient(180deg, rgb(12 19 34 / 0.55) 0%, rgb(12 19 34 / 0.6) 50%, rgb(12 19 34 / 0.94) 74%);
+  }
+
+  .with-poster .result-card {
+    padding: 0;
+  }
+
+  .with-poster .result-card > :not(.result-more) {
+    display: none;
+  }
+
+  .poster img {
+    max-height: 100%;
+    rotate: 1.2deg;
+  }
+}
+
+/* Small phones have room for the poster or the board, not both. */
+@media (max-aspect-ratio: 23 / 20) and (max-height: 720px) {
+  .with-poster .score-table {
+    display: none;
   }
 }
 

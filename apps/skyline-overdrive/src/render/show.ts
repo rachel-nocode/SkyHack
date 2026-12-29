@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { clamp, clamp01, damp, lerp } from '../sim/math'
 import type { RaceEvent } from '../sim/events'
+import type { WeaponId } from '../sim/moves'
 import { PLAYER_ID, type Race, type RaceInput } from '../sim/race'
-import { isWindingUp, type Rider, type Side } from '../sim/rider'
-import { ROAD_HALF_WIDTH } from '../sim/track'
+import { createRider, isWindingUp, type Rider, type Side } from '../sim/rider'
+import { ROAD_HALF_WIDTH, TRACK_LENGTH } from '../sim/track'
 import { air } from './atmosphere'
 import { EXHAUSTS } from './bike-model'
 import { CAST } from './cast'
@@ -12,6 +13,7 @@ import { Debris } from './debris'
 import { Flames } from './flames'
 import { GlowRibbons } from './glow-ribbons'
 import { Particles } from './particles'
+import { hide, PHOTO, type Photo } from './photo'
 import { PICKUP_COLORS, Props } from './props'
 import type { Quality } from './quality'
 import { createGarage, Racer, type Garage, type RideContext } from './racer'
@@ -33,6 +35,22 @@ const FIREWORKS = ['#ff6b3d', '#ffd166', '#46d2ff', '#ff4f9a', '#fff4de'].map((c
 /** Riders further away than this are not worth drawing. */
 const RIDER_SIGHT = 520
 
+/** How the poster photo is staged. Places are metres along the road from the rider, metres to the side, and height. */
+const PORTRAIT = {
+  /** Metres beyond the line, so the chequers run under the back wheel. */
+  past: 3,
+  from: [5, 3, 0.38],
+  to: [0.3, 0, 1.2],
+  fov: 38.5,
+  /** The street lamps come over to light the rider: one in front, two behind for a bright outline, one above. */
+  lamps: [
+    { at: [3, 3.6, 4.6], power: 420 }, { at: [-2.6, -2.2, 5], power: 500 },
+    { at: [-3, 3, 5], power: 260 }, { at: [0, 0, 9], power: 60 },
+  ],
+  /** Blurs the road a little, so the bike looks fast. */
+  rush: 0.3,
+} as const
+
 /** Everything a single racer drags along: the model, the light trail and the swing arc. */
 interface Entry {
   racer: Racer
@@ -53,6 +71,8 @@ export class Show {
   private readonly stage: Stage
   private readonly garage: Garage
   private readonly entries: Entry[]
+  /** Everything that comes and goes during a race, apart from the player and the light on the road. */
+  private readonly extras: readonly THREE.Object3D[]
   private readonly traffic: TrafficView
   private readonly props: Props
   private readonly particles: Particles
@@ -90,10 +110,11 @@ export class Show {
       racer.onImpact = ({ at, force, slide }, bike) => this.scuff(roadSpot(at, racer.spot.s, SPOT), force, slide, bike, id)
       return { racer, trail: new TailTrail(), arc: new SwingArc(), boost: 0 }
     })
-    stage.world.scene.add(
-      ...this.entries.map(({ racer }) => racer.group), this.traffic.group, this.props.group,
-      this.debris.mesh, this.glow.mesh, this.flames.mesh, this.ribbons.mesh, this.particles.group, this.weather.group,
-    )
+    this.extras = [
+      ...this.entries.filter((_, id) => id !== PLAYER_ID).map(({ racer }) => racer.group), this.traffic.group, this.props.group,
+      this.debris.mesh, this.flames.mesh, this.ribbons.mesh, this.particles.group, this.weather.group,
+    ]
+    stage.world.scene.add(this.player.group, this.glow.mesh, ...this.extras)
   }
 
   /** Puts everyone back on their bikes for a new race. */
@@ -413,6 +434,52 @@ export class Show {
       x = rival.x - race.player.x
     }
     return { x: clamp(x, -4, 4), power: clamp01(power) }
+  }
+
+  /** A white-out, like a camera going off in your face. */
+  flash(): void {
+    this.whiteout = 1
+  }
+
+  /**
+   * The rider's portrait for the poster, staged at the finish line with nobody else in the way. It borrows the
+   * player's own model and the world around it, so take it just before an ordinary frame, which puts it all back.
+   */
+  photograph(weapon: WeaponId): Photo {
+    const { stage, glow, player: racer } = this
+    const { world, post: { lens } } = stage
+    const rider: Rider = { ...createRider(PLAYER_ID, 100, weapon), s: TRACK_LENGTH + PORTRAIT.past, v: 46 }
+    const place = ([along, x, h]: readonly [number, number, number], out: THREE.Vector3) => roadPoint(rider.s + along, x, h, out)
+    const camera = new THREE.PerspectiveCamera(PORTRAIT.fov, PHOTO.width / PHOTO.height, 0.12, 4200)
+    place(PORTRAIT.from, camera.position)
+    camera.lookAt(place(PORTRAIT.to, POINT))
+
+    racer.recover()
+    racer.pose.hand = 1
+    racer.setDistance(camera.position.distanceTo(place([0, 0, 1], POINT)))
+    // Long enough for the arm to come all the way up.
+    for (let time = 0; time < 1; time += 1 / 60) {
+      racer.update(rider, { boosting: false, braking: false, steer: 0, guarding: false, cheer: 1, time, pace: 1 }, 1 / 60)
+    }
+
+    world.update(place([0, 0, 0], this.focus), camera.position, rider.s, 0)
+    world.airships.group.visible = false
+    glow.begin()
+    this.lightRoad(rider, racer, 0)
+    glow.end()
+    PORTRAIT.lamps.forEach(({ at, power }, i) => {
+      const { x, y, z } = place(at, POINT)
+      air.uLamps.value[i].set(x, y, z, power)
+    })
+    air.uRush.value = PORTRAIT.rush
+    Object.assign(lens, { rush: 0, hurt: 0, flash: 0, saturation: 1 })
+    lens.focus.set(0.5, 0.5)
+
+    const bringBack = hide(this.extras)
+    racer.group.visible = true
+    const photo = stage.photograph(camera, racer.group)
+    bringBack()
+    return photo
   }
 
   /** Fireworks for a podium finish, always on the side the camera is facing. */

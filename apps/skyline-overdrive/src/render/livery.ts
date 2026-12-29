@@ -1,6 +1,6 @@
 import * as THREE from 'three'
+import { FONT } from '../font'
 import { TAU } from '../sim/math'
-import { SIGN_FONT } from './signs'
 
 /**
  * Race graphics for bikes and suits, painted on canvases at start-up. Coordinates are metres
@@ -154,7 +154,7 @@ function letter(pen: Pen, { text, at, height, color, flip = false, lean = -0.18,
   pen.rotate(turn)
   pen.scale((flip ? -1 : 1) * (height / 100), -height / 100)
   pen.transform(1, 0, lean, 1, 0, 0)
-  pen.font = `800 138px ${SIGN_FONT}`
+  pen.font = `800 138px ${FONT}`
   pen.textAlign = 'center'
   pen.textBaseline = 'middle'
   if (edge) {

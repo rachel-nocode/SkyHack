@@ -1,12 +1,11 @@
 import * as THREE from 'three'
+import { FONT } from '../font'
 import { withAir } from './atmosphere'
 
 /**
  * Every sign in the world is painted onto one canvas when the game starts, so all of them
  * draw together. Lettering uses the same highway typeface as the rest of the interface.
  */
-
-export const SIGN_FONT = '"Barlow Condensed", "Arial Narrow", sans-serif'
 
 const SIZE = 2048
 
@@ -34,7 +33,7 @@ function write(
   ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string,
   { align = 'left', weight = 800, maxWidth }: { align?: CanvasTextAlign; weight?: number; maxWidth?: number } = {},
 ): void {
-  ctx.font = `${weight} ${size}px ${SIGN_FONT}`
+  ctx.font = `${weight} ${size}px ${FONT}`
   ctx.textAlign = align
   ctx.textBaseline = 'middle'
   ctx.fillStyle = color

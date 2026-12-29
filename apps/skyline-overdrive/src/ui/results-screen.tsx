@@ -3,20 +3,14 @@ import type { RaceStats } from '../sim/race'
 import { ROSTER } from '../sim/roster'
 import type { Game } from '../play/game'
 import { loadScores } from '../play/scores'
-import { clock, ordinal, points } from './format'
+import { clock, ordinal, points, verdict } from './format'
 import { useGameState } from './hooks'
 import { MenuList } from './menu-list'
+import type { Run } from './poster'
+import { PosterCard } from './poster-card'
 import { ScoreTable } from './score-table'
 import { TagEntry } from './tag-entry'
-
-/** What to say about each kind of finish. Kind, but honest. */
-function verdict({ place, knockouts }: RaceStats): string {
-  if (place === 1 && knockouts === ROSTER.length) return 'Nobody left standing.'
-  if (place === 1) return 'You own the skyline.'
-  if (knockouts >= 4) return 'They will remember you.'
-  if (place <= 3) return 'So close to the front.'
-  return 'The road is still there. Go again.'
-}
+import { usePoster } from './use-poster'
 
 /** The stamp lands just after the score stops counting. */
 const COUNT_FOR = 1100
@@ -50,8 +44,9 @@ export function ResultsScreen({ game }: { game: Game }) {
 }
 
 function Results({ game, stats }: { game: Game; stats: RaceStats }) {
-  const [position, setPosition] = useState(0)
+  const [signed, setSigned] = useState<{ run: Run; position: number } | null>(null)
   const [stamped, setStamped] = useState(false)
+  const poster = usePoster(game, signed && signed.run)
   const score = useCount(stats.score, () => game.sound.play('uiTick'))
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -67,8 +62,9 @@ function Results({ game, stats }: { game: Game; stats: RaceStats }) {
     ['Top speed', `${stats.topSpeedMph} mph`],
     ['Time', clock(stats.seconds)],
   ]
+  const sign = (tag: string) => setSigned({ run: { tag, stats, day: new Date() }, position: game.save(tag) })
   return (
-    <main className="screen results">
+    <main className={poster ? 'screen results with-poster' : 'screen results'}>
       <section className="result-card">
         <header>
           <p className="finish-place"><strong>{stats.place}</strong><em>{ordinal(stats.place)}</em></p>
@@ -77,11 +73,14 @@ function Results({ game, stats }: { game: Game; stats: RaceStats }) {
         <p className="verdict">{verdict(stats)}</p>
         <p className="final-score">{points(score)}</p>
         <div className="result-more">
-          {position > 0 ? (
+          {signed ? (
             <>
-              <Standing position={position} />
-              <ScoreTable entries={loadScores().slice(0, 5)} highlight={position - 1} />
-              <MenuList game={game} onBack={() => game.toTitle()} choices={[{ label: 'Ride again', act: () => game.start() }, { label: 'Done', act: () => game.toTitle() }]} />
+              <Standing position={signed.position} />
+              <ScoreTable entries={loadScores().slice(0, 5)} highlight={signed.position - 1} />
+              <MenuList
+                game={game} onBack={() => game.toTitle()}
+                choices={[{ label: 'Ride again', act: () => game.start() }, ...(poster ? [poster.choice] : []), { label: 'Done', act: () => game.toTitle() }]}
+              />
             </>
           ) : (
             <>
@@ -90,11 +89,12 @@ function Results({ game, stats }: { game: Game; stats: RaceStats }) {
                   <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
                 ))}
               </dl>
-              <TagEntry game={game} awake={stamped} onDone={(tag) => setPosition(game.save(tag))} onSkip={() => game.toTitle()} />
+              <TagEntry game={game} awake={stamped} onDone={sign} onSkip={() => game.toTitle()} />
             </>
           )}
         </div>
       </section>
+      {poster && signed && <PosterCard game={game} run={signed.run} url={poster.picture?.url} />}
     </main>
   )
 }

@@ -34,7 +34,7 @@ export class World {
   private readonly structure: PaintMaterial
   private readonly facade = facadeMaterial()
   private readonly atrium: Atrium
-  private readonly airships: Airships
+  readonly airships: Airships
   private readonly key = new THREE.DirectionalLight('#ffffff', 1)
   private mood: MoodId | null = null
   private readonly scratch = new THREE.Vector3()

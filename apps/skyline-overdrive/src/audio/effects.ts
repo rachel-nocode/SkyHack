@@ -416,6 +416,19 @@ const RECIPES = {
     },
   },
 
+  /** The photographer at the finish line: the shutter opens, the flash pops, the shutter closes. */
+  shutter: {
+    seconds: 0.6, peak: 0.6,
+    build(kit) {
+      crack(kit, 0, 2700, 1, 0.014)
+      thud(kit, 0, 230, 110, 0.05, 0.5)
+      kit.noise({ at: 0.012, attack: 0.001, decay: 0.13, gain: 0.5, filter: { type: 'lowpass', from: 5200, to: 500 } })
+      crack(kit, 0.085, 1900, 0.9, 0.02)
+      thud(kit, 0.085, 190, 90, 0.06, 0.5)
+      kit.tone({ at: 0.1, from: 3100, to: 6400, glide: 0.4, attack: 0.08, decay: 0.36, gain: 0.03 })
+    },
+  },
+
   // Menus
   uiMove: { seconds: 0.09, peak: 0.24, build: (kit) => kit.tone({ type: 'triangle', from: NOTE.b5, decay: 0.05, gain: 0.6 }) },
   uiConfirm: {

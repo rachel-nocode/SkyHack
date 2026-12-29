@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { air } from './atmosphere'
+import { createFilm, develop, hide, type Photo } from './photo'
 import { Post } from './post'
 import type { Quality } from './quality'
 import { World } from './world'
@@ -32,11 +33,15 @@ export class Stage {
     const ratio = Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio) * scale
     this.renderer.setPixelRatio(ratio)
     this.renderer.setSize(width, height, false)
-    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
-    this.post.resize(size.x, size.y)
+    this.fitPost()
     this.camera.aspect = width / height
     this.size.set(width, height)
     this.frame()
+  }
+
+  private fitPost(): void {
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
+    this.post.resize(size.x, size.y)
   }
 
   /** Slides the picture right and up by a share of the screen, to leave room for a menu. */
@@ -54,14 +59,37 @@ export class Stage {
 
   render(): void {
     this.renderer.info.reset()
-    this.aimLightShafts()
+    this.shoot(this.camera, null)
+  }
+
+  /** Takes a still without touching what is on screen. The world has to be posed for it already. */
+  photograph(camera: THREE.PerspectiveCamera, rider: THREE.Object3D): Photo {
+    const { renderer, post } = this
+    const { scene } = this.world
+    const film = createFilm()
+    post.resize(film.width, film.height)
+    this.shoot(camera, film)
+    const bringBack = hide(scene.children.filter((child) => child !== rider && !(child instanceof THREE.Light)))
+    renderer.shadowMap.autoUpdate = false
+    post.cutOut(renderer, scene, camera, film)
+    renderer.shadowMap.autoUpdate = true
+    bringBack()
+    const photo = develop(renderer, film)
+    film.dispose()
+    renderer.setRenderTarget(null)
+    this.fitPost()
+    return photo
+  }
+
+  private shoot(camera: THREE.PerspectiveCamera, film: THREE.WebGLRenderTarget | null): void {
+    this.aimLightShafts(camera)
     this.post.lens.exposure = this.world.light.exposure
-    this.post.render(this.renderer, this.world.scene, this.camera, air.uTime.value)
+    this.post.render(this.renderer, this.world.scene, camera, air.uTime.value, film)
   }
 
   /** Works out where the sun or moon sits on screen, and fades its shafts near the edges. */
-  private aimLightShafts(): void {
-    const { camera, lightAt } = this
+  private aimLightShafts(camera: THREE.PerspectiveCamera): void {
+    const { lightAt } = this
     camera.updateMatrixWorld()
     lightAt.copy(air.uKeyDir.value).multiplyScalar(1000).add(camera.position)
     const ahead = lightAt.clone().applyMatrix4(camera.matrixWorldInverse).z < 0

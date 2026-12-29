@@ -41,6 +41,7 @@ function airshipModel(): THREE.BufferGeometry {
 
 export interface Airships {
   group: THREE.Group
+  /** Moves them along, and brings them back if a photo hid them. */
   update: () => void
   dispose: () => void
 }
@@ -67,6 +68,7 @@ export function createAirships(structure: THREE.Material, signMaterial: THREE.Ma
   return {
     group,
     update: () => {
+      group.visible = true
       const time = air.uTime.value
       ships.forEach(({ ship, home, nose }, i) => {
         ship.position.copy(home).addScaledVector(nose, Math.sin(time * 0.02 + i) * 60)
