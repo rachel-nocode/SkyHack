@@ -21,9 +21,13 @@ Read [README.md](README.md) for the layout and [GAME_PLAN.md](GAME_PLAN.md) for 
 - Lines thinner than about three pixels break up into dots. `uPixel` tells a shader how wide a pixel is: keep the line that wide, and fade it instead.
 - Send directions along with the corners of a shape. Measured from one pixel to the next, with `dFdx`, they are too coarse out where the road ends.
 
-## Shader traps on iPhones
+## What test computers hide
 
-Desktop graphics chips forgive these. iPhones draw black dots or bars.
+After changing the picture or the sound, run `npm run dev` and open `/dev/phone-check.html`. It must say "No broken pixels", and that the sound works.
+
+**Sound.** Devices play at different rates: test browsers at 44,100 samples a second, many phones and computers at 48,000. Echoes only work when they are made at `ctx.sampleRate`.
+
+**Shaders.** Desktop graphics chips forgive these. iPhones draw black dots or bars.
 
 - Never raise a number that could be below zero to a power, or normalize a zero-length direction.
 - Clamp values that arrive from the vertex shader. They can overshoot at the edges.

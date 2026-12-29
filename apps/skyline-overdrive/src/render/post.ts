@@ -290,9 +290,10 @@ void main() {
 
 export class Post {
   readonly lens = createLens()
+  /** The world before the lens gets to it, in high dynamic range. */
+  readonly scene: THREE.WebGLRenderTarget
   private readonly quality: Quality
   private readonly pass = new FullscreenPass()
-  private readonly scene: THREE.WebGLRenderTarget
   private readonly streaked: THREE.WebGLRenderTarget
   private readonly shafts: THREE.WebGLRenderTarget
   private readonly mips: THREE.WebGLRenderTarget[]

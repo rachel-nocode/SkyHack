@@ -59,7 +59,7 @@ React draws the menus. Three.js draws the world. Everything else is written for 
 | `src/play` | One arcade machine: controls, sessions, scores, the link to the crowd screen |
 | `src/ui` | Menus, the race display, touch controls, the poster |
 | `art` | Python scripts that sculpt the bikes and riders with Blender, and paint the skies |
-| `dev` | Pages for looking at any spot on the road, or hearing any sound. Never part of the built game |
+| `dev` | Pages for looking at any spot on the road, hearing any sound, and checking for glitches on phones. Never part of the built game |
 
 Every bike, rider, building, sound and song is original. No stock models, pictures or samples.
 
@@ -70,7 +70,15 @@ Every bike, rider, building, sound and song is original. No stock models, pictur
 | `npm run build` | Makes the website in `dist` |
 | `npm run build:single` | Makes the one-file version in `dist-single` |
 
-The plan, with "done when" checks for every part, is in [GAME_PLAN.md](GAME_PLAN.md).
+The plan, with "done when" checks for every part, is in [GAME_PLAN.md](GAME_PLAN.md). The story of how AI helped, bugs included, is in [AI_SHOWCASE.md](AI_SHOWCASE.md).
+
+## Checking it on phones
+
+Phones draw black dots and white glare where a computer hides the same mistake. So after any change to the picture or the sound:
+
+1. Run `npm run dev`.
+2. Open `/dev/phone-check.html` on the address it prints. A computer works, because the page makes it as strict as an iPhone. A real phone on the same Wi-Fi is better still.
+3. Wait while it rides the whole road twice. It counts broken pixels, shows where they are, times the pictures and tries the sound.
 
 ## Changing the models and skies
 

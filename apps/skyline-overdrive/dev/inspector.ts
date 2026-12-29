@@ -6,11 +6,11 @@ import { createGarage, Racer, type RideContext } from '../src/render/racer'
 import { roadPoint } from '../src/render/ribbon'
 import { Stage } from '../src/render/stage'
 import { Show } from '../src/render/show'
-import { Autopilot } from '../src/sim/autopilot'
 import type { RaceEvent } from '../src/sim/events'
 import { KICK, WEAPONS } from '../src/sim/moves'
-import { NEUTRAL_INPUT, Race, type RaceInput } from '../src/sim/race'
+import { Race, type RaceInput } from '../src/sim/race'
 import { createRider, type AttackKind, type Rider, type Side } from '../src/sim/rider'
+import { Playback, STEP } from './playback'
 
 /**
  * Developer-only page for looking at the world from any spot. It is served by `npm run dev`
@@ -55,42 +55,24 @@ interface Until {
 
 const garage = createGarage(sculptures, 0)
 const placed: THREE.Group[] = []
-let match: { race: Race; pilot: Autopilot; show: Show } | null = null
+let match: Playback | null = null
 
 const inspector = {
   stage,
   /** Starts a race that plays itself, one fixed step at a time. */
   start({ seed = 7, skill = 0.8 }: { seed?: number; skill?: number } = {}) {
-    const race = new Race(seed)
-    const show = match?.show ?? new Show(stage, quality, sculptures, race)
-    show.reset()
-    match = { race, pilot: new Autopilot(skill, seed), show }
-    show.camera.switchTo('grid', true)
+    match = new Playback(match?.show ?? new Show(stage, quality, sculptures, new Race(seed)), seed, skill)
   },
   /** Rides on without drawing until something happens. Returns what the race looks like then. */
-  advance({ seconds, event, rider, s, input }: Until) {
-    const { race, pilot, show } = match!
-    const step = 1 / 60
+  advance({ seconds, event, rider, s = Infinity, input }: Until) {
+    const { race } = match!
     // Long hauls skip the picture until just before the spot, to save time.
-    while (s !== undefined && race.player.s < s - 110 && race.phase !== 'finished') {
-      race.step(step, pilot.drive(race, step))
-      for (const happened of race.drainEvents()) {
-        if (happened.type === 'knockout' || happened.type === 'wreck' || happened.type === 'respawn' || happened.type === 'go') show.handle(happened, race)
-        if (happened.type === 'go') show.camera.switchTo('chase', true)
-      }
-    }
+    while (s < Infinity && race.player.s < s - 110 && race.phase !== 'finished') match!.skip()
     let seen: RaceEvent | undefined
     let time = 0
-    for (; time < seconds && !seen && !(s !== undefined && race.player.s >= s); time += step) {
-      const controls = input ? { ...NEUTRAL_INPUT, ...input } : pilot.drive(race, step)
-      race.step(step, controls)
-      const events = race.drainEvents()
-      for (const happened of events) {
-        show.handle(happened, race)
-        if (happened.type === 'go') show.camera.switchTo('chase', false)
-      }
+    for (; time < seconds && !seen && race.player.s < s; time += STEP) {
+      const events = match!.step(input)
       if (event) seen = events.find((happened) => happened.type === event && (rider === undefined || ('rider' in happened && happened.rider === rider)))
-      show.update(race, controls, step)
     }
     const { player } = race
     return { took: time, seen, time: race.time, s: player.s, x: player.x, h: player.h, v: player.v, state: player.state, place: race.place, health: player.health }
