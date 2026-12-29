@@ -19,7 +19,6 @@ export interface ScoreEntry {
 }
 
 const PREFIX = 'skyline-overdrive-2:'
-const MOST = 100
 
 const SAMPLES: ReadonlyArray<readonly [tag: string, score: number, place: number, knockouts: number, seconds: number, rank: Rank]> = [
   ['ACE', 41200, 1, 6, 78, 'S'], ['ZIP', 34600, 2, 5, 80, 'A'], ['REX', 27300, 3, 4, 83, 'A'], ['BEE', 19800, 4, 3, 86, 'B'], ['SKY', 12400, 6, 1, 91, 'B'],
@@ -70,13 +69,14 @@ export function loadScores(): ScoreEntry[] {
   return ranked(Array.isArray(saved) ? saved.filter(isEntry) : samples())
 }
 
-export function addScore(tag: string, stats: RaceStats): { entries: ScoreEntry[]; id: string } {
+/** Every ride of the day is kept, so the position is always real and the download is complete. */
+export function addScore(tag: string, stats: RaceStats): { entries: ScoreEntry[]; id: string; position: number } {
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
   const { score, rank, place, knockouts, nearMisses, topSpeedMph, seconds } = stats
   const entry: ScoreEntry = { id, tag, score, rank, place, knockouts, nearMisses, topSpeedMph, seconds, at: Date.now() }
-  const entries = ranked([...loadScores(), entry]).slice(0, MOST)
+  const entries = ranked([...loadScores(), entry])
   write(`scores:${today()}`, entries)
-  return { entries, id }
+  return { entries, id, position: entries.indexOf(entry) + 1 }
 }
 
 export function resetScores(): ScoreEntry[] {

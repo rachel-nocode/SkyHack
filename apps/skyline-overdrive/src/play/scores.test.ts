@@ -41,6 +41,16 @@ test('a score lands in the right place and stays there', async () => {
   expect(board[0].sample).toBeUndefined()
 })
 
+test('a busy day keeps every ride, and the last one still learns its real place', async () => {
+  vi.stubGlobal('localStorage', storage())
+  const { addScore, loadScores } = await fresh()
+  const before = loadScores().length
+  for (let i = 0; i < 150; i += 1) addScore('TOP', ride(1e6 + i))
+  const { position } = addScore('LOW', ride(1))
+  expect(position).toBe(before + 151)
+  expect(loadScores()).toHaveLength(before + 151)
+})
+
 test('the faster ride wins a tie', async () => {
   vi.stubGlobal('localStorage', storage())
   const { addScore, loadScores } = await fresh()

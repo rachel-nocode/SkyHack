@@ -130,11 +130,11 @@ export class Game {
   save(tag: string): number {
     const { stats } = this.state
     if (!stats) return 0
-    const { entries, id } = addScore(tag, stats)
+    const { entries, id, position } = addScore(tag, stats)
     this.patience = SHARING_LIMIT
     savePreferences({ tag })
     this.booth.send({ type: 'scores', entries, newest: id })
-    return entries.findIndex((entry) => entry.id === id) + 1
+    return position
   }
 
   // --- The loop -------------------------------------------------------------

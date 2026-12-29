@@ -38,9 +38,9 @@ vec3 aurora(vec3 dir) {
   for (int i = 0; i < 4; i++) {
     float layer = float(i) / 4.0;
     vec2 p = dir.xz / (dir.y + 0.24) * (0.8 + layer * 0.35);
-    float wave = texture2D(uNoise, p * 0.09 + vec2(uTime * 0.004, layer * 0.13)).r;
+    float wave = textureLod(uNoise, p * 0.09 + vec2(uTime * 0.004, layer * 0.13), 0.0).r;
     float ribbon = smoothstep(0.78, 0.98, wave) * smoothstep(0.02, 0.2, dir.y) * smoothstep(0.85, 0.3, dir.y);
-    float rays = 0.55 + 0.45 * texture2D(uNoise, vec2(p.x * 0.9 + uTime * 0.01, 0.3)).b;
+    float rays = 0.55 + 0.45 * textureLod(uNoise, vec2(p.x * 0.9 + uTime * 0.01, 0.3), 0.0).b;
     glow += mix(vec3(0.05, 0.75, 0.55), vec3(0.45, 0.18, 0.75), layer) * ribbon * rays;
   }
   return glow * 0.34;
@@ -70,8 +70,8 @@ vec4 highCloud(vec3 dir, vec3 base) {
   if (dir.y < 0.015) return vec4(0.0);
   vec2 p = dir.xz / (dir.y + 0.18);
   float drift = uTime * 0.0012;
-  float shape = texture2D(uNoise, p * 0.055 + drift).a;
-  float streak = texture2D(uNoise, p * vec2(0.05, 0.19) + drift * 1.7 + 0.4).r;
+  float shape = textureLod(uNoise, p * 0.055 + drift, 0.0).a;
+  float streak = textureLod(uNoise, p * vec2(0.05, 0.19) + drift * 1.7 + 0.4, 0.0).r;
   float cover = smoothstep(0.52, 0.95, shape * 0.62 + streak * 0.5);
   float toKey = pow(max(dot(dir, uKeyDir), 0.0), 3.0);
   vec3 lit = mix(uCloudShade, uCloudLit, 0.45 + 0.55 * toKey) * (1.0 + toKey * 0.9);
