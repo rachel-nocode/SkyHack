@@ -397,12 +397,13 @@ export class Racer {
     if (!this.streamers) return
     const { joints: j, aim } = this
     ACROSS.subVectors(j.shoulderR, j.shoulderL).normalize()
-    UPWARD.subVectors(j.head, j.neck).normalize()
+    UPWARD.subVectors(j.neck, j.waist).normalize()
+    // Tied to the back of the aero hump, clear of the leathers.
+    ALONG.crossVectors(ACROSS, UPWARD).multiplyScalar(0.125).add(j.neck)
     // Moving air streams the cloth backwards. When the body stops, it hangs.
     const speed = this.crashed ? 6 : rider.v
     NEXT.copy(aim.face).setY(0).normalize().multiplyScalar(-clamp(speed / 26, 0.05, 1))
     if (!this.crashed) NEXT.addScaledVector(ACROSS, clamp(-rider.vx * 0.03, -0.4, 0.4))
-    ALONG.copy(j.neck).addScaledVector(UPWARD, 0.03)
     this.streamers.update(ALONG, ACROSS, UPWARD, NEXT, time, dt)
   }
 

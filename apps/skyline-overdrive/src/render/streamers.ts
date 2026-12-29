@@ -37,19 +37,20 @@ export class Streamers {
   }
 
   /** `wind` points the way the cloth should stream, and is longer the faster the air. */
-  update(neck: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3, wind: THREE.Vector3, time: number, dt: number): void {
+  update(knot: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3, wind: THREE.Vector3, time: number, dt: number): void {
     this.drag.lerp(wind, 1 - Math.exp(-9 * dt))
     const strength = Math.min(1, this.drag.length())
     for (let tail = 0; tail < this.tails; tail += 1) {
-      const side = this.tails === 1 ? 0.35 : tail * 2 - 1
-      point.copy(neck).addScaledVector(right, side * 0.045).addScaledVector(this.drag, 0.07)
+      // A single scarf flies off to one side, so it does not hide the number on the rider's back.
+      const side = this.tails === 1 ? 1.2 : tail * 2 - 1
+      point.copy(knot).addScaledVector(right, side * 0.05).addScaledVector(this.drag, 0.02)
       for (let i = 0; i < POINTS; i += 1) {
         const t = i / (POINTS - 1)
         const ripple = Math.sin(time * 17 - i * 0.95 + tail * 2.1)
         const slow = Math.sin(time * 6.1 - i * 0.42 + tail * 1.3)
         along.copy(this.drag).normalize()
         along.addScaledVector(up, (ripple * 0.34 + slow * 0.22) * t * strength - (1 - strength) * 1.6 + 0.08)
-        along.addScaledVector(right, side * 0.1 + (ripple * 0.12 + slow * 0.25) * t).normalize()
+        along.addScaledVector(right, side * 0.16 + (ripple * 0.12 + slow * 0.25) * t).normalize()
         if (i > 0) point.addScaledVector(along, SPACING * (this.tails === 1 ? 1 : 1.25))
         // The cloth twists as it ripples, so it catches the light.
         across.copy(up).multiplyScalar(0.75).addScaledVector(right, 0.5 + slow * 0.6).normalize()
