@@ -202,37 +202,52 @@ function Route({ game }: Part) {
 
 const PLATE_AHEAD = 78
 const PLATE_BEHIND = 9
+/** Room a name takes up on screen, in pixels at full size: half its width, and its height. */
+const PLATE_ROOM = { half: 44, tall: 34 }
+const LEADER_ROOM = { half: 74, tall: 44 }
+/** Metres of advantage for a name that is already showing, so two rivals side by side don't flicker. */
+const PLATE_STAYS = 5
 
 /** Names and health floating over rivals, and the ring that closes in when one is about to swing. */
 function Plates({ game }: Part) {
   const plates = useRef<Array<HTMLDivElement | null>>([])
   const rings = useRef<Array<HTMLElement | null>>([])
+  const showing = useRef(ROSTER.map(() => false))
   useFrame(game, () => {
     const { race, show } = game
     const { innerWidth: width, innerHeight: height } = window
-    race.rivals.forEach((rival, i) => {
+    const taken: Array<{ x: number; y: number; half: number; tall: number }> = []
+    const turn = (i: number) => Math.abs(race.rivals[i].s - race.player.s) - (showing.current[i] ? PLATE_STAYS : 0)
+    // The closest rival goes first. Anyone whose name would land on top of a closer one waits for a gap.
+    for (const i of ROSTER.map((_, i) => i).sort((a, b) => turn(a) - turn(b))) {
+      const rival = race.rivals[i]
       const plate = plates.current[i]
       const ring = rings.current[i]
-      if (!plate || !ring) return
+      if (!plate || !ring) continue
       const away = rival.s - race.player.s
       const wanted = race.phase === 'racing' && rival.state !== 'down' && away < PLATE_AHEAD && away > -PLATE_BEHIND
       const { spot } = show.racer(rival.id)
       const at = wanted ? show.locate({ ...spot, h: spot.h + 2.05 }) : null
-      const hidden = !at || at.x < 0.02 || at.x > 0.98 || at.y < 0.03 || at.y > 0.9
-      plate.style.opacity = hidden ? '0' : clamp(1.35 - Math.max(0, away) / 62, 0.25, 1).toFixed(2)
-      if (!hidden) {
+      const inside = at !== null && at.x > 0.02 && at.x < 0.98 && at.y > 0.03 && at.y < 0.9
+      if (inside) {
+        const [x, y] = [at.x * width, at.y * height]
         const size = clamp(1.06 - Math.max(0, away) / 130, 0.55, 1)
-        plate.style.transform = `translate(${(at.x * width).toFixed(1)}px, ${(at.y * height).toFixed(1)}px) translate(-50%, -100%) scale(${size.toFixed(3)})`
+        const room = ROSTER[i].style === 'leader' ? LEADER_ROOM : PLATE_ROOM
+        const [half, tall] = [room.half * size, room.tall * size]
+        showing.current[i] = !taken.some((other) => Math.abs(other.x - x) < other.half + half && Math.abs(other.y - y) < Math.max(other.tall, tall))
+        if (showing.current[i]) taken.push({ x, y, half, tall })
+        plate.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${size.toFixed(3)})`
         fill(plate, clamp01(rival.health / rival.maxHealth))
-      }
+      } else showing.current[i] = false
+      plate.style.opacity = showing.current[i] ? clamp(1.35 - Math.max(0, away) / 62, 0.25, 1).toFixed(2) : '0'
       const { attack } = rival
       const winding = wanted && attack !== null && isWindingUp(rival)
       const chest = winding ? show.locate({ ...spot, h: spot.h + 1.05 }) : null
       ring.style.opacity = chest ? '1' : '0'
-      if (!chest || !attack) return
+      if (!chest || !attack) continue
       const left = 1 - attack.time / attack.move.windup
       ring.style.transform = `translate(${(chest.x * width).toFixed(1)}px, ${(chest.y * height).toFixed(1)}px) translate(-50%, -50%) scale(${(0.62 + left * 1.25).toFixed(3)})`
-    })
+    }
   })
   return (
     <div className="plates" aria-hidden="true">

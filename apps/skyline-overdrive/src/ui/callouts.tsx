@@ -13,6 +13,8 @@ interface Line {
   tone?: 'hot' | 'cool' | 'boss' | 'calm'
   /** Out of the way of the picture, like the caption on a film. */
   caption?: boolean
+  /** Milliseconds to hold back, while something else has the middle of the screen. */
+  wait?: number
 }
 
 const HOW: Record<KnockoutCause, string> = {
@@ -30,15 +32,22 @@ function useLines(limit: number, life: number): readonly [Line[], (line: Omit<Li
     const running = timers.current
     return () => running.forEach((timer) => window.clearTimeout(timer))
   }, [])
-  const add = (line: Omit<Line, 'id'>) => {
+  const later = (job: () => void, wait: number) => {
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer)
+      job()
+    }, wait)
+    timers.current.add(timer)
+  }
+  const show = (line: Omit<Line, 'id'>) => {
     const id = nextId
     nextId += 1
     setLines((current) => [...current, { ...line, id }].slice(-limit))
-    const timer = window.setTimeout(() => {
-      timers.current.delete(timer)
-      setLines((current) => current.filter((other) => other.id !== id))
-    }, life)
-    timers.current.add(timer)
+    later(() => setLines((current) => current.filter((other) => other.id !== id)), life)
+  }
+  const add = (line: Omit<Line, 'id'>) => {
+    if (line.wait) later(() => show(line), line.wait)
+    else show(line)
   }
   return [lines, add]
 }
@@ -52,7 +61,8 @@ function headline(event: RaceEvent): Omit<Line, 'id'> | null {
       return { title: `${name} is out`, detail: `${how}  +${points(event.score)}`, tone: style === 'leader' ? 'boss' : 'hot', caption: true }
     }
     case 'stretch':
-      return { title: event.name, detail: STRETCH_NOTES[event.id], tone: 'calm' }
+      // The first stretch starts on "Go", which fills the screen for a moment.
+      return { title: event.name, detail: STRETCH_NOTES[event.id], tone: 'calm', wait: event.id === 'golden' ? 600 : 0 }
     case 'leaderEnraged':
       return { title: 'Vesper is furious', detail: 'Faster swings, more mines', tone: 'boss' }
     case 'leap':

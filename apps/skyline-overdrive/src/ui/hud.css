@@ -388,6 +388,7 @@
   padding: 0 2px 7px;
   font: 800 23px/1.05 var(--font);
   text-align: center;
+  transition: opacity 0.16s;
 }
 
 .plate i {
