@@ -4,6 +4,8 @@ import { clamp } from '../sim/math'
 export type Device = 'keys' | 'pad' | 'touch'
 /** Buttons that work the menus, whatever they came from. */
 export type MenuKey = 'confirm' | 'back' | 'left' | 'right' | 'up' | 'down'
+/** The two that also stop a race: Escape on a keyboard, Start on a gamepad. */
+export type SystemKey = 'escape' | 'start'
 
 const HOLD: Record<string, 'left' | 'right' | 'nitro' | 'brake'> = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
@@ -12,19 +14,21 @@ const HOLD: Record<string, 'left' | 'right' | 'nitro' | 'brake'> = {
 const TAP: Record<string, 'strike' | 'kick'> = {
   Space: 'strike', KeyJ: 'strike', KeyK: 'kick', KeyE: 'kick', KeyL: 'kick',
 }
-const MENU: Record<string, MenuKey> = {
-  Enter: 'confirm', NumpadEnter: 'confirm', Space: 'confirm', Escape: 'back', KeyP: 'back',
+const MENU: Record<string, MenuKey | SystemKey> = {
+  Enter: 'confirm', NumpadEnter: 'confirm', Space: 'confirm', Escape: 'escape', KeyP: 'escape',
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
 }
 
 /** Standard gamepad layout. */
 const PAD = { south: 0, east: 1, west: 2, north: 3, leftTrigger: 6, rightTrigger: 7, start: 9, up: 12, down: 13, left: 14, right: 15 } as const
 const DEAD_ZONE = 0.16
+/** Phones only allow sound from the end of a tap, not the start of one. */
+const TAP_ENDS = ['pointerup', 'touchend', 'click'] as const
 
 /** Keyboard, gamepad and touch, all turned into the same handful of numbers. */
 export class Controls {
   device: Device = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'
-  onMenu: (key: MenuKey) => void = () => {}
+  onMenu: (key: MenuKey | SystemKey) => void = () => {}
   onDevice: (device: Device) => void = () => {}
   /** Any deliberate press at all. Used to switch sound on and to tell that someone is there. */
   onTouch: () => void = () => {}
@@ -37,12 +41,14 @@ export class Controls {
   /** What the on-screen stick and buttons are doing. */
   private readonly touch = { steer: 0, nitro: false, brake: false }
   private typing = false
+  private padsAllowed = true
 
   constructor() {
     window.addEventListener('keydown', this.keyDown)
     window.addEventListener('keyup', this.keyUp)
     window.addEventListener('blur', this.release)
     window.addEventListener('pointerdown', this.pointerDown)
+    TAP_ENDS.forEach((type) => window.addEventListener(type, this.tapEnd))
   }
 
   dispose(): void {
@@ -50,6 +56,7 @@ export class Controls {
     window.removeEventListener('keyup', this.keyUp)
     window.removeEventListener('blur', this.release)
     window.removeEventListener('pointerdown', this.pointerDown)
+    TAP_ENDS.forEach((type) => window.removeEventListener(type, this.tapEnd))
   }
 
   /** The on-screen stick: how far it is pushed sideways, and whether it is pulled down. */
@@ -98,8 +105,19 @@ export class Controls {
     return input
   }
 
+  private pads(): Gamepad[] {
+    if (!this.padsAllowed) return []
+    try {
+      return (navigator.getGamepads?.() ?? []).filter((pad) => pad?.connected) as Gamepad[]
+    } catch {
+      // A page inside another page can be refused gamepads. Asking again every frame will not help.
+      this.padsAllowed = false
+      return []
+    }
+  }
+
   private readPad(): { steer: number; nitro: boolean; brake: boolean } {
-    const pad = navigator.getGamepads?.().find((candidate) => candidate?.connected && candidate.mapping === 'standard')
+    const pad = this.pads().find((candidate) => candidate.mapping === 'standard')
     if (!pad) return { steer: 0, nitro: false, brake: false }
     const down = (button: number) => pad.buttons[button]?.pressed ?? false
     const stick = pad.axes[0] ?? 0
@@ -107,7 +125,8 @@ export class Controls {
     const mark = (name: string, on: boolean) => on && now.add(name)
     mark('strike', down(PAD.west) || down(PAD.east))
     mark('kick', down(PAD.south) || down(PAD.north))
-    mark('confirm', down(PAD.south) || down(PAD.start))
+    mark('confirm', down(PAD.south))
+    mark('start', down(PAD.start))
     mark('back', down(PAD.east))
     mark('left', down(PAD.left) || stick < -0.6)
     mark('right', down(PAD.right) || stick > 0.6)
@@ -118,7 +137,7 @@ export class Controls {
       this.use('pad')
       this.onTouch()
       if (name === 'strike' || name === 'kick') this.press(name)
-      else this.onMenu(name as MenuKey)
+      else this.onMenu(name as MenuKey | SystemKey)
     }
     this.padBefore = now
     const past = Math.abs(stick) > DEAD_ZONE ? (stick - Math.sign(stick) * DEAD_ZONE) / (1 - DEAD_ZONE) : 0
@@ -133,7 +152,7 @@ export class Controls {
       return
     }
     if (this.device !== 'pad') return
-    const pad = navigator.getGamepads?.().find((candidate) => candidate?.connected)
+    const [pad] = this.pads()
     void pad?.vibrationActuator?.playEffect?.('dual-rumble', {
       duration: milliseconds, strongMagnitude: clamp(strength, 0, 1), weakMagnitude: clamp(strength * 0.7, 0, 1),
     })
@@ -144,6 +163,8 @@ export class Controls {
     else if (this.device === 'touch') this.use('keys')
     this.onTouch()
   }
+
+  private readonly tapEnd = (): void => this.onTouch()
 
   private readonly keyDown = (event: KeyboardEvent): void => {
     if (event.metaKey || event.ctrlKey || event.altKey) return

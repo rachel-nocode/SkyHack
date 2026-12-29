@@ -31,7 +31,7 @@ export function TitleScreen({ game }: { game: Game }) {
       <footer>
         {best && <p>Best today <strong>{points(best.score)}</strong> {best.tag}</p>}
         <SoundToggle game={game} />
-        {device !== 'touch' && <a className="quiet" href="?view=leaderboard" target="_blank" rel="noreferrer"><Icon name="crowd" />Crowd screen</a>}
+        {device !== 'touch' && <a className="quiet" href="#crowd" target="_blank" rel="noreferrer"><Icon name="crowd" />Crowd screen</a>}
       </footer>
     </main>
   )

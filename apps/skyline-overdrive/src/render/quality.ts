@@ -26,7 +26,7 @@ export const QUALITY: Record<QualityId, Quality> = {
     textureSize: 1024, cloudDetail: 1.25, cityDensity: 1, particles: 1, cableStep: 6.5,
   },
   medium: {
-    id: 'medium', pixelRatio: 1.5, samples: 4, shadowSize: 1536, bloomLevels: 5, blurSteps: 8,
+    id: 'medium', pixelRatio: 1.75, samples: 4, shadowSize: 1536, bloomLevels: 5, blurSteps: 8,
     textureSize: 1024, cloudDetail: 0.9, cityDensity: 0.8, particles: 0.7, cableStep: 7.5,
   },
   low: {
@@ -38,6 +38,8 @@ export const QUALITY: Record<QualityId, Quality> = {
 export function guessQuality(): Quality {
   const touch = window.matchMedia('(pointer: coarse)').matches
   const cores = navigator.hardwareConcurrency || 4
-  if (touch) return cores >= 6 ? QUALITY.medium : QUALITY.low
-  return cores >= 8 ? QUALITY.high : QUALITY.medium
+  // Apple hides how many cores its phones have, but their graphics chips are strong.
+  const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent)
+  if (touch) return apple || cores >= 8 ? QUALITY.medium : QUALITY.low
+  return apple || cores >= 8 ? QUALITY.high : QUALITY.medium
 }

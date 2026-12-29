@@ -41,22 +41,25 @@ const F = {
   R: 14, G: 15, B: 16, Cover: 17, Streak: 18, Seed: 19,
 } as const
 const STRIDE = 20
+/** Height given to anything with nothing but air below it. */
+const NO_ROAD = 1000
 
 const VERTEX = /* glsl */ `
 attribute vec4 aPlace;
 attribute vec4 aMotion;
 attribute vec4 aTone;
-attribute vec2 aAge;
+attribute vec3 aAge;
 varying vec2 vUv;
 varying vec4 vTone;
 varying vec2 vAge;
 varying vec3 vWorld;
+varying float vClear;
 flat varying int vKind;
 void main() {
   vKind = int(aMotion.w + 0.5);
   vUv = position.xy * 2.0;
   vTone = aTone;
-  vAge = aAge;
+  vAge = aAge.xy;
   vec3 eye = cameraPosition - aPlace.xyz;
   float dist = length(eye);
   vec3 toEye = eye / max(dist, 0.001);
@@ -83,6 +86,9 @@ void main() {
   vec3 world = aPlace.xyz + along * position.y * reach + across * position.x * width;
   if (stretch > 0.0001) world -= along * stretch * 0.5;
   vWorld = world;
+  // Clouds of light and smoke thin out where they meet the road, or it would slice them off in a line.
+  bool soft = vKind != 0 && vKind != 4;
+  vClear = soft ? (aAge.z + world.y - aPlace.y) / max(aPlace.w * 0.28, 0.05) : 1.0;
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
   // Nothing should fill the lens at point-blank range.
   vTone *= smoothstep(0.25, 1.3, dist);
@@ -96,6 +102,7 @@ varying vec2 vUv;
 varying vec4 vTone;
 varying vec2 vAge;
 varying vec3 vWorld;
+varying float vClear;
 flat varying int vKind;
 void main() {
   float left = 1.0 - vAge.x;
@@ -130,6 +137,9 @@ void main() {
   } else {
     shape = pow(max(0.0, 1.0 - r), 2.2) * left;
   }
+  float clear = clamp(vClear, 0.0, 1.0);
+  shape *= clear;
+  cover *= clear;
   if (shape <= 0.002) discard;
   vec3 color = throughAir(light, vWorld, cameraPosition);
   // Glowing things add light, smoke covers what is behind it. Both fit one kind of blending.
@@ -164,7 +174,7 @@ export class Particles {
     this.place = attribute('aPlace', 4)
     this.motion = attribute('aMotion', 4)
     this.tone = attribute('aTone', 4)
-    this.age = attribute('aAge', 2)
+    this.age = attribute('aAge', 3)
     const material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: air, transparent: true, depthWrite: false, toneMapped: false,
       side: THREE.DoubleSide, blending: THREE.CustomBlending,
@@ -246,7 +256,7 @@ export class Particles {
       (f.z * vs + r.z * vx + u.z * vh - travel.z) * streak, data[at + F.Kind],
     )
     this.tone.setXYZW(i, data[at + F.R], data[at + F.G], data[at + F.B], data[at + F.Cover])
-    this.age.setXY(i, data[at + F.Age] / data[at + F.Life], data[at + F.Seed])
+    this.age.setXYZ(i, data[at + F.Age] / data[at + F.Life], data[at + F.Seed], overGap(data[at + F.S]) ? NO_ROAD : h)
   }
 
   clear(): void {

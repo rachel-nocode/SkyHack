@@ -149,7 +149,8 @@ void main() {
       // Sharp things in front never smear into the world behind them.
       float keep = smoothstep(0.0, 0.004, tap.a);
       vec3 w = keep * mix(vec3(1.0), vec3(1.0 + t * 0.9, 1.0, 1.0 - t * 0.9), uRushed);
-      sum += min(tap.rgb, vec3(24.0)) * w;
+      // Lamps are far brighter than anything else. Held back here, they smear smoothly instead of in dots.
+      sum += min(tap.rgb, vec3(5.0)) * w;
       total += w;
     }
   }

@@ -402,12 +402,12 @@
 
 .edges i {
   left: 0;
-  background: linear-gradient(90deg, rgb(255 84 40 / 0.72), transparent);
+  background: linear-gradient(90deg, rgb(255 84 40 / 0.66), rgb(255 84 40 / 0.2) 48%, transparent);
 }
 
 .edges b {
   right: 0;
-  background: linear-gradient(-90deg, rgb(255 84 40 / 0.72), transparent);
+  background: linear-gradient(-90deg, rgb(255 84 40 / 0.66), rgb(255 84 40 / 0.2) 48%, transparent);
 }
 
 /* Big moments */
@@ -421,8 +421,18 @@
 }
 
 .callout {
+  position: relative;
   text-align: center;
   animation: callout-in 0.26s cubic-bezier(0.16, 1.3, 0.4, 1) both, callout-out 0.28s ease-in 1.62s forwards;
+}
+
+/* A soft patch of dusk behind the words, so they read against the sun. */
+.callout::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -45% -16%;
+  background: radial-gradient(closest-side, rgb(12 19 34 / 0.5), rgb(12 19 34 / 0.3) 55%, transparent);
 }
 
 .callout strong {

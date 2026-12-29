@@ -7,7 +7,8 @@ import './ui/board.css'
 import { App } from './ui/app'
 import { Board } from './ui/board'
 
-const crowdScreen = new URLSearchParams(window.location.search).get('view') === 'leaderboard'
+const crowdScreen = window.location.hash === '#crowd'
+window.addEventListener('hashchange', () => window.location.reload())
 document.documentElement.classList.toggle('crowd', crowdScreen)
 
 createRoot(document.getElementById('root')!).render(<StrictMode>{crowdScreen ? <Board /> : <App />}</StrictMode>)

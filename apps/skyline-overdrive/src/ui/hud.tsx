@@ -17,7 +17,7 @@ interface Part {
   game: Game
 }
 
-const POP: Keyframe[] = [{ transform: 'scale(1.4)' }, { transform: 'scale(0.95)', offset: 0.6 }, { transform: 'scale(1)' }]
+const POP: Keyframe[] = [{ transform: 'scale(1.28)' }, { transform: 'scale(0.96)', offset: 0.6 }, { transform: 'scale(1)' }]
 
 /** Everything on screen during a race. */
 export function Hud({ game }: Part) {

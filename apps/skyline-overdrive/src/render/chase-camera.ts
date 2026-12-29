@@ -24,6 +24,8 @@ interface View {
 const createView = (): View => ({ eye: { s: 0, x: 0, h: 2 }, look: { s: 8, x: 0, h: 1 }, fov: 65, roll: 0 })
 
 const WALL = ROAD_HALF_WIDTH - 0.35
+/** Metres of the world above and below the rider that the trackside camera keeps in the picture. */
+const KERB_FRAMING = 2.1
 const frame = createFrame()
 const target = new THREE.Vector3()
 const upward = new THREE.Vector3()
@@ -162,8 +164,9 @@ export class ChaseCamera {
           this.kerb.x = spot.x > 0 ? -7.6 : 7.6
         }
         Object.assign(goal.eye, this.kerb)
-        Object.assign(goal.look, { s: spot.s, x: spot.x, h: spot.h + 0.9 })
-        goal.fov = 40
+        Object.assign(goal.look, { s: spot.s, x: spot.x, h: spot.h + 0.8 })
+        // A long lens that zooms out as the bike comes closer, like a camera crew at the trackside.
+        goal.fov = clamp(2 * THREE.MathUtils.RAD2DEG * Math.atan(KERB_FRAMING / Math.hypot(spot.s - this.kerb.s, spot.x - this.kerb.x)), 8, 58)
         break
     }
     goal.fov += this.kick
@@ -243,8 +246,7 @@ export class ChaseCamera {
     camera.up.copy(upward)
     camera.lookAt(target)
     // Tall screens show less to the sides, so they open up the lens instead.
-    const tall = this.portrait
-    const fov = clamp(view.fov + tall * 14, 24, 104)
+    const fov = clamp(view.fov * (1 + this.portrait * 0.22), 8, 104)
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov
       camera.updateProjectionMatrix()

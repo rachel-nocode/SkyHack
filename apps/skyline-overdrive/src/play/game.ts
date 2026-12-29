@@ -8,7 +8,7 @@ import { MPH, Race, type RaceInput, type RaceStats } from '../sim/race'
 import { stretchAt, TRACK_LENGTH } from '../sim/track'
 import { Attract } from './attract'
 import { BoothLink } from './booth'
-import { Controls, type Device, type MenuKey } from './controls'
+import { Controls, type Device, type MenuKey, type SystemKey } from './controls'
 import { FramePacer } from './frame-pacer'
 import { addScore, loadPreferences, savePreferences } from './scores'
 import { Signal } from './signal'
@@ -79,6 +79,8 @@ export class Game {
     }
     window.addEventListener('resize', this.fit)
     document.addEventListener('visibilitychange', this.sleep)
+    // Phones can take the graphics away from a page in the background. Starting fresh is the only cure.
+    canvas.addEventListener('webglcontextrestored', () => window.location.reload())
     this.fit()
     this.toTitle()
   }
@@ -220,13 +222,16 @@ export class Game {
     else if (event.type === 'bump' || (event.type === 'scrape' && event.rider === 0)) controls.rumble(0.5, 90)
   }
 
-  private pressed(key: MenuKey): void {
+  private pressed(key: MenuKey | SystemKey): void {
     const { screen, paused } = this.state
+    const system = key === 'escape' || key === 'start'
     if (screen === 'race' && !paused) {
-      if (key === 'back') this.pause(true)
+      if (system) this.pause(true)
       return
     }
-    this.menu.emit(key)
+    // Start means go on the start screen, and carry on when paused.
+    if (system) this.menu.emit(key === 'start' && !paused ? 'confirm' : 'back')
+    else this.menu.emit(key)
   }
 
   private tellBooth(): void {

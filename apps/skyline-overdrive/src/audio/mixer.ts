@@ -44,9 +44,11 @@ export class Mixer {
     this.master = gain(1)
     const press = new DynamicsCompressorNode(ctx, { threshold: -13, knee: 9, ratio: 5, attack: 0.004, release: 0.17 })
     // The compressor turns itself up afterwards, so this brings it back down.
-    const trim = gain(0.58)
+    const trim = gain(0.47)
+    // Lifts the top a little, so steel sounds like steel on phone speakers.
+    const sparkle = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: 3200, gain: 3 })
     const ceiling = new WaveShaperNode(ctx, { curve: driveCurve(1.35), oversample: '2x' })
-    this.master.connect(press).connect(trim).connect(ceiling).connect(ctx.destination)
+    this.master.connect(sparkle).connect(press).connect(trim).connect(ceiling).connect(ctx.destination)
 
     this.worldTone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: 0.6 })
     this.worldTone.connect(this.master)
