@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import { air, AIR_FUNCTIONS, AIR_UNIFORMS, MOODS, setMood, type MoodId } from './atmosphere'
+import { air, AIR_FUNCTIONS, AIR_UNIFORMS, MOODS, setMood, type MoodBlend, type MoodId } from './atmosphere'
 import { HASH } from './glsl'
+import { CLOUDS, unpackSkies, type SkySheets } from './skies'
 
 const SKY_VERTEX = /* glsl */ `
 varying vec3 vDir;
@@ -17,6 +18,7 @@ uniform float uDetail;
 ${AIR_UNIFORMS}
 ${HASH}
 ${AIR_FUNCTIONS}
+${CLOUDS}
 
 vec3 stars(vec3 dir) {
   vec3 p = dir * 190.0;
@@ -66,34 +68,6 @@ vec3 sun(vec3 dir) {
   return tone * (disc * 26.0 + exp(-d * 26.0) * 2.4 + exp(-d * 6.0) * 0.55);
 }
 
-vec4 highCloud(vec3 dir, vec3 base) {
-  if (dir.y < 0.015) return vec4(0.0);
-  vec2 p = dir.xz / (dir.y + 0.18);
-  float drift = uTime * 0.0012;
-  float shape = textureLod(uNoise, p * 0.055 + drift, 0.0).a;
-  float streak = textureLod(uNoise, p * vec2(0.05, 0.19) + drift * 1.7 + 0.4, 0.0).r;
-  float cover = smoothstep(0.52, 0.95, shape * 0.62 + streak * 0.5);
-  float toKey = pow(max(dot(dir, uKeyDir), 0.0), 3.0);
-  vec3 lit = mix(uCloudShade, uCloudLit, 0.45 + 0.55 * toKey) * (1.0 + toKey * 0.9);
-  return vec4(lit, cover * smoothstep(0.015, 0.16, dir.y) * 0.72 * (1.0 - uStorm));
-}
-
-/** A far wall of thunderheads along the horizon. */
-vec4 farCloud(vec3 dir) {
-  float compass = atan(dir.x, -dir.z);
-  float h = 0.0;
-  h += texture2D(uNoise, vec2(compass * 0.16, 0.13)).a * 0.23;
-  h += texture2D(uNoise, vec2(compass * 0.6, dir.y * 0.9 + 0.31)).g * 0.10;
-  h += texture2D(uNoise, vec2(compass * 1.9, dir.y * 3.0 + 0.71)).g * 0.035;
-  h -= 0.14;
-  float body = smoothstep(0.0, 0.018, h - dir.y);
-  float depth = clamp((h - dir.y) * 9.0, 0.0, 1.0);
-  float facing = pow(max(dot(normalize(vec3(dir.x, 0.0, dir.z)), normalize(vec3(uKeyDir.x, 0.0, uKeyDir.z))), 0.0), 4.0);
-  vec3 rim = uCloudLit * (0.8 + facing * 1.3);
-  vec3 core = mix(uCloudShade, skyGradient(vec3(dir.x, 0.0, dir.z)), 0.5);
-  return vec4(mix(rim, core, depth), body * 0.85);
-}
-
 void main() {
   vec3 dir = normalize(vDir);
   vec3 c = skyGradient(max(dir, vec3(-1.0, 0.0, -1.0)));
@@ -102,12 +76,9 @@ void main() {
     c += stars(dir) * smoothstep(0.55, 1.0, uNight) * clear * smoothstep(0.0, 0.2, dir.y);
     c += aurora(dir) * smoothstep(0.7, 1.0, uNight) * clear;
   }
-  vec4 far = farCloud(dir);
-  vec4 high = highCloud(dir, c);
-  c = mix(c, high.rgb, high.a);
   vec3 lamp = mix(sun(dir), moon(dir), step(0.5, uNight)) * clear;
-  c += lamp * (1.0 - high.a * 0.7) * uDetail;
-  c = mix(c, far.rgb, far.a * clear);
+  c += lamp * uDetail;
+  c = behindClouds(c, dir);
   // Below the horizon the cloud deck takes over. Reflections use this part.
   vec3 deck = mix(uCloudShade, uCloudLit, 0.6);
   c = mix(c, mix(deck, airAlong(dir), 0.35), smoothstep(0.0, -0.12, dir.y));
@@ -131,15 +102,25 @@ export class Sky {
   readonly mesh: THREE.Mesh
   /** Blurred copies of the sky in each mood, used for reflections. */
   readonly reflections: Record<MoodId, THREE.Texture>
+  private readonly material = skyMaterial(1)
+  private readonly clouds: Record<MoodId, THREE.WebGLRenderTarget>
   private readonly targets: THREE.WebGLRenderTarget[] = []
 
-  constructor(renderer: THREE.WebGLRenderer) {
+  constructor(renderer: THREE.WebGLRenderer, sheets: SkySheets) {
     const geometry = new THREE.SphereGeometry(1, 40, 24)
-    this.mesh = new THREE.Mesh(geometry, skyMaterial(1))
+    this.clouds = unpackSkies(renderer, sheets)
+    this.mesh = new THREE.Mesh(geometry, this.material)
     this.mesh.frustumCulled = false
     // Drawn after everything solid, so hidden sky costs nothing.
     this.mesh.renderOrder = 5
     this.reflections = this.capture(renderer, geometry)
+  }
+
+  /** Shows the clouds that go with the light. */
+  show({ from, to, t }: MoodBlend): void {
+    air.uClouds.value = this.clouds[from].texture
+    air.uCloudsNext.value = this.clouds[to].texture
+    air.uCloudTurn.value = t
   }
 
   private capture(renderer: THREE.WebGLRenderer, geometry: THREE.SphereGeometry): Record<MoodId, THREE.Texture> {
@@ -151,6 +132,7 @@ export class Sky {
     scene.add(dome)
     const shoot = (id: MoodId) => {
       setMood(MOODS[id], MOODS[id], 0)
+      this.show({ from: id, to: id, t: 0 })
       const target = generator.fromScene(scene, 0.01, 0.1, 10)
       this.targets.push(target)
       return target.texture
@@ -163,7 +145,7 @@ export class Sky {
 
   dispose(): void {
     this.mesh.geometry.dispose()
-    ;(this.mesh.material as THREE.Material).dispose()
-    this.targets.forEach((target) => target.dispose())
+    this.material.dispose()
+    for (const target of [...this.targets, ...Object.values(this.clouds)]) target.dispose()
   }
 }

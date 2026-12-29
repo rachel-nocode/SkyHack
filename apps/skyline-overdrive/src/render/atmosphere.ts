@@ -18,8 +18,10 @@ export interface Mood {
   /** Horizon colour on the side facing the light. */
   glow: string
   glowPower: number
+  /** Colours the clouds take from the sun or moon, from the open sky, and from whatever lies below them. */
   cloudLit: string
   cloudShade: string
+  cloudBase: string
   fog: number
   /** Strength of light bounced from the sky. */
   ambient: number
@@ -34,20 +36,20 @@ export type MoodId = 'golden' | 'storm' | 'night'
 export const MOODS: Record<MoodId, Mood> = {
   golden: {
     azimuth: 0.62, elevation: 0.17, key: '#ffa766', keyPower: 6,
-    zenith: '#1f3f85', mid: '#c27693', horizon: '#f0956a', glow: '#ffb565', glowPower: 1.45,
-    cloudLit: '#ffd2a6', cloudShade: '#7c6496', fog: 0.00086, ambient: 0.9, exposure: 0.86,
+    zenith: '#1f3f85', mid: '#c27693', horizon: '#dd8a74', glow: '#ffb565', glowPower: 1.45,
+    cloudLit: '#ffb878', cloudShade: '#5f6fa6', cloudBase: '#a8604f', fog: 0.00086, ambient: 1.5, exposure: 0.98,
     storm: 0, night: 0, wet: 0.16,
   },
   storm: {
-    azimuth: 0.2, elevation: 1.1, key: '#b4c7d6', keyPower: 1,
-    zenith: '#36444f', mid: '#4d5e6a', horizon: '#6f828e', glow: '#8b9ba4', glowPower: 1,
-    cloudLit: '#7f909b', cloudShade: '#3a4752', fog: 0.0085, ambient: 1.15, exposure: 1.05,
+    azimuth: 0.7, elevation: 1.1, key: '#b4c7d6', keyPower: 1,
+    zenith: '#36444f', mid: '#4d5e6a', horizon: '#5c6d78', glow: '#93b0ab', glowPower: 1,
+    cloudLit: '#b4c2ca', cloudShade: '#46566b', cloudBase: '#b5dccf', fog: 0.0085, ambient: 1.15, exposure: 1.05,
     storm: 1, night: 0.55, wet: 1,
   },
   night: {
     azimuth: 0.98, elevation: 0.4, key: '#a9c4ff', keyPower: 2,
     zenith: '#050817', mid: '#101c42', horizon: '#2a3b70', glow: '#5a70ab', glowPower: 1.15,
-    cloudLit: '#7b92cc', cloudShade: '#151d3c', fog: 0.00095, ambient: 0.8, exposure: 1.2,
+    cloudLit: '#7b92cc', cloudShade: '#151d3c', cloudBase: '#4a2b52', fog: 0.00095, ambient: 0.8, exposure: 1.2,
     storm: 0, night: 1, wet: 0.62,
   },
 }
@@ -67,14 +69,21 @@ export const air = {
   uGlow: { value: color('#000000') },
   uCloudLit: { value: color('#000000') },
   uCloudShade: { value: color('#000000') },
+  uCloudBase: { value: color('#000000') },
   uFog: { value: 0.001 },
   uStorm: { value: 0 },
   uNight: { value: 0 },
   uWet: { value: 0 },
   uFlash: { value: 0 },
+  /** Which way the last bolt of lightning struck. */
+  uStrike: { value: new THREE.Vector3(0, 0, -1) },
   /** Metres the camera travels while the shutter is open. Drives the streaks in the lens. */
   uRush: { value: 0 },
   uNoise: { value: null as THREE.Texture | null },
+  /** The clouds of the mood that is ending and the one that is coming, and how far along the change is. */
+  uClouds: { value: null as THREE.Texture | null },
+  uCloudsNext: { value: null as THREE.Texture | null },
+  uCloudTurn: { value: 0 },
   /** Street lamps around the player: world position, and brightness in w. */
   uLamps: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
 }
@@ -89,11 +98,13 @@ uniform vec3 uHorizon;
 uniform vec3 uGlow;
 uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
+uniform vec3 uCloudBase;
 uniform float uFog;
 uniform float uStorm;
 uniform float uNight;
 uniform float uWet;
 uniform float uFlash;
+uniform vec3 uStrike;
 uniform float uRush;
 uniform sampler2D uNoise;
 uniform vec4 uLamps[4];
@@ -133,11 +144,18 @@ vec3 airAlong(vec3 dir) {
   vec3 c = skyGradient(vec3(dir.x, abs(dir.y) * 0.35, dir.z));
   return c + uKeyColor * pow(toKey, 10.0) * 0.05;
 }
+/** Haze lies in a layer: thick by the clouds, thin up where the towers end. This is the average between two heights. */
+float thickness(float from, float to) {
+  float a = clamp(from / 75.0, -0.6, 5.0);
+  float b = clamp(to / 75.0, -0.6, 5.0);
+  float span = b - a;
+  return abs(span) < 0.02 ? exp(-a) : (exp(-a) - exp(-b)) / span;
+}
 vec3 throughAir(vec3 surface, vec3 world, vec3 eye) {
   vec3 ray = world - eye;
   float dist = length(ray);
   vec3 dir = ray / max(dist, 0.001);
-  float haze = 1.0 - exp(-pow(dist * uFog, 1.25));
+  float haze = 1.0 - exp(-pow(dist * uFog * mix(thickness(eye.y, world.y), 1.0, uStorm), 1.25));
   // Everything sinks softly into the cloud deck.
   float wisps = texture2D(uNoise, world.xz * 0.006 + uTime * 0.002).a;
   float sink = smoothstep(CLOUD_TOP + 5.0 + wisps * 18.0, CLOUD_TOP - 7.0, world.y);
@@ -254,6 +272,7 @@ export function setMood(from: Mood, to: Mood, t: number): LightState {
   blend(air.uGlow.value, from.glow, to.glow, mix('glowPower'))
   blend(air.uCloudLit.value, from.cloudLit, to.cloudLit)
   blend(air.uCloudShade.value, from.cloudShade, to.cloudShade)
+  blend(air.uCloudBase.value, from.cloudBase, to.cloudBase)
   air.uFog.value = mix('fog')
   air.uStorm.value = mix('storm')
   air.uNight.value = mix('night')

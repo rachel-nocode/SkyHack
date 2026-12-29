@@ -1,8 +1,8 @@
 import { Sound } from '../audio/sound'
 import { FONT } from '../font'
+import { loadArt, type Art } from '../render/art'
 import type { Photo } from '../render/photo'
 import { QUALITY, guessQuality, type Quality, type QualityId } from '../render/quality'
-import { loadSculptures, type Sculptures } from '../render/sculptures'
 import { Show } from '../render/show'
 import { Stage } from '../render/stage'
 import type { RaceEvent } from '../sim/events'
@@ -69,14 +69,14 @@ export class Game {
   private patience = IDLE_LIMIT
   private sinceBooth = 0
 
-  constructor(canvas: HTMLCanvasElement, quality: Quality, sculptures: Sculptures, sound: Sound) {
+  constructor(canvas: HTMLCanvasElement, quality: Quality, art: Art, sound: Sound) {
     this.sound = sound
     const { muted } = loadPreferences()
     this.state = { screen: 'title', paused: false, muted, device: this.controls.device, stats: null, photo: null }
     sound.setMuted(muted)
     this.race = new Race(1)
-    this.stage = new Stage(canvas, quality)
-    this.show = new Show(this.stage, quality, sculptures, this.race)
+    this.stage = new Stage(canvas, quality, art.skies)
+    this.show = new Show(this.stage, quality, art.sculptures, this.race)
     this.show.weather.onStrike = (distance) => this.live && sound.thunder(distance)
     this.show.onFirework = (distance) => this.live && sound.play('firework', Math.min(1, 34 / distance))
     this.controls.onDevice = (device) => this.change({ device })
@@ -313,17 +313,17 @@ function chooseQuality(): Quality {
 
 /** Gets everything ready, reporting how far along it is from 0 to 1. */
 export async function loadGame(canvas: HTMLCanvasElement, progress: (share: number) => void): Promise<Game> {
-  const models = loadSculptures()
+  const loading = loadArt()
   // Signs, bike numbers and posters are painted with this font, so it has to be here first.
   await Promise.all(['600', '800', 'italic 800'].map((style) => document.fonts.load(`${style} 64px ${FONT}`))).catch(() => {})
-  const sculptures = await models
+  const art = await loading
   progress(0.15)
   await breathe()
   const sound = new Sound()
   await sound.prepare().catch((problem: unknown) => console.warn('No sound on this device.', problem))
   progress(0.4)
   await breathe()
-  const game = new Game(canvas, chooseQuality(), sculptures, sound)
+  const game = new Game(canvas, chooseQuality(), art, sound)
   progress(0.8)
   await breathe()
   // The first frame builds every shader. Better behind the loading screen than in the first corner.

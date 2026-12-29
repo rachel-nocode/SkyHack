@@ -87,6 +87,7 @@ export class Weather {
       return jag(start, end, 3, 0.25)
     })
     this.bolt = { branches: [trunk, ...forks], age: 0 }
+    air.uStrike.value.lerpVectors(foot, top, 0.7).sub(roadPoint(s, 0, 2)).normalize()
     this.flash = near ? 1.25 : 1
     this.flicker = 0
     this.onStrike(distance)

@@ -11,6 +11,7 @@ import { roadPoint } from './ribbon'
 import { createRoad, FIRST_LAMP, LAMP_GAP, STRUCTURE_COLORS, type Road } from './road'
 import { createRoadside, lampStands, type Roadside } from './roadside'
 import { SignFaces, signMaterial } from './signs'
+import type { SkySheets } from './skies'
 import { Sky } from './sky'
 
 /** Metres around the action that get shadows. */
@@ -41,10 +42,10 @@ export class World {
   /** Metres covered by one dot of the shadow map. */
   private shadowDot = 1
 
-  constructor(renderer: THREE.WebGLRenderer, quality: Quality) {
+  constructor(renderer: THREE.WebGLRenderer, quality: Quality, skies: SkySheets) {
     this.textures = bakeTextures(renderer, quality.textureSize)
     air.uNoise.value = this.textures.noise
-    this.sky = new Sky(renderer)
+    this.sky = new Sky(renderer, skies)
     this.clouds = new CloudSea(CLOUD_TOP, quality.cloudDetail)
     this.structure = createStructureMaterial(STRUCTURE_COLORS, this.textures.concrete)
     this.road = createRoad(this.textures, this.structure)
@@ -83,8 +84,10 @@ export class World {
   /** `focus` is where the action is, `s` is how far along the road that is. */
   update(focus: THREE.Vector3, camera: THREE.Vector3, s: number, dt: number): void {
     air.uTime.value += dt
-    const { from, to, t } = moodAt(s)
+    const blend = moodAt(s)
+    const { from, to, t } = blend
     this.light = setMood(MOODS[from], MOODS[to], t)
+    this.sky.show(blend)
     this.useReflections(t < 0.5 ? from : to, t)
     this.placeKeyLight(focus, t < 0.5 ? from : to)
     this.clouds.follow(camera)

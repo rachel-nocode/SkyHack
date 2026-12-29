@@ -1,9 +1,9 @@
 import * as THREE from 'three'
+import { loadArt } from '../src/render/art'
 import { CAST } from '../src/render/cast'
 import { QUALITY, type QualityId } from '../src/render/quality'
 import { createGarage, Racer, type RideContext } from '../src/render/racer'
 import { roadPoint } from '../src/render/ribbon'
-import { loadSculptures } from '../src/render/sculptures'
 import { Stage } from '../src/render/stage'
 import { Show } from '../src/render/show'
 import { Autopilot } from '../src/sim/autopilot'
@@ -20,7 +20,8 @@ import { createRider, type AttackKind, type Rider, type Side } from '../src/sim/
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!
 const params = new URLSearchParams(location.search)
 const quality = QUALITY[(params.get('quality') as QualityId) ?? 'high']
-const stage = new Stage(canvas, { ...quality, pixelRatio: Number(params.get('ratio') ?? 1) })
+const { sculptures, skies } = await loadArt()
+const stage = new Stage(canvas, { ...quality, pixelRatio: Number(params.get('ratio') ?? 1) }, skies)
 stage.resize(innerWidth, innerHeight)
 
 export interface Shot {
@@ -52,7 +53,6 @@ interface Until {
   input?: Partial<RaceInput>
 }
 
-const sculptures = await loadSculptures()
 const garage = createGarage(sculptures, 0)
 const placed: THREE.Group[] = []
 let match: { race: Race; pilot: Autopilot; show: Show } | null = null

@@ -182,7 +182,7 @@ export function createPaintMaterial(colors: readonly string[], options: PaintOpt
       .replace('#include <normal_fragment_maps>', sculpted ? 'normal = tip(normal, weave.slope, grainX, grainY, -dFdx(vViewPosition), -dFdy(vViewPosition));' : '')
       .replace('#include <emissivemap_fragment>', /* glsl */ `
         totalEmissiveRadiance += vPaint * vFinish.z * uShine + vec3(1.0, 0.85, 0.7) * uHurt;
-        ${fill > 0 ? `totalEmissiveRadiance += diffuseColor.rgb * (uHorizon * 0.75 + 0.12) * vFinish.w * ${fill.toFixed(2)} * pow(max(dot(normal, normalize(vViewPosition)), 0.0), 1.5);` : ''}
+        ${fill > 0 ? FILL.replace('FILL', fill.toFixed(2)) : ''}
       `)
     if (sculpted) shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', BAKED_SHADE)
     if (glossy) {
@@ -202,6 +202,14 @@ export function createPaintMaterial(colors: readonly string[], options: PaintOpt
   return material
 }
 
+/** Soft light from the camera's side, and a bright edge where the sun or moon wraps around from behind. */
+const FILL = /* glsl */ `
+  float squareOn = max(dot(normal, normalize(vViewPosition)), 0.0);
+  totalEmissiveRadiance += diffuseColor.rgb * (uHorizon * 0.75 + 0.12) * vFinish.w * FILL * pow(squareOn, 1.5);
+  float wrapped = clamp(dot(inverseTransformDirection(normal, viewMatrix), uKeyDir) * 0.6 + 0.4, 0.0, 1.0);
+  totalEmissiveRadiance += uKeyColor * (diffuseColor.rgb * 0.5 + 0.035) * pow(1.0 - squareOn, 3.0) * wrapped * vFinish.w * RIM;
+`.replace('RIM', '0.55')
+
 /** Smooth paint sits under clear lacquer: a dull metallic colour with a sharp mirror on top. */
 const LACQUER = /* glsl */ `
   float lacquer = step(vFinish.x, 0.3) * step(vFinish.y, 0.3) * step(vFinish.z, 0.01);
@@ -219,8 +227,15 @@ const BAKED_SHADE = /* glsl */ `
   #endif
 `
 
+/** Under a roof there is no sky, only warm light from the lamps above and the shops at both sides. */
+const HALL_LIGHT = /* glsl */ `
+  float upward = inverseTransformDirection(normal, viewMatrix).y;
+  reflectedLight.indirectDiffuse = vec3(1.0, 0.74, 0.48) * (0.6 + 0.3 * upward) * material.diffuseContribution;
+  reflectedLight.indirectSpecular = vec3(1.0, 0.72, 0.45) * dot(reflectedLight.indirectSpecular, vec3(0.5));
+`
+
 /** Concrete, steel and signs: static things beside the road, with real-world sized texture. */
-export function createStructureMaterial(colors: readonly string[], concrete: THREE.Texture): PaintMaterial {
+export function createStructureMaterial(colors: readonly string[], concrete: THREE.Texture, indoors = false): PaintMaterial {
   const material = createPaintMaterial(colors)
   const base = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
@@ -236,8 +251,9 @@ export function createStructureMaterial(colors: readonly string[], concrete: THR
         float stoneness = (1.0 - vFinish.y) * step(vFinish.z, 0.01);
         wear += (stone.a - 0.55) * 1.1 * stoneness;
         diffuseColor.rgb = vPaint *`)
+    if (indoors) shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', HALL_LIGHT)
   }
-  material.customProgramCacheKey = () => 'structure'
+  material.customProgramCacheKey = () => (indoors ? 'hall' : 'structure')
   return material
 }
 
@@ -254,7 +270,10 @@ export const COVER = {
   ...ADD_LIGHT, blendDst: THREE.OneMinusSrcAlphaFactor,
 } as const satisfies THREE.ShaderMaterialParameters
 
-/** Light that flies along with the bikes: jets and trails. Nothing it touches streaks, or the rushing road would smear it into dots. */
+/**
+ * Light that flies along with the bikes: jets and trails. It would smear into dots with the rushing road, so its
+ * alpha says how much of the streak to hold back. Its colour comes already multiplied.
+ */
 export const STEADY_LIGHT = {
-  ...ADD_LIGHT, blendDstAlpha: THREE.ZeroFactor,
+  ...ADD_LIGHT, blendSrc: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
 } as const satisfies THREE.ShaderMaterialParameters

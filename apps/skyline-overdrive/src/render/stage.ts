@@ -3,6 +3,7 @@ import { air } from './atmosphere'
 import { createFilm, develop, hide, type Photo } from './photo'
 import { Post } from './post'
 import type { Quality } from './quality'
+import type { SkySheets } from './skies'
 import { World } from './world'
 
 /** The renderer, the camera and the world, ready to draw one frame at a time. */
@@ -16,7 +17,7 @@ export class Stage {
   private readonly size = new THREE.Vector2(1, 1)
   private readonly aside = new THREE.Vector2()
 
-  constructor(canvas: HTMLCanvasElement, quality: Quality) {
+  constructor(canvas: HTMLCanvasElement, quality: Quality, skies: SkySheets) {
     this.quality = quality
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false })
     this.renderer.toneMapping = THREE.NoToneMapping
@@ -25,7 +26,7 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     // Counted per frame rather than per pass, so the numbers mean something.
     this.renderer.info.autoReset = false
-    this.world = new World(this.renderer, quality)
+    this.world = new World(this.renderer, quality, skies)
     this.post = new Post(quality)
   }
 

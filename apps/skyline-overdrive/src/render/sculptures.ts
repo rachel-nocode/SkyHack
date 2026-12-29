@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { download } from './download'
 import type { SuitCanvas } from './livery'
 import bikeFile from './sculptures/bike.bin?url'
 import riderFile from './sculptures/rider.bin?url'
@@ -36,14 +37,6 @@ interface Contents {
 export async function loadSculptures(): Promise<Sculptures> {
   const [bike, rider] = await Promise.all([bikeFile, riderFile].map(async (file) => inflate(await download(file))))
   return { bike: unpackBike(bike), rider: unpackRider(rider) }
-}
-
-async function download(url: string): Promise<Uint8Array<ArrayBuffer>> {
-  // The one-file build folds the models into the page as text.
-  if (url.startsWith('data:')) return Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (letter) => letter.charCodeAt(0))
-  const answer = await fetch(url)
-  if (!answer.ok) throw new Error(`The model ${url} could not be loaded.`)
-  return new Uint8Array(await answer.arrayBuffer())
 }
 
 async function inflate(packed: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {

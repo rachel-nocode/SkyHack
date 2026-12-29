@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { TAU } from '../sim/math'
-import { GAP, PAD_HALF_WIDTH, PAD_LENGTH, PADS, RAMPS, ROAD_HALF_WIDTH, TRACK_LENGTH } from '../sim/track'
+import { GAP, PAD_HALF_WIDTH, PAD_LENGTH, PADS, RAMPS, ROAD_HALF_WIDTH, TRACK_LENGTH, TUNNEL } from '../sim/track'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS, withAir } from './atmosphere'
 import type { BakedTextures } from './bake'
 import { ADD_LIGHT } from './materials'
@@ -49,6 +49,32 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         float band(float x, float at, float reach, float soft) {
           return smoothstep(reach + soft, reach - soft, abs(x - at));
         }
+        float dice(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+        /** Black rubber left by hard braking: two lines that wander off together and fade at both ends. */
+        float skids(vec2 at, vec2 soft) {
+          float marks = 0.0;
+          for (int i = 0; i < 2; i++) {
+            float gap = i == 0 ? 71.0 : 113.0;
+            float cell = floor(at.y / gap);
+            float pick = dice(vec2(cell, float(i) + 3.0));
+            float t = fract(at.y / gap) / (0.35 + pick * 0.6);
+            float middle = (floor(pick * 40.0) - 20.0) * 0.32 + sin(t * 2.4 + pick * 20.0) * (0.5 + pick);
+            float worn = smoothstep(0.0, 0.25, t) * smoothstep(1.0, 0.8, t);
+            marks = max(marks, band(abs(at.x - middle), 0.72, 0.1, soft.x + 0.07) * worn);
+          }
+          return marks;
+        }
+
+        /** Arrows down the middle of each lane, long because riders see them from so low. */
+        float arrows(vec2 at, vec2 soft) {
+          float x = abs(mod(at.x + 7.2, 3.6) - 1.8);
+          float y = mod(at.y, 240.0) - 120.0;
+          float shaft = band(x, 0.0, 0.09, soft.x) * band(y, -1.2, 1.9, soft.y);
+          float head = smoothstep(soft.x, -soft.x, x - (3.4 - y) * 0.17) * smoothstep(0.7 - soft.y, 0.7 + soft.y, y);
+          return max(shaft, head) * step(abs(at.x), 7.2);
+        }
+
         ${STRIP_LIGHT}
         vec4 roadTex;
         float roadPaint;
@@ -59,6 +85,21 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         vec2 roadTilt;
         vec3 acrossRoad;
         vec3 alongRoad;
+
+        /** 1 under the roof of the hall, 0 under the sky. */
+        float roofed(float s) { return smoothstep(HALL_FROM - 2.0, HALL_FROM + 10.0, s) * smoothstep(HALL_TO + 2.0, HALL_TO - 10.0, s); }
+
+        /** The three long lamps under that roof, mirrored in the road, and the warm light they give. */
+        vec3 hallLights(vec3 toEye, vec3 albedo) {
+          vec3 bounce = reflect(-toEye, normalize(vec3(roadTilt.x, 3.0, roadTilt.y)));
+          float t = 27.9 / max(bounce.y, 0.02);
+          vec2 at = vRoad + bounce.xz * t;
+          float blur = 0.5 + t * 0.014;
+          vec3 miss = (vec3(-7.5, 0.0, 7.5) - at.x) / blur;
+          vec3 lamps = exp(-miss * miss);
+          float mirror = mix(0.05, 0.5, pow(1.0 - clamp(toEye.y, 0.0, 1.0), 3.0));
+          return vec3(1.0, 0.86, 0.66) * (lamps.x + lamps.y + lamps.z) * roofed(at.y) * mirror * 1.6 / blur + albedo * vec3(1.0, 0.74, 0.48) * 0.85;
+        }
 
         /** Lamps and light strips, worked out in road space so every pool of light is drawn, near or far. */
         vec3 roadLights(vec3 toEye, vec3 albedo, float rough) {
@@ -96,7 +137,8 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
           }
           return light * max(uNight, uStorm);
         }
-      `.replaceAll('LAMP_GAP', LAMP_GAP.toFixed(1)).replaceAll('STRIP_X', (EDGE + 0.23).toFixed(2)))
+      `.replaceAll('LAMP_GAP', LAMP_GAP.toFixed(1)).replaceAll('STRIP_X', (EDGE + 0.23).toFixed(2))
+        .replaceAll('HALL_FROM', TUNNEL.from.toFixed(1)).replaceAll('HALL_TO', TUNNEL.to.toFixed(1)))
       .replace('#include <map_fragment>', /* glsl */ `
         vec2 soft = fwidth(vRoad) * 0.75 + 0.004;
         {
@@ -120,7 +162,13 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         float carriageway = smoothstep(7.42 + soft.x, 7.42 - soft.x, side);
         roadWorn = band(lane, 0.8, 0.22, 0.26) * carriageway;
         float oil = band(lane, 0.0, 0.10, 0.42) * carriageway;
-        float asphalt = 0.045 + roadTex.a * 0.17;
+        float asphalt = 0.06 + roadTex.a * 0.21;
+        // Lengths of lane were laid again later, a shade darker or paler.
+        vec2 plot = vec2((vRoad.x + 7.2) / 3.6, vRoad.y / 37.0);
+        float newer = (dice(floor(plot)) - 0.5) * step(0.55, dice(floor(plot) + 9.0));
+        vec2 inPlot = abs(fract(plot) - 0.5);
+        asphalt *= 1.0 + newer * 0.5 * smoothstep(0.5, 0.485, inPlot.x) * smoothstep(0.42, 0.36, inPlot.y) * carriageway;
+        asphalt *= 1.0 - 0.5 * skids(vRoad, soft) * carriageway * smoothstep(0.2, 0.75, blot.b + roadTex.a * 0.5);
         asphalt *= (0.82 + broad * 0.36) * (1.0 + roadWorn * 0.16) * (1.0 - oil * 0.14);
         vec3 tone = asphalt * mix(vec3(1.12, 1.07, 1.0) * 1.55, vec3(1.0, 0.985, 1.0), carriageway);
 
@@ -131,7 +179,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
 
         float dash = band(mod(vRoad.y, 12.0), 6.0, 2.1, soft.y);
         float lines = (band(side, 3.6, 0.075, soft.x) + band(side, 0.0, 0.075, soft.x)) * dash;
-        lines += band(side, 7.35, 0.09, soft.x);
+        lines += band(side, 7.35, 0.09, soft.x) + arrows(vRoad, soft) * 0.85;
         float scuffed = smoothstep(0.10, 0.5, roadTex.a + blot.b * 0.35);
         roadPaint = clamp(lines, 0.0, 1.0) * scuffed;
         tone = mix(tone, vec3(0.74, 0.72, 0.68), roadPaint * 0.94);
@@ -171,12 +219,18 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
       `)
       .replace('#include <emissivemap_fragment>', /* glsl */ `
         totalEmissiveRadiance += roadStud * mix(1.2, 7.0, max(uNight, uStorm)) * smoothstep(120.0, 30.0, length(vWorld - cameraPosition));
-        if (uNight + uStorm > 0.02) {
+        float indoors = roofed(vRoad.y);
+        if (uNight + uStorm + indoors > 0.02) {
           vec3 toEye = normalize(cameraPosition - vWorld);
           vec3 deckUp = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
           vec3 eye = vec3(dot(toEye, acrossRoad), dot(toEye, deckUp), dot(toEye, alongRoad));
-          totalEmissiveRadiance += roadLights(eye, diffuseColor.rgb, roughnessFactor);
+          if (indoors > 0.0) totalEmissiveRadiance += hallLights(eye, diffuseColor.rgb) * indoors;
+          else totalEmissiveRadiance += roadLights(eye, diffuseColor.rgb, roughnessFactor);
         }
+      `)
+      .replace('#include <aomap_fragment>', /* glsl */ `
+        reflectedLight.indirectDiffuse *= 1.0 - indoors * 0.9;
+        reflectedLight.indirectSpecular *= 1.0 - indoors * 0.85;
       `)
   } })
 }

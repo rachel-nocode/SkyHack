@@ -31,7 +31,7 @@ void main() {
   float beads = bead * bead * bead * core;
   vec3 color = mix(vHeat.rgb, vec3(1.0, 0.42, 0.1), smoothstep(0.35, 0.95, along)) * shape * 2.4 + vec3(0.75, 0.9, 1.0) * (core * 2.6 + beads * 4.0);
   if (shape < 0.004) discard;
-  gl_FragColor = vec4(color, shape);
+  gl_FragColor = vec4(color * shape, shape);
 }
 `
 

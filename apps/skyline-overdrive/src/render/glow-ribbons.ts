@@ -23,7 +23,7 @@ void main() {
   float core = pow(across, 5.0);
   vec3 color = vGlow.rgb * (across * across * 0.5 + core * 1.6) + vec3(core * 0.35 * max(vGlow.r, max(vGlow.g, vGlow.b)));
   if (across * vGlow.a < 0.01) discard;
-  gl_FragColor = vec4(color, vGlow.a);
+  gl_FragColor = vec4(color * vGlow.a, min(vGlow.a * (across * across + core * 2.0), 1.0));
 }
 `
 
