@@ -44,6 +44,7 @@ export class Place {
     this.site = new Site(track, surfaces, quality)
     const { site } = this
     surfaces.atlas.clear()
+    surfaces.glow.clear(track)
     lightRoad(track, scenery)
     buildRoad(site)
     buildCity(site, scenery.city)

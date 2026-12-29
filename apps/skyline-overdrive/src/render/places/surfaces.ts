@@ -9,6 +9,7 @@ import { millWallMaterial } from './mill-walls'
 import { moltenMaterial } from './molten'
 import { MILL_COLORS, STRUCTURE_COLORS } from './paint'
 import { createRoadSurfaces, type RoadSurfaces } from './road-surfaces'
+import { RoadsideGlow } from './roadside-glow'
 import { lampConeMaterial } from './roadside'
 import { SignAtlas, signMaterial } from './signs'
 import { showerMaterial } from './spark-showers'
@@ -34,12 +35,14 @@ export interface Surfaces extends RoadSurfaces {
   lampCone: THREE.Material
   sign: THREE.Material
   atlas: SignAtlas
+  glow: RoadsideGlow
 }
 
 export function createSurfaces(textures: BakedTextures, anisotropy: number): Surfaces {
   const atlas = new SignAtlas(anisotropy)
+  const glow = new RoadsideGlow()
   return {
-    ...createRoadSurfaces(textures),
+    ...createRoadSurfaces(textures, glow),
     structure: createStructureMaterial(STRUCTURE_COLORS, textures.concrete),
     atrium: createStructureMaterial(ATRIUM_COLORS, textures.concrete, { indoors: true }),
     mill: createStructureMaterial(MILL_COLORS, textures.concrete, { rusty: true }),
@@ -54,5 +57,6 @@ export function createSurfaces(textures: BakedTextures, anisotropy: number): Sur
     lampCone: lampConeMaterial(),
     sign: signMaterial(atlas),
     atlas,
+    glow,
   }
 }

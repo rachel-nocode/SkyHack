@@ -3,6 +3,7 @@ import { ROAD_HALF_WIDTH } from '../../sim/track'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS, withAir } from '../atmosphere'
 import type { BakedTextures } from '../bake'
 import { ADD_LIGHT } from '../materials'
+import { BESIDE, type RoadsideGlow } from './roadside-glow'
 
 /** What the road itself is made of: tarmac, light strips, and the arrows and chequers painted on it. */
 
@@ -46,10 +47,13 @@ vec3 stripLight(float s) {
 }
 `
 
-function deckMaterial(textures: BakedTextures): THREE.Material {
+/** Metres from the middle of the road to where signs hang and fires burn, and how high they reach. */
+const BESIDE_WALL = { x: 13, high: 15 } as const
+
+function deckMaterial(textures: BakedTextures, glow: RoadsideGlow): THREE.Material {
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 })
   return withAir(material, { key: 'deck', lamps: false, extend: (shader) => {
-    Object.assign(shader.uniforms, ground, { uAsphalt: { value: textures.asphalt } })
+    Object.assign(shader.uniforms, ground, { uAsphalt: { value: textures.asphalt }, uBeside: { value: glow.texture }, uBesideSpan: { value: glow.span } })
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 across;\nvarying vec3 vAcross;\nvarying vec2 vRoad;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAcross = across;\nvRoad = vec2(uv.x - EDGE_X, uv.y);'.replace('EDGE_X', EDGE.toFixed(2)))
@@ -89,6 +93,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         }
 
         ${STRIP_LIGHT}
+        ${BESIDE}
         vec4 roadTex;
         float roadPaint;
         float roadPool;
@@ -113,6 +118,25 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
           return on;
         }
 
+        /** Signs and fires beside the road: what they throw on it, and their long reflections where it is wet or worn smooth. */
+        vec3 besideLights(vec3 toEye, vec3 bounce, vec3 albedo, float alpha, float gloss) {
+          vec3 light = vec3(0.0);
+          for (int side = -1; side <= 1; side += 2) {
+            float wall = float(side) * WALL_X;
+            float away = abs(wall - vRoad.x);
+            light += beside(vRoad.y, float(side), away) * albedo * 13.0 / (30.0 + away * away);
+            float t = (wall - vRoad.x) / (abs(bounce.x) < 1e-4 ? 1e-4 : bounce.x);
+            if (t < 0.0 || t > 420.0) continue;
+            // Seen from this low, a rough mirror smears a light up and down, and hardly at all from side to side.
+            float smear = t * alpha;
+            float blur = 0.4 + t * t / away * alpha * max(toEye.y, 0.02) * 1.5;
+            float h = t * bounce.y;
+            float seen = smoothstep(-0.5 - smear, 1.5 + smear, h) * smoothstep(WALL_HIGH + smear * 2.0 + 6.0, WALL_HIGH - 6.0, h) * WALL_HIGH / (WALL_HIGH + smear);
+            light += beside(vRoad.y + t * bounce.z, float(side), blur) * seen * gloss * 1.5 * exp(-t * uFog * 1.5);
+          }
+          return light;
+        }
+
         /** The three long lamps under that roof, mirrored in the road, and the light that fills the hall. */
         vec3 hallLights(vec3 toEye, vec3 albedo) {
           vec3 bounce = reflect(-toEye, normalize(vec3(roadTilt.x, 10.0, roadTilt.y)));
@@ -125,13 +149,9 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
           return mix(uRoofGlow.rgb, vec3(1.0), 0.4) * (lamps.x + lamps.y + lamps.z) * roofed(at.y) * mirror * 1.6 / blur + albedo * uRoofGlow.rgb * 0.85;
         }
 
-        /** Lamps and light strips, worked out in road space so every pool of light is drawn, near or far. */
-        vec3 roadLights(vec3 toEye, vec3 albedo, float rough) {
-          // Fine grain would break the mirrored lamps into dots, so most of it goes into a softer shine instead.
-          vec3 n = normalize(vec3(roadTilt.x * 0.3, 1.0, roadTilt.y * 0.3));
-          float alpha = max(rough * rough, 0.012) + (1.0 - roadPool) * 0.05;
+        /** The lamps on both sides, or whatever a bridge has instead, worked out in road space so every pool of light is drawn, near or far. */
+        vec3 lampLights(vec3 toEye, vec3 n, vec3 albedo, float alpha, float gloss) {
           float alpha2 = alpha * alpha;
-          float gloss = mix(0.045, 0.28, pow(1.0 - clamp(toEye.y, 0.0, 1.0), 4.0));
           vec3 light = vec3(0.0);
           float first = floor((vRoad.y - 20.0) / LAMP_GAP);
           for (int k = -1; k <= 2; k++) {
@@ -148,8 +168,11 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
               light += gloss * min(alpha2 / (3.1416 * d * d), 60.0) * 1.7 * smoothstep(0.03, 0.3, toLamp.y) / (1.0 + reach * 0.004);
             }
           }
-          light *= mix(uStreet, uBridge, bridged(vRoad.y));
-          vec3 bounce = reflect(-toEye, n);
+          return light * mix(uStreet, uBridge, bridged(vRoad.y));
+        }
+
+        vec3 stripLights(vec3 bounce, vec3 albedo, float alpha, float gloss) {
+          vec3 light = vec3(0.0);
           for (int side = -1; side <= 1; side += 2) {
             float wall = float(side) * STRIP_X;
             float t = (wall - vRoad.x) / (abs(bounce.x) < 1e-4 ? 1e-4 : bounce.x);
@@ -157,12 +180,29 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
             float h = t * bounce.y - 0.55;
             float spread = 0.07 + t * alpha * 1.3;
             light += stripLight(vRoad.y + t * bounce.z) * exp(-h * h / (spread * spread)) * gloss * 5.0 * 0.07 / spread;
-            float beside = abs(wall - vRoad.x);
-            light += stripLight(vRoad.y) * albedo * 0.10 / (0.35 + beside * beside);
+            float away = abs(wall - vRoad.x);
+            light += stripLight(vRoad.y) * albedo * 0.10 / (0.35 + away * away);
           }
-          return light * max(uNight, uStorm);
+          return light;
         }
-      `.replaceAll('LAMP_GAP', LAMP_GAP.toFixed(1)).replaceAll('STRIP_X', (EDGE + 0.23).toFixed(2)).replaceAll('BRIDGES', String(MOST_BRIDGES)))
+
+        /** All the light that the road works out by itself. \`indoors\` is 1 under the roof of a hall. */
+        vec3 roadLights(vec3 toEye, vec3 albedo, float rough, float indoors) {
+          // Fine grain would break the mirrored lamps into dots, so most of it goes into a softer shine instead.
+          vec3 n = normalize(vec3(roadTilt.x * 0.3, 1.0, roadTilt.y * 0.3));
+          vec3 bounce = reflect(-toEye, n);
+          float alpha = max(rough * rough, 0.012) + (1.0 - roadPool) * 0.05;
+          float gloss = mix(0.045, 0.28, pow(1.0 - clamp(toEye.y, 0.0, 1.0), 4.0));
+          float dark = max(uNight, uStorm);
+          vec3 light = vec3(0.0);
+          if (indoors > 0.0) light += hallLights(toEye, albedo) * indoors;
+          if (dark > 0.0) {
+            light += besideLights(toEye, bounce, albedo, alpha, gloss) * dark;
+            if (indoors < 1.0) light += (lampLights(toEye, n, albedo, alpha, gloss) + stripLights(bounce, albedo, alpha, gloss)) * dark * (1.0 - indoors);
+          }
+          return light;
+        }
+      `.replaceAll('LAMP_GAP', LAMP_GAP.toFixed(1)).replaceAll('WALL_X', BESIDE_WALL.x.toFixed(1)).replaceAll('WALL_HIGH', BESIDE_WALL.high.toFixed(1)).replaceAll('STRIP_X', (EDGE + 0.23).toFixed(2)).replaceAll('BRIDGES', String(MOST_BRIDGES)))
       .replace('#include <map_fragment>', /* glsl */ `
         vec2 soft = fwidth(vRoad) * 0.75 + 0.004;
         deckUp = inverseTransformDirection(normalize(vNormal), viewMatrix);
@@ -241,8 +281,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         if (uNight + uStorm + indoors > 0.02) {
           vec3 toEye = normalize(cameraPosition - vWorld);
           vec3 eye = vec3(dot(toEye, acrossRoad), dot(toEye, deckUp), dot(toEye, alongRoad));
-          if (indoors > 0.0) totalEmissiveRadiance += hallLights(eye, diffuseColor.rgb) * indoors;
-          if (indoors < 1.0) totalEmissiveRadiance += roadLights(eye, diffuseColor.rgb, roughnessFactor) * (1.0 - indoors);
+          totalEmissiveRadiance += roadLights(eye, diffuseColor.rgb, roughnessFactor, indoors);
         }
       `)
       .replace('#include <aomap_fragment>', /* glsl */ `
@@ -335,6 +374,6 @@ export interface RoadSurfaces {
   chequers: THREE.Material
 }
 
-export const createRoadSurfaces = (textures: BakedTextures): RoadSurfaces => ({
-  deck: deckMaterial(textures), strip: stripMaterial(), padArrows: arrowMaterial('#39c6ff'), rampArrows: arrowMaterial('#ff9a2e'), chequers: chequerMaterial(),
+export const createRoadSurfaces = (textures: BakedTextures, glow: RoadsideGlow): RoadSurfaces => ({
+  deck: deckMaterial(textures, glow), strip: stripMaterial(), padArrows: arrowMaterial('#39c6ff'), rampArrows: arrowMaterial('#ff9a2e'), chequers: chequerMaterial(),
 })

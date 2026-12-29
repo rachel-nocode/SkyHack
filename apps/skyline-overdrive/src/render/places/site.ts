@@ -78,6 +78,7 @@ export class Site {
   /** Puts up what was collected along the way: signs, smoke, fire, glow, molten metal and sparks. Comes last. */
   finish(): void {
     const { signs, smoke, fire, halos, molten, sparks, surfaces } = this
+    surfaces.glow.finish()
     this.add(signs.build(), surfaces.sign, { receive: true })
     if (molten.count > 0) this.add(molten.build(), surfaces.molten)
     // The furthest back comes first, so whatever is nearer goes over it.
