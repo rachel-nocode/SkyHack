@@ -1,6 +1,8 @@
 import * as THREE from 'three'
-import { createFrame, frameAt, overGap } from '../sim/track'
+import { createFrame } from '../sim/track'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS } from './atmosphere'
+import { onScreen } from './ribbon'
+import { scrap } from './shape'
 
 /**
  * Sparks, smoke, flashes and chips. They live in road space (s along, x across, h above),
@@ -125,7 +127,7 @@ void main() {
     float body = smoothstep(1.0, 0.1, r + (0.62 - billow) * 0.85);
     shape = body * left * smoothstep(0.0, 0.08, vAge.x);
     float top = clamp(vUv.y * 0.4 + billow * 0.75, 0.0, 1.0);
-    vec3 sky = mix(uCloudShade, uCloudLit, top) + LAMP_COLOR * 0.25 * uNight * top;
+    vec3 sky = mix(uCloudShade, uCloudLit, top) + uLampTone * 0.25 * uNight * top;
     // Fire starts white hot, burns down to red, and leaves smoke behind.
     float fire = smoothstep(1.0, 4.0, max(light.r, light.g));
     float burning = smoothstep(0.34, 0.78, billow) * left * left;
@@ -242,7 +244,7 @@ class Pool {
     data[at + F.H] += data[at + F.VH] * dt
     data[at + F.Size] = Math.max(0.001, data[at + F.Size] + data[at + F.Grow] * dt)
     const bounce = data[at + F.Bounce]
-    if (bounce < 0 || data[at + F.H] > 0.02 || overGap(data[at + F.S])) return
+    if (bounce < 0 || data[at + F.H] > 0.02 || onScreen.track.overGap(data[at + F.S])) return
     data[at + F.H] = 0.02
     if (data[at + F.VH] < 0) data[at + F.VH] *= -bounce
     data[at + F.VS] *= 0.86
@@ -252,7 +254,7 @@ class Pool {
   private write(i: number, travel: THREE.Vector3): void {
     const { data } = this
     const at = i * STRIDE
-    const { position: p, right: r, up: u, forward: f } = frameAt(data[at + F.S], frame)
+    const { position: p, right: r, up: u, forward: f } = onScreen.track.frameAt(data[at + F.S], frame)
     const x = data[at + F.X]
     const h = data[at + F.H]
     this.place.setXYZW(i, p.x + r.x * x + u.x * h, p.y + r.y * x + u.y * h, p.z + r.z * x + u.z * h, data[at + F.Size])
@@ -265,7 +267,7 @@ class Pool {
       (f.z * vs + r.z * vx + u.z * vh - travel.z) * streak, data[at + F.Kind],
     )
     this.tone.setXYZW(i, data[at + F.R], data[at + F.G], data[at + F.B], data[at + F.Cover])
-    this.age.setXYZ(i, data[at + F.Age] / data[at + F.Life], data[at + F.Seed], overGap(data[at + F.S]) ? NO_ROAD : h)
+    this.age.setXYZ(i, data[at + F.Age] / data[at + F.Life], data[at + F.Seed], onScreen.track.overGap(data[at + F.S]) ? NO_ROAD : h)
   }
 
   clear(): void {
@@ -274,8 +276,7 @@ class Pool {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
+    scrap(this.mesh)
   }
 }
 

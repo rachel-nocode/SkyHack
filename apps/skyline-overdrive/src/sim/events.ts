@@ -2,8 +2,11 @@ import type { WeaponId } from './moves'
 import type { AttackKind, Side } from './rider'
 import type { StretchId } from './track'
 
-export type KnockoutCause = 'strike' | 'kick' | 'barrier' | 'traffic' | 'mine'
-export type PickupKind = 'hammer' | 'chain' | 'repair' | 'nitro'
+/** 'crash' is one of the gang running into another, 'fall' is not making it over a broken bridge, and 'gate' is a gate coming down on them. */
+export type KnockoutCause = 'strike' | 'kick' | 'barrier' | 'traffic' | 'mine' | 'barrel' | 'crash' | 'fall' | 'gate'
+export type PickupKind = 'hammer' | 'chain' | 'repair' | 'nitro' | 'cell'
+/** What put a charge in the box. */
+export type ChargeSource = 'knockout' | 'tank' | 'cell' | 'wave'
 export type Phase = 'grid' | 'racing' | 'finished'
 
 /** Things that happened this step. Graphics, sound and the HUD all listen to this one list. */
@@ -30,11 +33,22 @@ export type RaceEvent =
   | { type: 'pickup'; kind: PickupKind }
   | { type: 'weaponBroke' }
   | { type: 'mineDropped'; rider: number }
+  | { type: 'barrelRolled'; rider: number }
+  | { type: 'batted'; barrel: number; side: Side }
   | { type: 'blast'; s: number; x: number; hitPlayer: boolean }
-  | { type: 'leaderEnraged' }
+  | { type: 'leaderEnraged'; rider: number }
   | { type: 'ramMissed'; rider: number }
+  | { type: 'crunch'; rider: number; other: number; side: Side }
+  | { type: 'tankBurst'; rider: number; tank: number; left: number }
   | { type: 'escaped'; rider: number }
   | { type: 'place'; place: number; gained: boolean }
-  | { type: 'finish'; place: number }
+  | { type: 'wave'; number: number }
+  | { type: 'joined'; rider: number }
+  | { type: 'waveCleared'; number: number }
+  | { type: 'charge'; amount: number; from: ChargeSource }
+  | { type: 'chargeLow' }
+  | { type: 'beat' }
+  | { type: 'gateShut' }
+  | { type: 'finish' }
 
 export type RaceEventType = RaceEvent['type']

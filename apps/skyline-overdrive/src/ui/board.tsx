@@ -1,20 +1,14 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BoothLink, type LiveRide } from '../play/booth'
 import { loadScores, resetScores, scoresAsCsv, today, type ScoreEntry } from '../play/scores'
-import { STRETCHES, TRACK_LENGTH, type StretchId } from '../sim/track'
-import afterdark from './backdrops/afterdark.webp'
-import atrium from './backdrops/atrium.webp'
-import golden from './backdrops/golden.webp'
-import thunderhead from './backdrops/thunderhead.webp'
+import type { StretchId } from '../sim/track'
+import { BACKDROPS } from './backdrops'
 import { ordinal, points } from './format'
 import { ScoreTable } from './score-table'
 import { Wordmark } from './wordmark'
 
 /** With no news for this long, nobody is riding. */
 const STALE = 2500
-
-/** Photos taken in the game. They cost nothing to show, so the race keeps the whole graphics card. */
-const PHOTOS: Record<StretchId, string> = { golden, atrium, thunderhead, afterdark }
 
 /** The second screen at a booth: who is riding now, and today's best. Works with no internet. */
 export function Board() {
@@ -60,29 +54,28 @@ export function Board() {
 }
 
 /** The view behind the board follows the ride. Each stretch fades in on top of the one before it. */
-function Backdrop({ stretch }: { stretch?: string }) {
-  const reached = Math.max(0, STRETCHES.findIndex(({ name }) => name === stretch))
-  return (
-    <div className="backdrop">
-      {STRETCHES.map(({ id }, i) => <img key={id} src={PHOTOS[id]} alt="" className={i <= reached ? 'reached' : ''} />)}
-    </div>
-  )
+function Backdrop({ stretch = 'golden' }: { stretch?: StretchId }) {
+  const [views, setViews] = useState<readonly StretchId[]>([stretch])
+  if (views[views.length - 1] !== stretch) setViews([views[views.length - 1], stretch])
+  return <div className="backdrop">{views.map((view) => <img key={view} src={BACKDROPS[view]} alt="" />)}</div>
 }
 
 function Riding({ ride }: { ride: LiveRide }) {
-  const { score, place, mph, knockouts, progress, stretch } = ride
+  const { score, place, charge = 0, mph, knockouts, progress, road, marks } = ride
   return (
     <div className="riding">
       <p className="riding-label">Riding now</p>
-      <p className="riding-place"><strong>{place}</strong><em>{ordinal(place)}</em></p>
+      {place
+        ? <p className="riding-place"><strong>{place}</strong><em>{ordinal(place)}</em></p>
+        : <p className="riding-place"><strong>{Math.ceil(charge * 100)}</strong><em>% battery</em></p>}
       <p className="riding-score">{points(score)}</p>
       <dl>
         <div><dt>Knockouts</dt><dd>{knockouts}</dd></div>
         <div><dt>Speed</dt><dd>{mph} mph</dd></div>
-        <div><dt>Road</dt><dd>{stretch}</dd></div>
+        <div><dt>Road</dt><dd>{road}</dd></div>
       </dl>
       <div className="track">
-        {STRETCHES.slice(1).map(({ id, from }) => <b key={id} style={{ left: `${(from / TRACK_LENGTH) * 100}%` }} />)}
+        {marks.map((mark) => <b key={mark} style={{ left: `${mark * 100}%` }} />)}
         <em style={{ left: `${progress * 100}%` }} />
       </div>
     </div>

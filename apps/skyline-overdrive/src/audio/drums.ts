@@ -1,4 +1,5 @@
 import type { Recipe } from './effects'
+import { BAR, SHEET } from './kit'
 
 /** The drum kit. Big room, hard hits, short tails, so it cuts through engines and wind. */
 const KIT = {
@@ -43,6 +44,16 @@ const KIT = {
       const body = kit.through(kit.drive(2))
       body.tone({ from: 178, to: 84, glide: 0.16, attack: 0.001, decay: 0.42, gain: 1 })
       body.noise({ decay: 0.05, gain: 0.35, filter: { type: 'bandpass', from: 900, q: 0.8 } })
+    },
+  },
+  /** A hammer on a steel beam. The Rustworks band has no hi-hat. */
+  anvil: {
+    seconds: 0.9, peak: 0.6,
+    build(kit) {
+      kit.noise({ attack: 0.0005, decay: 0.01, gain: 0.8, filter: { type: 'bandpass', from: 5200, q: 0.8 } })
+      kit.modes({ base: 987.77, ratios: BAR, ring: 0.42, gain: 0.5 })
+      kit.modes({ base: 1318.51, ratios: SHEET, ring: 0.26, gain: 0.3 })
+      kit.tone({ from: 240, to: 120, glide: 0.04, attack: 0.001, decay: 0.09, gain: 0.5 })
     },
   },
   cymbal: {

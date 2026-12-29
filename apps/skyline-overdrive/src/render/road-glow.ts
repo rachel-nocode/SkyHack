@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { roadMatrix } from './ribbon'
+import { scrap } from './shape'
 
 const VERTEX = /* glsl */ `
 attribute vec4 aLight;
@@ -105,8 +106,6 @@ export class RoadGlow {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
-    this.mesh.dispose()
+    scrap(this.mesh)
   }
 }

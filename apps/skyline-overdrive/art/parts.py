@@ -57,6 +57,25 @@ class Item:
         return self.part.piece
 
 
+@dataclass(frozen=True)
+class Stand:
+    """Where a wheel goes. Wheels are sculpted around their own axle, with the outside facing +X."""
+
+    at: tuple[float, float, float]
+    size: float = 1.0
+    left: bool = False
+
+    def put(self, mesh: Mesh) -> Mesh:
+        # A left wheel is a right wheel turned half way round.
+        turn = np.array([-1, 1, -1] if self.left else [1, 1, 1], np.float32)
+        return Mesh(mesh.points * turn * self.size + np.array(self.at, np.float32), mesh.normals * turn, mesh.faces)
+
+
+def standing(module: ModuleType, piece: str, mesh: Mesh) -> list[Mesh]:
+    """A mesh everywhere it appears on the finished model. A model lists its wheels in STANDS."""
+    return [stand.put(mesh) for stand in getattr(module, 'STANDS', {}).get(piece.partition('.')[0], [Stand((0, 0, 0))])]
+
+
 class Model:
     def __init__(self) -> None:
         self.parts: list[Part] = []
@@ -92,7 +111,7 @@ def _helpers(module: ModuleType) -> list[str]:
     """The code of every other file in this folder that shapes a model, with the measurements it reads."""
     here = Path(__file__).parent
     names = {node.module for node in ast.walk(ast.parse(inspect.getsource(module))) if isinstance(node, ast.ImportFrom)}
-    texts = [(here / f'{name}.py').read_text() for name in sorted(names & {'limbs', 'rig', 'rider'})]
+    texts = [(here / f'{name}.py').read_text() for name in sorted(names & {'limbs', 'rig', 'rider', 'machines'})]
     return texts + [path.read_text() for path in sorted(here.glob('*.json')) if texts]
 
 
@@ -127,9 +146,7 @@ def _sculpt(part: Part) -> list[list[tuple[int, np.ndarray, np.ndarray, np.ndarr
 
 def _uncovered(points: np.ndarray, faces: np.ndarray, cover: Shape, depth: float = 0.0012) -> tuple[np.ndarray, np.ndarray]:
     """Leaves out whatever lies inside another shape, where nobody can see it."""
-    faces = faces[~(meshing.evaluate(cover, points) < -depth)[faces].all(1)]
-    used, faces = np.unique(faces, return_inverse=True)
-    return points[used], faces.reshape(-1, 3).astype(np.int32)
+    return meshing.tidy(points, faces[~(meshing.evaluate(cover, points) < -depth)[faces].all(1)])
 
 
 def _split(mesh: Mesh, lining: tuple[Finish, Callable[[], Shape]] | None) -> list[Mesh]:

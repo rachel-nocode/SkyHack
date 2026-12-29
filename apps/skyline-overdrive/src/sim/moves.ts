@@ -67,6 +67,11 @@ export const RAM: Move = {
   windup: 0.62, active: 0.45, recover: 0.5, reach: 1.5, depth: 2.6, damage: 22, shove: 11, heavy: true,
 }
 
+/** A car or a truck swinging across the road. It keeps going until it meets something, or the barrier. */
+export const SWIPE: Move = {
+  windup: 0.85, active: 0.85, recover: 0.45, reach: 1.45, depth: 2.3, damage: 26, shove: 14, heavy: true,
+}
+
 export function moveLength(move: Move): number {
   return move.windup + move.active + move.recover
 }

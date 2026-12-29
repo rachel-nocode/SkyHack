@@ -92,6 +92,11 @@ export class Modeler {
     return this.at(new THREE.Matrix4().makeTranslation(x, y, z), draw)
   }
 
+  /** Where a point of the space being drawn in ends up in the finished model. */
+  spot(x: number, y: number, z: number): THREE.Vector3 {
+    return v(x, y, z).applyMatrix4(this.matrix)
+  }
+
   /** Position plus rotation in radians (X, then Y, then Z). */
   place(position: [number, number, number], rotation: [number, number, number], draw: () => void): this {
     const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation))
@@ -294,6 +299,16 @@ export class Modeler {
       else this.triangle(base, a, b)
     }
   }
+}
+
+/** A heart, `size` metres wide, as an outline for `plate`. */
+export function heartOutline(size: number, points = 28): Array<[number, number]> {
+  return Array.from({ length: points }, (_, i) => {
+    const t = (i / points) * TAU
+    const wide = 16 * Math.sin(t) ** 3
+    const high = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)
+    return [(wide / 32) * size, ((high + 2.5) / 32) * size]
+  })
 }
 
 function center(points: THREE.Vector3[]): THREE.Vector3 {

@@ -1,3 +1,4 @@
+import type { StretchId } from '../sim/track'
 import type { DrumName } from './drums'
 
 /**
@@ -7,7 +8,8 @@ import type { DrumName } from './drums'
 export const TEMPO = 146
 export const STEPS_PER_BAR = 16
 
-export type SectionId = 'title' | 'grid' | 'golden' | 'atrium' | 'thunderhead' | 'afterdark' | 'boss' | 'finish' | 'results'
+/** Every stretch of road has a part of the song with the same name. */
+export type SectionId = 'title' | 'grid' | StretchId | 'boss' | 'finish' | 'results' | 'lost' | 'home'
 
 export interface Chord {
   bass: number
@@ -142,6 +144,56 @@ export const SONG: Record<SectionId, Section> = {
       B5:6 G5:6 E5:4 | G5:6 B5:6 D6:4 | E6:8 D6:4 B5:4 | A5:6 F#5:6 A5:4`),
     pad: 0.9, open: 2700,
   },
+  /** Stamped out by machines. */
+  rustworks: {
+    chords: [LOW_EM, LOW_EM, LOW_G, LOW_F],
+    drums: { kick: 'X---X---X---X-x-', anvil: '----X--x----X---', tom: '----------x---xx', hat: 'x-.-x-.-x-.-x-.-' },
+    fightDrums: { snare: BACKBEAT, hat: 'x.x.x.x.x.x.x.x.' },
+    bass: '0-00--0-0-00--07',
+    chug: 'X--x--X-X--x--x-',
+    heavy: true,
+    lead: tune('E4:6 G4:6 F4:4 | E4:12 B3:4 | D5:6 B4:6 G4:4 | A4:8 C5:4 B4:4'),
+    leadFrom: 4,
+    pad: 0.7, open: 1100,
+  },
+  foundry: {
+    chords: [AM, LOW_F],
+    drums: { kick: 'X-------------x-', anvil: '----x-------x-x-', tom: '--x-----x-x-----' },
+    fightDrums: { kick: FLOOR, snare: BACKBEAT },
+    bass: '0=======0=====7=',
+    chug: 'x-xx-xx-x-xx-xx-',
+    arp: '0-1-2-1-3-1-2-1-',
+    arpLevel: 0.9,
+    pad: 1.1, open: 1000,
+  },
+  neon: {
+    chords: [EM, EM, C, D, AM, AM, C, BM],
+    drums: { kick: 'X-----x-X-x-----', snare: BACKBEAT, clap: '----X-------X--x', hat: 'x.x.x.x.x.x.x.x.', openHat: '------x-------x-' },
+    fightDrums: { kick: FLOOR, hat: 'x.xxx.xxx.xxx.xx' },
+    bass: '0-0-o-00-0o-0-7o',
+    chug: 'x--x--x---x--x--',
+    arp: '0321032103210321',
+    arpOctave: 1, arpLevel: 1.1,
+    lead: tune(`
+      B5:3 A5:3 G5:2 E5:8 | G5:3 A5:3 B5:2 D6:8 | E6:6 D6:6 B5:4 | A5:8 F#5:8 |
+      C6:3 B5:3 A5:2 E5:8 | E5:4 G5:4 A5:4 C6:4 | B5:6 G5:6 E5:4 | F#5:8 D5:8`),
+    leadFrom: 4,
+    pad: 0.9, open: 2900,
+  },
+  /** Nearly there. The same band, with the sun on it. */
+  dawn: {
+    chords: [C, G, D, EM, C, G, BM, D],
+    drums: { kick: FLOOR, snare: '----X--x-x--X---', clap: BACKBEAT, openHat: '--x---x---x---x-', tom: '--------------xx' },
+    fightDrums: { hat: 'x.xxx.xxx.xxx.xx' },
+    bass: '0-000-000-000-0o',
+    chug: 'X-xx-xx-X-xx-xx-',
+    arp: '0123210301232103',
+    arpOctave: 1,
+    lead: tune(`
+      G5:6 E5:6 G5:4 | B5:12 A5:4 | A5:6 F#5:6 D5:4 | E5:16 |
+      G5:6 E5:6 C6:4 | B5:12 D6:4 | F#5:6 A5:6 B5:4 | A5:16`),
+    pad: 1.1, open: 2800,
+  },
   boss: {
     chords: [LOW_EM, C, AM, BM],
     drums: { kick: 'X--xx--xX--xx-xx', snare: BACKBEAT, clap: BACKBEAT, hat: 'x.x.x.x.x.x.x.x.', openHat: '--x---x---x---x-' },
@@ -163,6 +215,22 @@ export const SONG: Record<SectionId, Section> = {
     arpOctave: 1,
     lead: tune('G5:4 E5:4 G5:4 C6:4 | A5:4 F#5:4 A5:4 D6:4 | B5:4 E6:4 G#6:8 | E6:16'),
     pad: 1.1, open: 3200,
+  },
+  lost: {
+    chords: [LOW_EM, LOW_F],
+    drums: {},
+    bass: '0===============',
+    pad: 0.9, open: 420,
+  },
+  home: {
+    chords: [G, D, EM, C, G, D, C, C],
+    drums: { kick: 'x---x---x---x---', clap: '----x-------x---', hat: '--.---.---.---.-' },
+    bass: '0---0---0---0-7-',
+    arp: '0-1-2-3-2-1-2-1-',
+    arpLevel: 0.8,
+    lead: tune('D5:8 B4:8 | A4:12 D5:4 | B4:8 G4:8 | E5:16 | D5:8 G5:8 | F#5:12 D5:4 | E5:8 G5:8 | G5:16'),
+    leadFrom: 8,
+    pad: 1.2, open: 1500,
   },
   results: {
     chords: [chord('C#2', 'E3 G#3 B3 D#4'), chord('A1', 'E3 A3 B3 C#4'), chord('E1', 'E3 G#3 B3 F#4'), chord('B1', 'D#3 F#3 B3 C#4')],

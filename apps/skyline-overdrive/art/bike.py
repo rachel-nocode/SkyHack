@@ -14,7 +14,7 @@ from finishes import (
     PAINTED, SATIN, SCREEN, TAIL_LIGHT, TRIM, TYRE, WOVEN,
 )
 from meshing import Mesh, merge, mirror, studs, turned
-from parts import Model
+from parts import Model, Stand
 from shapes import Line, Shape, box, disc, extrude, join_all, loft, meet_in, outline, solid, spun, tube
 
 BIKE = Model()
@@ -24,6 +24,7 @@ FRONT_AXLE = (0.0, 0.3, -0.71)
 REAR_AXLE = (0.0, 0.318, 0.7)
 FRONT_RADIUS, FRONT_HALF = 0.3, 0.06
 REAR_RADIUS, REAR_HALF = 0.318, 0.095
+STANDS = {'front': [Stand((0, 0.3, -0.71))], 'rear': [Stand((0, 0.318, 0.7))]}
 RAKE = 25.8
 WALL = 0.005
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS } from './atmosphere'
+import { scrap } from './shape'
 
 const VERTEX = /* glsl */ `
 uniform float uPixel;
@@ -99,7 +100,6 @@ export class Streaks {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
+    scrap(this.mesh)
   }
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { air } from './atmosphere'
 import { STEADY_LIGHT } from './materials'
+import { scrap, shapeFrom } from './shape'
 
 const VERTEX = /* glsl */ `
 attribute vec4 aHeat;
@@ -29,7 +30,9 @@ void main() {
   // Shock diamonds: the bright beads in a fast exhaust.
   float bead = 0.5 + 0.5 * cos(along * 34.0 - 0.6);
   float beads = bead * bead * bead * core;
-  vec3 color = mix(vHeat.rgb, vec3(1.0, 0.42, 0.1), smoothstep(0.35, 0.95, along)) * shape * 2.4 + vec3(0.75, 0.9, 1.0) * (core * 2.6 + beads * 4.0);
+  // The middle burns nearly white, with a hint of the flame's own colour.
+  vec3 white = mix(vec3(1.0), vHeat.rgb, 0.3);
+  vec3 color = mix(vHeat.rgb, vec3(1.0, 0.42, 0.1), smoothstep(0.35, 0.95, along)) * shape * 2.4 + white * (core * 2.6 + beads * 4.0);
   if (shape < 0.004) discard;
   gl_FragColor = vec4(color * shape, shape);
 }
@@ -37,7 +40,7 @@ void main() {
 
 const turn = new THREE.Matrix4()
 
-/** Blue-white nitro jets. Drawn as crossed sheets so they hold up from any side. */
+/** Jets of fire: blue from the nitro, orange from a truck's pipes. Drawn as crossed sheets so they hold up from any side. */
 export class Flames {
   readonly mesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private readonly heat: THREE.InstancedBufferAttribute
@@ -59,10 +62,7 @@ export class Flames {
       const base = sheet * 4
       index.push(base, base + 1, base + 2, base, base + 2, base + 3)
     }
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-    geometry.setIndex(index)
+    const geometry = shapeFrom({ position: [positions, 3], uv: [uvs, 2] }, index)
     this.heat = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage)
     geometry.setAttribute('aHeat', this.heat)
     const material = new THREE.ShaderMaterial({
@@ -94,8 +94,6 @@ export class Flames {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
-    this.mesh.dispose()
+    scrap(this.mesh)
   }
 }

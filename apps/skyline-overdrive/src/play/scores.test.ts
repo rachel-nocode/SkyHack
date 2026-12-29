@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { RaceStats } from '../sim/race'
+import type { RaceStats } from '../sim/quick-race'
 
 const ride = (score: number, seconds = 80): RaceStats => ({
   score, seconds, rank: 'A', place: 2, knockouts: 5, nearMisses: 4, bestChain: 6, topSpeedMph: 180,

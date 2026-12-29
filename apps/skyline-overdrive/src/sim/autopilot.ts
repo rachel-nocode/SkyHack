@@ -1,13 +1,14 @@
+import { isHeavy } from './bodies'
 import { clamp, sideOf } from './math'
 import { NEUTRAL_INPUT, type Race, type RaceInput } from './race'
-import { isWindingUp } from './rider'
-import type { Rival } from './rival-brain'
+import { extraWidth, isWindingUp } from './rider'
+import type { Rival } from './rival'
 import { Rng } from './rng'
 import { LANES } from './track'
 
 /**
  * Plays the game. Used behind the start screen, and by the tests to check that
- * beginners and experts both get a sensible race.
+ * beginners and experts both get a sensible ride.
  */
 export class Autopilot {
   private readonly skill: number
@@ -36,10 +37,11 @@ export class Autopilot {
     const clear = race.traffic.clearAhead(player.s, player.x, 0.6) > 90
     const chasing = rival === null || rival.s - player.s > 9
     const reserve = 0.9 - this.skill * 0.7
+    const escape = this.escapeFrom(race) ?? this.moveAlong(race, rival)
     return {
       steer: clamp((this.lane - player.x) * 0.9, -1, 1),
-      nitro: clear && chasing && race.nitro > (race.boosting ? 0.05 : reserve),
-      brake: false,
+      nitro: escape ? escape === 'boost' : clear && chasing && race.nitro > (race.boosting ? 0.05 : reserve),
+      brake: escape === 'brake',
       strike,
       kick,
     }
@@ -54,13 +56,13 @@ export class Autopilot {
   }
 
   private pickLine(race: Race, rival: Rival | null): number {
-    const { player, traffic, mines } = race
-    const alongside = rival !== null && Math.abs(rival.s - player.s) < 7
-    const wanted = alongside ? rival.x - sideOf(rival.x - player.x) * 1.7 : rival ? rival.x : player.x
+    const { player, traffic, hazards: { mines, barrels } } = race
+    const alongside = rival !== null && Math.abs(rival.s - player.s) < rival.body.halfLength + 6.05
+    const wanted = alongside ? rival.x - sideOf(rival.x - player.x) * (1.7 + extraWidth(rival, player)) : rival ? rival.x : player.x
     const look = 24 + this.skill * 62
     const danger = (x: number) => {
       const room = traffic.clearAhead(player.s, x, 0.9)
-      const mine = mines.some((item) => item.s > player.s && item.s - player.s < look && Math.abs(item.x - x) < 1.6)
+      const mine = [...mines, ...barrels].some((item) => item.s > player.s && item.s - player.s < look && Math.abs(item.x - x) < 1.6)
       return (room < look ? 60 - room * 0.5 : 0) + (mine ? 30 : 0)
     }
     const options = [wanted, player.x, ...LANES]
@@ -72,15 +74,51 @@ export class Autopilot {
   private pickAttack(race: Race, rival: Rival | null): { strike: boolean; kick: boolean } {
     const { player } = race
     const none = { strike: false, kick: false }
-    if (!rival || this.swingIn > 0) return none
+    if (this.swingIn > 0) return none
+    if (this.canBat(race)) {
+      this.swingIn = 0.3
+      return { strike: true, kick: false }
+    }
+    if (!rival) return none
     const dx = rival.x - player.x
     // Beginners swing at thin air a lot.
     const judgement = 2.5 + (1 - this.skill) * 2.5
-    if (Math.abs(dx) > judgement || Math.abs(rival.s - player.s) > judgement) return none
+    const beside = Math.abs(dx) - extraWidth(rival, player)
+    if (beside > judgement || Math.abs(rival.s - player.s) > judgement + rival.body.halfLength - player.body.halfLength) return none
     const opening = isWindingUp(rival) && this.rng.chance(this.skill * this.skill * 0.16)
     this.swingIn = opening ? 0.25 : this.rng.range(0.3 + (1 - this.skill) * 0.4, 2.4 - this.skill * 1.95)
     const nearEdge = sideOf(dx) === sideOf(rival.x) && Math.abs(rival.x) > 4
-    const kick = (nearEdge || rival.profile.guards) && this.rng.chance(0.15 + this.skill * 0.5)
+    const kick = (nearEdge || rival.profile.guards) && !isHeavy(rival.body) && this.rng.chance(0.15 + this.skill * 0.5)
     return { strike: !kick, kick }
+  }
+
+  /** Sends a barrel back when there is one to hit. How often that works out is down to skill. */
+  private canBat({ player, hazards }: Race): boolean {
+    const near = hazards.barrels.some(({ s, x, batted }) => !batted && s > player.s && s - player.s < 6 && Math.abs(x - player.x) < 2.2)
+    return near && this.rng.chance(0.04 + this.skill * 0.3)
+  }
+
+  /** Out of the way of a car that is about to swing. Beginners notice late, or not at all. */
+  private escapeFrom(race: Race): 'boost' | 'brake' | null {
+    const { player, rivals } = race
+    const notice = 0.95 - this.skill * 0.65
+    const threat = rivals.find(({ state, attack, body, s }) =>
+      state !== 'down' && isHeavy(body) && attack !== null && attack.touched.length === 0 && attack.time > notice &&
+      Math.abs(s - player.s) < body.halfLength + 3.5)
+    if (!threat) return null
+    const ahead = player.s - threat.s
+    return race.nitro > 0.2 && ahead > -threat.body.halfLength * 0.5 ? 'boost' : 'brake'
+  }
+
+  /** Works along the side of a rig to reach the next tank. */
+  private moveAlong({ player }: Race, rival: Rival | null): 'boost' | 'brake' | null {
+    if (!rival || rival.tanks.length === 0) return null
+    const along = player.s - rival.s
+    if (Math.abs(along) > rival.body.halfLength + 2) return null
+    const side = sideOf(player.x - rival.x)
+    const next = rival.tanks.find((tank) => tank.health > 0 && tank.side === side)
+    if (!next) return 'brake'
+    if (along < next.s - 1.6) return 'boost'
+    return along > next.s + 1.6 ? 'brake' : null
   }
 }

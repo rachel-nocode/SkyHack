@@ -64,6 +64,11 @@ export class Sound {
     this.audio?.music.cut(section, false)
   }
 
+  /** Keeps the music going through a moment when the page is too busy to do anything else. */
+  holdOn(): void {
+    this.audio?.music.holdOn()
+  }
+
   reset(): void {
     this.audio?.reset()
   }
@@ -73,7 +78,7 @@ export class Sound {
   }
 
   handle(event: RaceEvent, race: Race): void {
-    if (event.type === 'go') this.wanted = 'golden'
+    if (event.type === 'go') this.wanted = race.track.stretchAt(race.player.s).id
     this.audio?.handle(event, race)
   }
 

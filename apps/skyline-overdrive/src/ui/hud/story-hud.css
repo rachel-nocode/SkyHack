@@ -1,0 +1,175 @@
+/* What a ride through the story adds to the screen. */
+.hud-story {
+  animation: none;
+}
+
+/* The heart in the box, as full as its battery */
+.charge {
+  display: flex;
+  align-items: center;
+  font: italic 800 clamp(48px, 11.5vmin, 116px) / 0.8 var(--font);
+  letter-spacing: -0.03em;
+  transform-origin: 0 50%;
+}
+
+.heart {
+  position: relative;
+  width: 0.92em;
+  margin-right: 0.14em;
+  filter: drop-shadow(0 2px 8px rgb(12 19 34 / 0.6));
+}
+
+.heart svg {
+  display: block;
+  width: 100%;
+}
+
+.heart path {
+  fill: rgb(12 19 34 / 0.62);
+  stroke: rgb(255 247 236 / 0.8);
+  stroke-width: 1.6;
+}
+
+.heart .full {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(calc((1 - var(--level, 1)) * 100%) 0 0 0);
+}
+
+.heart .full path {
+  fill: var(--sun);
+  stroke: var(--paper);
+}
+
+.charge span {
+  padding-left: 0.1em;
+  font-size: 0.42em;
+}
+
+.charge em {
+  align-self: flex-start;
+  margin-left: 0.35em;
+  color: var(--sun);
+  font-size: 0.4em;
+  letter-spacing: 0;
+  opacity: 0;
+}
+
+.story.low .charge {
+  color: #ff9a7c;
+}
+
+.story.low .heart .full path {
+  fill: var(--coral);
+}
+
+.wave {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 0.7vmin, 8px);
+  margin-top: clamp(12px, 2vmin, 20px);
+}
+
+.wave small {
+  margin-right: 0.35em;
+  font: 600 clamp(17px, 2.7vmin, 28px) / 1 var(--font);
+  white-space: nowrap;
+}
+
+.foe svg {
+  display: none;
+  height: clamp(17px, 2.9vmin, 30px);
+  fill: var(--tone);
+  filter: drop-shadow(0 1px 3px rgb(12 19 34 / 0.65));
+}
+
+.foe[data-kind='rider'] svg:nth-child(1),
+.foe[data-kind='car'] svg:nth-child(2),
+.foe[data-kind='truck'] svg:nth-child(3) {
+  display: block;
+}
+
+.foe {
+  display: none;
+}
+
+.foe:is([data-kind='rider'], [data-kind='car'], [data-kind='truck']) {
+  display: block;
+}
+
+/* The one a whole area leads up to */
+.boss-bar {
+  margin-top: 14px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.boss-bar.on {
+  opacity: 1;
+}
+
+.boss-bar strong {
+  font: 800 clamp(19px, 2.9vmin, 32px) / 1 var(--font);
+}
+
+.boss-bar > div {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.boss-bar .bar {
+  flex: 1;
+  width: auto;
+}
+
+.boss-bar .bar[hidden] {
+  display: none;
+}
+
+.boss-bar .bar b {
+  background: #ff6f91;
+}
+
+/* Voices on the radio */
+.radio {
+  max-width: min(72vw, 31em);
+  padding: 0.36em 1em 0.44em;
+  background: rgb(12 19 34 / 0.7);
+  font-size: clamp(19px, 2.9vmin, 34px);
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: none;
+  text-wrap: balance;
+  animation: tip-in 0.28s ease-out both;
+}
+
+/* On a wide screen a knockout is announced where the voices are, so they let it go first. */
+@media (min-aspect-ratio: 23 / 20) {
+  .hud:has(.callout.caption) .hud-talk {
+    opacity: 0;
+  }
+}
+
+.hud-touch .charge {
+  font-size: clamp(42px, 12vmin, 80px);
+}
+
+/* The words fit between the thumbs. */
+.hud-touch .radio {
+  max-width: 44vw;
+}
+
+@media (max-aspect-ratio: 23 / 20) {
+  .radio,
+  .hud-touch .radio {
+    max-width: 88vw;
+  }
+
+  /* Below the corners there is room for a wide one. */
+  .boss-bar {
+    width: 60vw;
+    margin: 104px 0 0 -13vw;
+  }
+}

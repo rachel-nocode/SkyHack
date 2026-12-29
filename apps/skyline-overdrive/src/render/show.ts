@@ -1,63 +1,47 @@
 import * as THREE from 'three'
+import { isHeavy } from '../sim/bodies'
+import type { KnockoutCause, RaceEvent } from '../sim/events'
+import type { Goal } from '../sim/goal'
 import { clamp, clamp01, damp, lerp, smoothstep } from '../sim/math'
-import type { RaceEvent } from '../sim/events'
 import type { WeaponId } from '../sim/moves'
 import { PLAYER_ID, type Race, type RaceInput } from '../sim/race'
-import { createRider, isWindingUp, type Rider, type Side } from '../sim/rider'
-import { ROAD_HALF_WIDTH, TRACK_LENGTH } from '../sim/track'
+import { extraLength, extraWidth, isWindingUp, type Rider, type Side } from '../sim/rider'
+import type { Rival } from '../sim/rival'
+import { PLAYER_COLORS } from '../sim/roster'
+import { ROAD_HALF_WIDTH } from '../sim/track'
+import type { Effects } from './act'
+import type { Actor, Blow, RideContext } from './actor'
+import type { Art } from './art'
 import { air, darkness } from './atmosphere'
-import { EXHAUSTS, LAMP } from './bike-model'
-import { CAST } from './cast'
+import { LAMP } from './bike-model'
+import { WREN_LOOK } from './cast'
 import { ChaseCamera, type Scene } from './chase-camera'
+import { Crew, type Scuff } from './crew'
 import { Debris } from './debris'
 import { Flames } from './flames'
+import { Gates } from './gates'
 import { GlowRibbons } from './glow-ribbons'
+import { HeartBox } from './heart-box'
 import { Particles } from './particles'
-import { hide, PHOTO, type Photo } from './photo'
+import type { Passenger } from './passenger'
+import type { Photo } from './photo'
+import { takePortrait } from './portrait'
 import { PICKUP_COLORS, Props } from './props'
 import type { Quality } from './quality'
-import { createGarage, Racer, type Garage, type RideContext } from './racer'
+import type { Racer } from './racer'
 import { roadPoint, roadSpot, type RoadSpot } from './ribbon'
 import { RoadGlow } from './road-glow'
-import type { Sculptures } from './sculptures'
 import { Sparks } from './sparks'
 import type { Stage } from './stage'
 import type { Crash } from './takedown-shot'
 import { TrafficView } from './traffic-view'
-import { SwingArc, TailTrail } from './trails'
 import { Weather } from './weather'
 
-const JET = new THREE.Color('#59b8ff')
-const HEADLIGHT = new THREE.Color('#fff0d6')
-const TAIL_RED = new THREE.Color('#ff2010')
-const BOOST_TRAIL = new THREE.Color('#ff7a2c')
+/** Riding into a gate that has already shut. Nothing goes anywhere but up. */
+const FLATTENED: Blow = { side: 1, overEdge: false, shove: 1.2, lift: 3 }
 const FIREWORKS = ['#ff6b3d', '#ffd166', '#46d2ff', '#ff4f9a', '#fff4de'].map((color) => new THREE.Color(color))
-/** Riders further away than this are not worth drawing. */
-const RIDER_SIGHT = 520
-
-/** How the poster photo is staged. Places are metres along the road from the rider, metres to the side, and height. */
-const PORTRAIT = {
-  /** Metres beyond the line, so the chequers run under the back wheel. */
-  past: 3,
-  from: [5, 3, 0.38],
-  to: [0.3, 0, 1.2],
-  fov: 38.5,
-  /** The street lamps come over to light the rider: one in front, two behind for a bright outline, one above. */
-  lamps: [
-    { at: [3, 3.6, 4.6], power: 420 }, { at: [-2.6, -2.2, 5], power: 500 },
-    { at: [-3, 3, 5], power: 260 }, { at: [0, 0, 9], power: 60 },
-  ],
-  /** Blurs the road a little, so the bike looks fast. */
-  rush: 0.3,
-} as const
-
-/** Everything a single racer drags along: the model, the light trail and the swing arc. */
-interface Entry {
-  racer: Racer
-  trail: TailTrail
-  arc: SwingArc
-  boost: number
-}
+/** How big the bang is when something on four wheels goes up, and how hard it takes off. */
+const WRECKING = { boom: 1.7, lift: 3.4, shove: 5 } as const
 
 /**
  * Turns the race's numbers and events into a picture. It never changes the race,
@@ -69,18 +53,22 @@ export class Show {
   /** Called when a firework goes off, with how far away it was in metres. */
   onFirework: (distance: number) => void = () => {}
   private readonly stage: Stage
-  private readonly garage: Garage
-  private readonly entries: Entry[]
-  /** Everything that comes and goes during a race, apart from the player and the light on the road. */
-  private readonly extras: readonly THREE.Object3D[]
+  private readonly crew: Crew
+  private readonly box = new HeartBox()
+  /** Nobody, until the last scene. */
+  private passenger: Passenger | null = null
   private readonly traffic: TrafficView
   private readonly props: Props
+  private readonly gates = new Gates()
   private readonly particles: Particles
   private readonly sparks: Sparks
   private readonly debris: Debris
   private readonly flames: Flames
   private readonly ribbons: GlowRibbons
   private readonly glow: RoadGlow
+  private readonly effects: Effects
+  /** Everything that comes and goes during a race, apart from the player and the light on the road. */
+  private readonly extras: readonly THREE.Object3D[]
   private readonly focus = new THREE.Vector3()
   private time = 0
   private hurt = 0
@@ -89,44 +77,42 @@ export class Show {
   private rush = 0
   /** 1 while a takedown has the stage, and everything that could get in its way steps aside. */
   private watching = 0
-  /** Seconds of race time since the player finished on the podium. */
+  /** Seconds of race time since the player won. */
   private celebrating = 0
   private untilFirework = 0
 
-  constructor(stage: Stage, quality: Quality, sculptures: Sculptures, race: Race) {
+  constructor(stage: Stage, quality: Quality, art: Art) {
     this.stage = stage
-    this.garage = createGarage(sculptures, quality.id === 'low' ? 1 : 0)
+    this.crew = new Crew(art, quality.id === 'low')
+    this.crew.onScuff = (scuff) => this.scuff(scuff)
+    this.player.mount(this.box.group)
+    this.gates.onSlam = (s) => this.slam(s)
     this.camera = new ChaseCamera(stage.camera)
     this.weather = new Weather(quality)
     this.traffic = new TrafficView()
-    this.props = new Props(race.pickups.map((pickup) => pickup.kind))
+    this.props = new Props()
     this.particles = new Particles(Math.round(1400 * quality.particles))
     this.sparks = new Sparks(this.particles, quality.particles)
     this.debris = new Debris(Math.round(70 * quality.particles))
     this.flames = new Flames(24)
     this.ribbons = new GlowRibbons(900)
     this.glow = new RoadGlow(140)
-    const canvas = quality.id === 'low' ? 512 : 1024
-    this.entries = CAST.map((look, id) => {
-      const racer = new Racer(look, this.garage, id === PLAYER_ID ? canvas * 2 : canvas)
-      racer.onImpact = ({ at, force, slide }, bike) => this.scuff(roadSpot(at, racer.spot.s, SPOT), force, slide, bike, id)
-      return { racer, trail: new TailTrail(), arc: new SwingArc(), boost: 0 }
-    })
+    this.effects = { glow: this.glow, flames: this.flames, ribbons: this.ribbons, sparks: this.sparks, trails: 1 }
     this.extras = [
-      ...this.entries.filter((_, id) => id !== PLAYER_ID).map(({ racer }) => racer.group), this.traffic.group, this.props.group,
-      this.debris.mesh, this.flames.mesh, this.ribbons.mesh, this.particles.group, this.weather.group,
+      this.crew.foes, this.traffic.group, this.props.group, this.gates.group, this.debris.mesh, this.flames.mesh, this.ribbons.mesh, this.particles.group, this.weather.group,
     ]
     stage.world.scene.add(this.player.group, this.glow.mesh, ...this.extras)
   }
 
-  /** Puts everyone back on their bikes for a new race. */
-  reset(): void {
-    for (const { racer, trail } of this.entries) {
-      racer.recover()
-      // Anyone already out of this race counts as left far behind.
-      racer.spot.s = -1e6
-      trail.clear()
-    }
+  /** Gets ready for a new ride: the place, everything on the road, and the cast. Only a new road takes any time. */
+  enter(race: Race): void {
+    this.stage.world.enter(race.track)
+    this.props.lay(race.pickups)
+    this.gates.lay(race)
+    this.crew.hire(race.goal.lineup)
+    this.crew.clear()
+    this.box.group.visible = race.goal.kind === 'delivery'
+    this.seat(race.goal.kind === 'outing')
     this.particles.clear()
     this.debris.clear()
     this.weather.calm()
@@ -135,8 +121,19 @@ export class Show {
     this.drained = 0
   }
 
-  racer(id: number): Racer {
-    return this.entries[id].racer
+  /** With somebody on the back seat, there is nothing to fight for. */
+  private seat(taken: boolean): void {
+    if (taken && !this.passenger) {
+      this.passenger = this.crew.passenger(WREN_LOOK)
+      this.stage.world.scene.add(this.passenger.group)
+    }
+    if (this.passenger) this.passenger.group.visible = taken
+    this.player.atEase = taken
+  }
+
+  /** Whoever is on the road under this id, if anyone can see them. */
+  actor(id: number): Actor | undefined {
+    return this.crew.of(id)?.actor
   }
 
   // --- Events -------------------------------------------------------------
@@ -150,7 +147,7 @@ export class Show {
       case 'blocked': {
         const spot = this.contact(race, event.rider)
         sparks.clash(spot, race.player.v, event.side, 18, true)
-        this.racer(event.rider).pose.jolt(event.side, 1.6)
+        this.actor(event.rider)?.jolt(event.side, 1.6)
         camera.shake(0.22)
         break
       }
@@ -159,8 +156,8 @@ export class Show {
         break
       case 'wreck': {
         const { player: rider } = race
-        this.racer(PLAYER_ID).crash(rider, { side: event.side, shove: 5.5, lift: 5.4, overEdge: false })
-        this.scatter(rider, event.side, 16)
+        player.crash(rider, { side: event.side, shove: 5.5, lift: 5.4, overEdge: false })
+        this.scatter(rider, PLAYER_COLORS, event.side, 16)
         sparks.burst(spotOf(rider, 0.7), rider.v, 46)
         camera.shake(1)
         this.hurt = 0.6
@@ -168,15 +165,16 @@ export class Show {
         break
       }
       case 'respawn':
-        player.recover()
+        this.crew.player.clear()
         player.blink(race.player.safe)
-        this.entries[PLAYER_ID].trail.clear()
         this.whiteout = 0.5
         this.drained = 0
         break
-      case 'tell':
-        sparks.warn(this.weaponSpot(event.rider), race.rider(event.rider).v)
+      case 'tell': {
+        const tip = tipOf(this.actor(event.rider))
+        if (tip) sparks.warn(tip, race.rider(event.rider).v)
         break
+      }
       case 'scrape':
         this.showScrape(event.rider, event.side, event.force, race)
         break
@@ -209,7 +207,7 @@ export class Show {
         camera.punch(4)
         break
       case 'weaponBroke':
-        sparks.burst(this.weaponSpot(PLAYER_ID), race.player.v, 22)
+        sparks.burst(tipOf(player)!, race.player.v, 22)
         break
       case 'blast':
         sparks.explode({ s: event.s, x: event.x, h: 0.3 }, race.player.v * 0.45)
@@ -219,30 +217,50 @@ export class Show {
           player.blink(race.player.safe)
         }
         break
+      case 'batted':
+        sparks.clash(spotOf(race.player, 1), race.player.v, event.side, 34, false)
+        sparks.shockwave(spotOf(race.player, 1), race.player.v, new THREE.Color('#ffd9a0'), 3)
+        camera.shake(0.4)
+        break
+      case 'crunch':
+        this.showCrunch(race.rider(event.rider), race.rider(event.other), event.side)
+        break
+      case 'tankBurst':
+        this.showTankBurst(race.rivals[event.rider - 1], event.tank)
+        break
       case 'leaderEnraged': {
-        const spot = this.racer(race.rivals.length).spot
-        sparks.shockwave({ ...spot, h: spot.h + 1 }, race.player.v, new THREE.Color('#ff4f9a'), 5)
+        sparks.shockwave(spotOf(race.rider(event.rider), 1), race.player.v, new THREE.Color('#ff4f9a'), 5)
         camera.shake(0.4)
         break
       }
+      case 'gateShut':
+        this.slam(race.track.course.length)
+        break
       case 'finish':
-        camera.switchTo('finish', false)
+        camera.switchTo(arrives(race.goal) ? 'arrive' : 'finish', false)
         break
     }
   }
 
+  /** A steel door hitting the road. */
+  private slam(s: number): void {
+    this.sparks.slam(s)
+    this.camera.shake(0.85)
+  }
+
   private get player(): Racer {
-    return this.entries[PLAYER_ID].racer
+    return this.crew.player.actor
   }
 
   private showHit(event: Extract<RaceEvent, { type: 'hit' }>, race: Race): void {
     const { attacker, victim, side, heavy, counter, kind } = event
     const spot = this.contact(race, attacker === PLAYER_ID ? victim : attacker)
     const strong = heavy || counter
+    const [, accent] = colorsOf(race, victim)
     this.sparks.clash(spot, race.player.v, side, strong ? 34 : 18, false)
     if (strong) this.sparks.shockwave(spot, race.player.v, new THREE.Color(counter ? '#8fe4ff' : '#ffd9a0'), 3)
-    this.sparks.chips(spot, race.player.v, side, new THREE.Color(CAST[victim].livery.accent), strong ? 12 : 6)
-    this.racer(victim).hurt(side, strong ? 5.2 : kind === 'kick' ? 4 : 2.8)
+    this.sparks.chips(spot, race.player.v, side, new THREE.Color(accent), strong ? 12 : 6)
+    this.actor(victim)?.hurt(side, strong ? 5.2 : kind === 'kick' ? 4 : 2.8)
     this.camera.shake(strong ? 0.5 : 0.28)
     if (victim === PLAYER_ID) {
       this.hurt = Math.max(this.hurt, heavy ? 0.9 : 0.6)
@@ -251,20 +269,34 @@ export class Show {
   }
 
   private showKnockout(event: Extract<RaceEvent, { type: 'knockout' }>, race: Race): void {
-    const { rider: id, side, cause, overEdge } = event
-    const rider = race.rider(id)
-    const { racer } = this.entries[id]
-    const outward = Math.max(1, ROAD_HALF_WIDTH + 1.6 - Math.abs(rider.x))
-    racer.crash(rider, {
-      side, overEdge,
-      // Over the barrier needs enough height to clear it and enough push to get there.
-      shove: overEdge ? clamp(outward * 1.5, 7, 13) : cause === 'traffic' ? 3.4 : 5.4,
-      lift: overEdge ? 6.2 : cause === 'mine' ? 8 : cause === 'traffic' ? 6 : 4.4,
-    })
-    this.scatter(rider, side, cause === 'traffic' ? 16 : 10)
-    this.sparks.burst(spotOf(rider, 0.8), rider.v, 40)
-    this.sparks.shockwave(spotOf(rider, 1), rider.v, new THREE.Color('#ffc58a'), 5)
-    this.camera.shake(0.6)
+    const { side, cause, overEdge } = event
+    const rival = race.rivals[event.rider - 1]
+    const heavy = isHeavy(rival.body)
+    this.actor(rival.id)?.crash(rival, heavy ? machineBlow(rival, side, cause, overEdge) : bikeBlow(rival, side, cause, overEdge))
+    this.scatter(rival, rival.profile.colors, side, heavy ? 26 : cause === 'traffic' ? 16 : 10)
+    this.sparks.burst(spotOf(rival, 0.8), rival.v, 40)
+    this.sparks.shockwave(spotOf(rival, 1), rival.v, new THREE.Color('#ffc58a'), 5)
+    if (heavy) this.sparks.explode(spotOf(rival, 0.6), rival.v * 0.9, WRECKING.boom)
+    this.camera.shake(heavy ? 0.9 : 0.6)
+  }
+
+  /** Two of the gang running into each other. */
+  private showCrunch(rider: Rider, other: Rider, side: Side): void {
+    const spot = { s: (rider.s + other.s) / 2, x: rider.x + side * rider.body.halfWidth, h: 0.8 }
+    this.sparks.clash(spot, rider.v, side, 40, false)
+    this.sparks.burst(spot, rider.v, 40)
+    this.sparks.shockwave(spot, rider.v, new THREE.Color('#ffd9a0'), 5)
+    for (const { id } of [rider, other]) this.actor(id)?.hurt(id === rider.id ? (side === 1 ? -1 : 1) : side, 5)
+    this.camera.shake(0.7)
+  }
+
+  private showTankBurst(rival: Rival, tank: number): void {
+    const { s, side } = rival.tanks[tank]
+    const spot = { s: rival.s + s, x: rival.x + side * rival.body.halfWidth, h: 0.7 }
+    this.sparks.explode(spot, rival.v, 1.25)
+    this.actor(rival.id)?.hurt(side === 1 ? -1 : 1, 6)
+    this.debris.burst({ ...spot, vs: rival.v * 0.9, vx: side * 6, vh: 5, count: 12, size: 0.4, spread: 6, color: new THREE.Color(rival.profile.colors[1]) })
+    this.camera.shake(0.8)
   }
 
   private showScrape(id: number, side: Side, force: number, race: Race): void {
@@ -275,39 +307,34 @@ export class Show {
 
   private showLanding(id: number, force: number, race: Race): void {
     const rider = race.rider(id)
-    this.racer(id).land(force)
+    this.actor(id)?.land(force)
     if (force < 3) return
     this.sparks.touchDown(rider, force)
     if (id === PLAYER_ID) this.camera.shake(clamp(force * 0.045, 0.1, 0.62))
   }
 
-  private scatter(rider: Rider, side: Side, count: number): void {
-    const { livery } = CAST[rider.id]
+  private scatter(rider: Rider, [paint, accent]: readonly string[], side: Side, count: number): void {
     const common = { s: rider.s, x: rider.x, h: rider.h + 0.7, vs: rider.v * 0.8, vx: side * 3, vh: 3, spread: 5 }
-    this.debris.burst({ ...common, count: Math.ceil(count * 0.6), size: 0.34, color: new THREE.Color(livery.paint) })
-    this.debris.burst({ ...common, count: Math.ceil(count * 0.4), size: 0.24, color: new THREE.Color(livery.accent) })
+    this.debris.burst({ ...common, count: Math.ceil(count * 0.6), size: 0.34, color: new THREE.Color(paint) })
+    this.debris.burst({ ...common, count: Math.ceil(count * 0.4), size: 0.24, color: new THREE.Color(accent) })
   }
 
-  /** A body or bike hitting the road during a crash. */
-  private scuff(spot: RoadSpot, force: number, slide: number, bike: boolean, id: number): void {
-    if (bike) {
+  /** A body, a bike or a car hitting the road during a crash. */
+  private scuff({ spot, force, slide, metal, player }: Scuff): void {
+    if (metal) {
       if (slide > 5 && Math.random() < 0.5) this.sparks.skid(spot, slide)
       return
     }
     if (force > 2.6) this.sparks.dust(spot, slide * 0.4, clamp(force * 0.12, 0.3, 1))
-    if (force > 5 && id === PLAYER_ID) this.camera.shake(0.18)
+    if (force > 5 && player) this.camera.shake(0.18)
   }
 
   /** The point between two riders where a blow lands. */
   private contact(race: Race, id: number): RoadSpot {
     const rival = race.rider(id)
     const { player } = race
+    if (isHeavy(rival.body)) return { s: player.s + 0.4, x: rival.x - Math.sign(rival.x - player.x) * rival.body.halfWidth, h: 1 }
     return { s: (rival.s + player.s) / 2 + 0.15, x: lerp(player.x, rival.x, 0.6), h: Math.max(rival.h, player.h) + 1.15 }
-  }
-
-  private weaponSpot(id: number): RoadSpot {
-    const { racer } = this.entries[id]
-    return roadSpot(racer.weaponTip, racer.spot.s, { s: 0, x: 0, h: 0 })
   }
 
   // --- Every frame --------------------------------------------------------
@@ -317,17 +344,22 @@ export class Show {
     const raceDt = dt * race.pace
     this.time += raceDt
     this.watching = damp(this.watching, race.takedown ? 1 : 0, 9, dt)
-    this.celebrating = race.phase === 'finished' && race.place <= 3 ? this.celebrating + raceDt : 0
+    this.celebrating = race.goal.won ? this.celebrating + raceDt : 0
+    this.gates.update(race)
     const { player } = race
+    const eye = this.stage.camera.position
+    this.effects.trails = 1 - 0.8 * this.watching
     this.glow.begin()
     this.flames.begin()
-    this.ribbons.begin(this.stage.camera.position)
-    for (const entry of this.entries) this.updateEntry(entry, race, input, raceDt)
+    this.ribbons.begin(eye)
+    this.updatePlayer(race, input, raceDt)
+    this.crew.update(race, (rival) => this.foeContext(rival, race), this.effects, eye, raceDt)
     this.aimHeadlight()
     this.traffic.update(race.traffic.vehicles, this.glow, this.time)
     this.props.update(race, player.s, this.time, this.glow, 1 - this.watching)
     this.debris.update(raceDt)
-    if (this.celebrating > 0) this.celebrate(raceDt)
+    // Fireworks are for races. Nobody on the way to the hospital has time for them.
+    if (this.celebrating > 0 && race.goal.kind === 'race') this.celebrate(raceDt)
 
     this.moveCamera(race, dt)
     const { spot } = this.player
@@ -340,57 +372,38 @@ export class Show {
     this.focusLens(race, dt)
   }
 
-  private updateEntry(entry: Entry, race: Race, input: RaceInput, dt: number): void {
-    const { racer, trail, arc } = entry
-    const id = this.entries.indexOf(entry)
-    const rider = race.rider(id)
-    const isPlayer = id === PLAYER_ID
-    const away = rider.s - race.player.s
-    const gone = rider.state === 'down' && (racer.spot.h < -45 || racer.spot.s < race.player.s - 70)
-    racer.group.visible = !gone && away > -90 && away < RIDER_SIGHT
-    if (!racer.group.visible) return
-    racer.setDistance(roadPoint(racer.spot.s, racer.spot.x, racer.spot.h, POINT).distanceTo(this.stage.camera.position))
-
-    const boosting = rider.state === 'ride' && (isPlayer ? race.boosting || rider.surge > 0 : rider.surge > 0 || rider.v > 72)
-    entry.boost = damp(entry.boost, boosting ? 1 : 0, boosting ? 14 : 6, dt)
-    racer.update(rider, this.rideContext(rider, race, input, boosting), dt)
-    if (!racer.crashed) {
-      trail.follow(rider, racer.lean)
-      this.lightRoad(rider, racer, entry.boost)
-      this.burnNitro(racer, entry.boost)
-      this.sparks.tyres(rider, dt, air.uWet.value, isPlayer && input.brake, entry.boost)
-    }
-    this.drawTrail(trail, entry.boost)
-    arc.follow(racer, rider, dt)
-    arc.draw(this.ribbons, racer.matrix)
-  }
-
-  private rideContext(rider: Rider, race: Race, input: RaceInput, boosting: boolean): RideContext {
-    const isPlayer = rider.id === PLAYER_ID
-    const rival = isPlayer ? null : race.rivals[rider.id - 1]
-    const near = Math.abs(rider.s - race.player.s) < 9
-    const guarding = rival !== null && rival.profile.guards && rival.state === 'ride' && near && !isWindingUp(rival) && rival.attack === null
-    return {
-      boosting, guarding,
-      braking: isPlayer ? input.brake : false,
-      steer: isPlayer ? input.steer : clamp(rider.vx / 8, -1, 1),
-      // Rises out of the saddle and lifts the weapon.
-      cheer: isPlayer ? smoothstep(0, 0.6, this.celebrating) : 0,
+  private updatePlayer(race: Race, { brake, steer }: RaceInput, dt: number): void {
+    const { player } = race
+    const { actor } = this.crew.player
+    const { spot } = actor
+    actor.group.visible = true
+    actor.setDistance(roadPoint(spot.s, spot.x, spot.h, POINT).distanceTo(this.stage.camera.position))
+    this.crew.player.update(player, {
+      boosting: player.state === 'ride' && (race.boosting || player.surge > 0),
+      braking: brake,
+      steer,
+      guarding: false,
+      // Rises out of the saddle and lifts the weapon. On the way to somebody, there is only time for a short one.
+      cheer: smoothstep(0, 0.6, this.celebrating) * (arrives(race.goal) ? 1 - smoothstep(2.2, 3, this.celebrating) : 1),
       time: this.time,
       pace: race.pace,
-    }
+    }, this.effects, dt)
+    if (race.goal.kind === 'delivery') this.box.update(race.goal, actor.crashed ? actor.wreckSpot : spot, this.glow)
+    if (race.goal.kind === 'outing') this.passenger?.update(actor.matrix, actor.pose.joints, this.time)
   }
 
-  private lightRoad(rider: Rider, racer: Racer, boost: number): void {
-    const { glow } = this
-    const { s, x, h } = rider
-    const near = clamp01(1 - h / 3)
-    const dark = darkness(0.8)
-    glow.shade(s, x + racer.lean * 0.12, 0.8, 2.3, 0.72 * near * near)
-    if (h > 2.4) return
-    glow.light('beam', s + 9.5, x, 7, 18, HEADLIGHT, (0.04 + dark * 0.3) * near)
-    glow.light('smear', s - 2.1, x, 0.7, 3.4, TAIL_RED, (0.06 + dark * 0.34) * near * (0.4 + air.uWet.value))
-    if (boost > 0.05) glow.light('soft', s - 1.7, x, 3.4, 5.5, JET, boost * (0.35 + dark * 0.5) * near)
+  private foeContext(rival: Rival, { player, pace }: Race): RideContext {
+    const { state, surge, v, vx, s, profile, attack } = rival
+    const near = Math.abs(s - player.s) < 9
+    return {
+      boosting: state === 'ride' && (surge > 0 || v > 72),
+      braking: false,
+      steer: clamp(vx / 8, -1, 1),
+      guarding: profile.guards && state === 'ride' && near && !isWindingUp(rival) && attack === null,
+      cheer: 0,
+      time: this.time,
+      pace,
+    }
   }
 
   /** The player's headlight lights up whatever is ahead: rivals, trucks, signs. */
@@ -402,49 +415,37 @@ export class Show {
     air.uBeamDir.value.set(0, -0.03, -1).transformDirection(matrix)
   }
 
-  private burnNitro(racer: Racer, boost: number): void {
-    if (boost < 0.04) return
-    const pulse = 0.86 + 0.14 * Math.sin(this.time * 71)
-    for (const nozzle of EXHAUSTS) this.flames.add(racer.matrix, nozzle, (0.35 + boost * 1.15) * pulse, 0.26 + boost * 0.12, JET)
-  }
-
-  private drawTrail(trail: TailTrail, boost: number): void {
-    const dark = darkness(0.6)
-    TONE.copy(TAIL_RED).lerp(BOOST_TRAIL, boost)
-    // By day a tail lamp is too weak to leave a trail, unless the nitro is burning.
-    const power = (dark * 0.5 + boost * 0.6) * (1 - 0.8 * this.watching)
-    if (power > 0.04) trail.draw(this.ribbons, TONE, power, 0.2 + boost * 0.16)
-  }
-
   private moveCamera(race: Race, dt: number): void {
     const { camera } = this
     const { player } = race
     const racer = this.player
     if (camera.mode === 'chase' && player.state === 'down') camera.switchTo('wreck', false)
     else if (camera.mode === 'wreck' && player.state !== 'down') camera.switchTo('chase', true)
+    else if (camera.landed) camera.switchTo('chase', false)
     camera.update({
-      subject: { spot: racer.spot, speed: player.v, drift: player.vx, lean: racer.lean, boost: this.entries[PLAYER_ID].boost },
+      subject: { spot: racer.spot, speed: player.v, drift: player.vx, lean: racer.lean, boost: this.crew.player.boost },
       fight: this.nearestFight(race),
       crash: this.crash(race),
-      vehicles: race.traffic.vehicles,
+      solids: [...race.traffic.vehicles, ...this.crew.solids],
     }, dt)
   }
 
   private crash({ takedown }: Race): Crash | null {
-    if (!takedown) return null
-    const { spot, wreckSpot } = this.racer(takedown.rival.id)
-    return { takedown, rider: spot, bike: wreckSpot }
+    const actor = takedown && this.actor(takedown.rival.id)
+    return actor ? { takedown, rider: actor.spot, bike: actor.wreckSpot } : null
   }
 
-  private nearestFight(race: Race): Scene['fight'] {
+  private nearestFight({ player, rivals }: Race): Scene['fight'] {
     let x = 0
     let power = 0
-    for (const rival of race.rivals) {
+    for (const rival of rivals) {
       if (rival.state === 'down') continue
-      const near = clamp01(1.3 - Math.abs(rival.s - race.player.s) / 9) * clamp01(1.6 - Math.abs(rival.x - race.player.x) / 6)
+      const along = Math.max(0, Math.abs(rival.s - player.s) - extraLength(rival, player))
+      const across = Math.max(0, Math.abs(rival.x - player.x) - extraWidth(rival, player))
+      const near = clamp01(1.3 - along / 9) * clamp01(1.6 - across / 6)
       if (near <= power) continue
       power = near
-      x = rival.x - race.player.x
+      x = rival.x - player.x
     }
     return { x: clamp(x, -4, 4), power: clamp01(power) }
   }
@@ -454,48 +455,12 @@ export class Show {
     this.whiteout = 1
   }
 
-  /**
-   * The rider's portrait for the poster, staged at the finish line with nobody else in the way. It borrows the
-   * player's own model and the world around it, so take it just before an ordinary frame, which puts it all back.
-   */
+  /** The rider's portrait for the poster. Take it just before an ordinary frame. */
   photograph(weapon: WeaponId): Photo {
-    const { stage, glow, player: racer } = this
-    const { world, post: { lens } } = stage
-    const rider: Rider = { ...createRider(PLAYER_ID, 100, weapon), s: TRACK_LENGTH + PORTRAIT.past, v: 46 }
-    const place = ([along, x, h]: readonly [number, number, number], out: THREE.Vector3) => roadPoint(rider.s + along, x, h, out)
-    const camera = new THREE.PerspectiveCamera(PORTRAIT.fov, PHOTO.width / PHOTO.height, 0.12, 4200)
-    place(PORTRAIT.from, camera.position)
-    camera.lookAt(place(PORTRAIT.to, POINT))
-
-    racer.recover()
-    racer.pose.hand = 1
-    racer.setDistance(camera.position.distanceTo(place([0, 0, 1], POINT)))
-    // Long enough for the arm to come all the way up.
-    for (let time = 0; time < 1; time += 1 / 60) {
-      racer.update(rider, { boosting: false, braking: false, steer: 0, guarding: false, cheer: 1, time, pace: 1 }, 1 / 60)
-    }
-
-    world.update(place([0, 0, 0], this.focus), camera.position, rider.s, 0)
-    world.airships.group.visible = false
-    glow.begin()
-    this.lightRoad(rider, racer, 0)
-    glow.end()
-    PORTRAIT.lamps.forEach(({ at, power }, i) => {
-      const { x, y, z } = place(at, POINT)
-      air.uLamps.value[i].set(x, y, z, power)
-    })
-    air.uRush.value = PORTRAIT.rush
-    Object.assign(lens, { rush: 0, hurt: 0, flash: 0, saturation: 1 })
-    lens.focus.set(0.5, 0.5)
-
-    const bringBack = hide(this.extras)
-    racer.group.visible = true
-    const photo = stage.photograph(camera, racer.group)
-    bringBack()
-    return photo
+    return takePortrait(this.stage, this.glow, this.crew.player, this.extras, weapon)
   }
 
-  /** Fireworks for a podium finish, always on the side the camera is facing. */
+  /** Fireworks for a win, always on the side the camera is facing. */
   private celebrate(dt: number): void {
     this.untilFirework -= dt
     if (this.untilFirework > 0) return
@@ -540,15 +505,40 @@ export class Show {
   }
 
   dispose(): void {
-    for (const { racer } of this.entries) racer.dispose()
-    for (const part of [this.weather, this.traffic, this.props, this.particles, this.debris, this.flames, this.ribbons, this.glow]) part.dispose()
+    this.passenger?.dispose()
+    for (const part of [this.crew, this.box, this.weather, this.traffic, this.props, this.gates, this.particles, this.debris, this.flames, this.ribbons, this.glow]) part.dispose()
   }
 }
 
 const SPOT: RoadSpot = { s: 0, x: 0, h: 0 }
 const POINT = new THREE.Vector3()
-const TONE = new THREE.Color()
+
+/** True for a ride that was won, and ends somewhere worth looking at. */
+const arrives = ({ won, arrival }: Goal): boolean => won && arrival !== undefined
 
 function spotOf(rider: Rider, lift: number): RoadSpot {
   return { s: rider.s, x: rider.x, h: rider.h + lift }
+}
+
+/** Where the end of someone's weapon is, if they are here and have one. */
+const tipOf = (actor?: Actor): RoadSpot | null => (actor?.weaponTip ? roadSpot(actor.weaponTip, actor.spot.s, { s: 0, x: 0, h: 0 }) : null)
+
+const colorsOf = ({ rivals }: Race, id: number): readonly string[] => (id === PLAYER_ID ? PLAYER_COLORS : rivals[id - 1].profile.colors)
+
+function bikeBlow({ x }: Rival, side: Side, cause: KnockoutCause, overEdge: boolean): Blow {
+  if (cause === 'gate') return FLATTENED
+  const outward = Math.max(1, ROAD_HALF_WIDTH + 1.6 - Math.abs(x))
+  return {
+    side, overEdge,
+    // Over the barrier needs enough height to clear it and enough push to get there.
+    shove: overEdge ? clamp(outward * 1.5, 7, 13) : cause === 'traffic' ? 3.4 : 5.4,
+    lift: overEdge ? 6.2 : cause === 'mine' || cause === 'barrel' ? 8 : cause === 'traffic' ? 6 : 4.4,
+  }
+}
+
+/** Cars and trucks go straight through the barrier, or roll. Off a broken bridge they keep falling. */
+function machineBlow({ vh }: Rival, side: Side, cause: KnockoutCause, overEdge: boolean): Blow {
+  if (cause === 'gate') return FLATTENED
+  if (cause === 'fall') return { side, overEdge: true, shove: 0, lift: vh }
+  return { side, overEdge, shove: overEdge ? WRECKING.shove * 1.8 : WRECKING.shove, lift: WRECKING.lift }
 }

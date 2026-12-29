@@ -1,0 +1,56 @@
+import { useRef } from 'react'
+import type { Game } from '../../play/game'
+import { useFrame, useGameState } from '../hooks'
+import { Armour } from './armour'
+import { BossBar } from './boss-bar'
+import { Callouts, Countdown, Feed } from './callouts'
+import { Coach } from './coach'
+import { EdgeWarning } from './edges'
+import { Plates } from './plates'
+import { RadioLine } from './radio-line'
+import { Route } from './route'
+import { Score } from './score'
+import { Speed } from './speed'
+import { Standing } from './standing'
+import { StoryPanel } from './story-panel'
+import { TouchControls } from './touch-controls'
+
+/** Everything on screen during a ride. */
+export function Hud({ game }: { game: Game }) {
+  const { device, paused, area } = useGameState(game)
+  const root = useRef<HTMLDivElement>(null)
+  // Written to attributes, so React's own class names stay out of the way.
+  useFrame(game, () => {
+    const { current } = root
+    if (!current) return
+    if (current.dataset.phase !== game.race.phase) current.dataset.phase = game.race.phase
+    current.toggleAttribute('data-watching', game.race.takedown !== null)
+  })
+  const story = area !== null
+  return (
+    <div className={`hud hud-${device}${story ? ' hud-story' : ''}${paused ? ' away' : ''}`} data-phase={game.race.phase} ref={root}>
+      <Plates game={game} />
+      <EdgeWarning game={game} />
+      <div className="hud-left">
+        {story ? <StoryPanel game={game} /> : <Standing game={game} />}
+        <Armour game={game} />
+      </div>
+      <div className="hud-top">
+        <Route game={game} />
+        {story && <BossBar game={game} />}
+      </div>
+      <div className="hud-right">
+        <Score game={game} />
+        <Feed game={game} />
+        <Speed game={game} />
+      </div>
+      <Callouts game={game} />
+      {!story && <Countdown game={game} />}
+      <div className="hud-talk">
+        <Coach game={game} />
+        {story && <RadioLine game={game} />}
+      </div>
+      {device === 'touch' && <TouchControls game={game} />}
+    </div>
+  )
+}

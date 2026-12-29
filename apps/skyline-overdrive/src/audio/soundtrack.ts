@@ -9,6 +9,8 @@ export const STEP = 60 / TEMPO / 4
 export const BAR_SECONDS = STEP * STEPS_PER_BAR
 /** Notes are booked this far ahead, so a slow frame never makes the band stumble. */
 const AHEAD = 0.2
+/** And this far when a long wait is coming. */
+const FAR_AHEAD = 3
 
 const BASS: VoiceSpec = {
   oscillators: [
@@ -38,9 +40,11 @@ const ARP: VoiceSpec = {
 
 const LEVEL = { bass: 0.27, guitar: 0.17, lead: 0.2, arp: 0.15, pad: 0.095 } as const
 const DRUM_LEVEL: Record<DrumName, number> = {
-  kick: 0.62, snare: 0.54, clap: 0.38, hat: 0.4, openHat: 0.42, tom: 0.46, cymbal: 0.6, riser: 0.4, boom: 0.5,
+  kick: 0.62, snare: 0.54, clap: 0.38, hat: 0.4, openHat: 0.42, tom: 0.46, anvil: 0.34, cymbal: 0.6, riser: 0.4, boom: 0.5,
 }
-const DRUM_PAN: Partial<Record<DrumName, number>> = { hat: 0.22, openHat: 0.26, clap: -0.1, cymbal: -0.25 }
+const DRUM_PAN: Partial<Record<DrumName, number>> = { hat: 0.22, openHat: 0.26, clap: -0.1, anvil: 0.3, cymbal: -0.25 }
+/** Drums that ring out into the open air. */
+const ROOMY: ReadonlySet<DrumName> = new Set(['snare', 'clap', 'tom', 'anvil'])
 const LOUDNESS: Record<string, number> = { X: 1, x: 0.78, '.': 0.42 }
 const FILL = '--------x-x-xxXX'
 
@@ -113,6 +117,11 @@ export class Soundtrack {
     this.filling = false
   }
 
+  /** Books enough notes to keep playing while the page is too busy to call `update`. */
+  holdOn(): void {
+    this.book(FAR_AHEAD)
+  }
+
   /** Call every frame. Books the next few notes. */
   update(mood: Mood): void {
     const { now } = this.mixer
@@ -120,10 +129,15 @@ export class Soundtrack {
     this.lastUpdate = now
     this.fight = damp(this.fight, mood.fight, mood.fight > this.fight ? 4 : 0.9, dt)
     this.boost = damp(this.boost, mood.boost, 5, dt)
+    this.book(AHEAD)
+  }
+
+  private book(ahead: number): void {
+    const { now } = this.mixer
     if (!this.section) return
     // After a long freeze, skip the missed notes but keep the beat.
     while (this.nextAt < now - STEP * 0.5) this.advance()
-    while (this.nextAt < now + AHEAD) {
+    while (this.nextAt < now + ahead) {
       this.playStep(this.section, this.nextAt)
       this.advance()
     }
@@ -189,7 +203,7 @@ export class Soundtrack {
     const source = mixer.play(bank[name], {
       gain: DRUM_LEVEL[name] * loudness, pan: DRUM_PAN[name] ?? 0, delay: Math.max(0, at - mixer.now), out: mixer.music,
       rate: name === 'tom' ? [1.3, 1.12, 0.94, 0.8][this.step % 4] : 1,
-      space: name === 'snare' || name === 'clap' || name === 'tom' ? 0.16 : 0,
+      space: ROOMY.has(name) ? 0.16 : 0,
     })
     if (source) this.booked.push({ source, at })
   }

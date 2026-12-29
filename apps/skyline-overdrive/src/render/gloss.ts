@@ -9,7 +9,7 @@ vec3 roadLight() {
   return uHorizon * 0.09 + uMid * 0.05 + uKeyColor * max(uKeyDir.y, 0.0) * 0.05 + uNight * vec3(0.035, 0.026, 0.02);
 }
 
-/** Under the roof of the hall: shops at both sides, ribs of light rushing past, and three long lamps overhead. */
+/** Under the roof of the hall: bright things at both sides, ribs of light rushing past, and three long lamps overhead. */
 vec3 hallAround(vec3 dir, float soft) {
   vec3 miss = (vec3(-0.27, 0.0, 0.27) - dir.x / max(dir.y, 0.05)) / (0.045 + soft * 0.5);
   float lamps = dot(exp(-miss * miss), vec3(1.0)) * smoothstep(0.0, 0.2, dir.y);
@@ -17,7 +17,7 @@ vec3 hallAround(vec3 dir, float soft) {
   float rib = abs(fract((vWorld.z + dir.z * wall) / 10.0) - 0.5) * 10.0;
   float ribs = exp(-rib * rib / (0.05 + soft * soft * 30.0)) * smoothstep(0.15, 0.5, abs(dir.x)) / (1.0 + soft * 6.0);
   float shops = texture2D(uNoise, vec2(vWorld.z + dir.z * wall, dir.y * wall) * 0.021).a;
-  return vec3(1.0, 0.74, 0.48) * (0.22 + 0.5 * shops) + vec3(1.0, 0.88, 0.7) * (lamps * 1.5 / (1.0 + soft * 5.0) + ribs * 2.2);
+  return uRoofGlow.rgb * (0.22 + 0.5 * shops) + mix(uRoofGlow.rgb, vec3(1.0), 0.45) * (lamps * 1.5 / (1.0 + soft * 5.0) + ribs * 2.2);
 }
 
 vec3 surroundings(vec3 dir, vec3 sky, float rough) {
@@ -35,7 +35,7 @@ vec3 surroundings(vec3 dir, vec3 sky, float rough) {
 
 /** Soft light from all around. Undersides only get what the road throws back. */
 vec3 groundedLight(vec3 facing, vec3 sky) {
-  sky = mix(sky, vec3(1.0, 0.76, 0.52) * (0.75 + 0.35 * facing.y), uRoof);
+  sky = mix(sky, uRoofGlow.rgb * (0.75 + 0.35 * facing.y), uRoof);
   return mix(roadLight() * 1.6, sky, smoothstep(-0.95, 0.25, facing.y));
 }
 `

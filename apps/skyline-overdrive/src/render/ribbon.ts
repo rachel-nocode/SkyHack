@@ -1,8 +1,16 @@
 import * as THREE from 'three'
-import { createFrame, frameAt, TRACK_END, TRACK_START } from '../sim/track'
+import { SKYLINE, trackFor } from '../sim/courses'
+import { createFrame, type Track } from '../sim/track'
 import { packFinish, type Finish } from './modeling'
 
 /** Helpers for putting things on, and sweeping shapes along, the road. */
+
+/** Only one road is ever on screen, so everything that draws shares it, the same way it all shares the light. */
+export const onScreen = { track: trackFor(SKYLINE) }
+
+export function layRoad(track: Track): void {
+  onScreen.track = track
+}
 
 const frame = createFrame()
 const right = new THREE.Vector3()
@@ -11,7 +19,7 @@ const back = new THREE.Vector3()
 
 /** World matrix for something standing on the road at (s, x, h), facing along it. */
 export function roadMatrix(s: number, x: number, h: number, out = new THREE.Matrix4(), upright = false): THREE.Matrix4 {
-  frameAt(s, frame)
+  onScreen.track.frameAt(s, frame)
   const { position } = frame
   right.copy(frame.right as THREE.Vector3)
   up.copy(frame.up as THREE.Vector3)
@@ -29,7 +37,7 @@ export function roadMatrix(s: number, x: number, h: number, out = new THREE.Matr
 }
 
 export function roadPoint(s: number, x: number, h: number, out = new THREE.Vector3()): THREE.Vector3 {
-  const { position, right: r, up: u } = frameAt(s, frame)
+  const { position, right: r, up: u } = onScreen.track.frameAt(s, frame)
   return out.set(
     position.x + r.x * x + u.x * h,
     position.y + r.y * x + u.y * h,
@@ -47,10 +55,10 @@ export interface RoadSpot {
 export function roadSpot(point: THREE.Vector3, guess: number, out: RoadSpot): RoadSpot {
   out.s = guess
   for (let pass = 0; pass < 2; pass += 1) {
-    const { position, forward } = frameAt(out.s, frame)
+    const { position, forward } = onScreen.track.frameAt(out.s, frame)
     out.s += (point.x - position.x) * forward.x + (point.y - position.y) * forward.y + (point.z - position.z) * forward.z
   }
-  const { position, right: r, up: u } = frameAt(out.s, frame)
+  const { position, right: r, up: u } = onScreen.track.frameAt(out.s, frame)
   const dx = point.x - position.x
   const dy = point.y - position.y
   const dz = point.z - position.z
@@ -89,7 +97,7 @@ export function sweep(parts: SweepPart[], from: number, to: number, step: number
       const base = positions.length / 3
       for (let i = 0; i <= count; i += 1) {
         const s = from + ((to - from) * i) / count
-        const { right: r, up: u } = frameAt(s, frame)
+        const { right: r, up: u } = onScreen.track.frameAt(s, frame)
         for (const [x, h, offset] of [[ax, ah, 0], [bx, bh, width]] as const) {
           roadPoint(s, x, h, point)
           positions.push(point.x, point.y, point.z)
@@ -117,9 +125,8 @@ export function sweep(parts: SweepPart[], from: number, to: number, step: number
 }
 
 export function eachChunk(length: number, visit: (from: number, to: number) => void): void {
-  for (let from = TRACK_START + 4; from < TRACK_END - 4; from += length) {
-    visit(from, Math.min(from + length, TRACK_END - 4))
-  }
+  const { start, end } = onScreen.track
+  for (let from = start + 4; from < end - 4; from += length) visit(from, Math.min(from + length, end - 4))
 }
 
 export interface Placement {

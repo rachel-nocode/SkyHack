@@ -7,7 +7,7 @@ Rachel directed. AI built. This page says who did what, what went wrong, and how
 ## Who did what
 
 - **Rachel** chose the idea, the look and what to build next. Rachel also played it on a phone, found the worst bug, and picked features from a short list. Anything not picked was not built.
-- **Claude Code**, with the Opus 5.6 model, wrote the game and its tests. It sculpted the bikes and riders with Blender scripts, painted the skies with a small program, and made every sound in code.
+- **Claude Code**, with the Opus 5.6 model, wrote the game and its tests. It sculpted the bikes, riders, car and trucks with Blender scripts, painted the skies with a small program, and made every sound in code.
 - **Codex** reviewed the pull request and found two real bugs.
 - **JetBrains tools:** see [the JetBrains step](#the-jetbrains-step).
 
@@ -15,10 +15,29 @@ Rachel directed. AI built. This page says who did what, what went wrong, and how
 
 1. **Say what should feel better.** Not how to code it. "These lines look like a bug" is a perfect request.
 2. **Write "done when" first.** Each part in [GAME_PLAN.md](GAME_PLAN.md) has a short list that proves it works.
-3. **Let the tests ride.** The rules know nothing about graphics, so the tests can ride 90 whole races in a few seconds, from beginner to expert. If a change makes the game unfair, they show it.
+3. **Let the tests ride.** The rules know nothing about graphics, so the tests can take 150 whole rides in a few seconds, from beginner to expert. If a change makes the game unfair, they show it.
 4. **Then look at it.** A test can't tell you that a crash feels good. So every round was also checked in pictures, at phone and computer size.
 
-## Four bugs worth telling
+## From one message to a whole story, in one day
+
+The game was one good race. Then Rachel asked for more: areas that get tougher, waves of bad guys, new scenery, cars, and a cool story to tie it together.
+
+| New York time | What happened |
+|---|---|
+| 11:30 AM | Rachel sends the idea. Claude answers with a few stories to choose from |
+| 11:47 AM | Rachel picks The Heart |
+| 1:38 PM | Rachel has played it. All five areas work, with plain shapes standing in for the car, the trucks and three of the places. The verdict: "The intro needs to be way quicker. Too many words." |
+| 2:19 PM | The start is one sentence and one tap. The first enemy is there in seconds |
+| 4:28 PM | The steel mill, the neon streets, the sunrise bridge, the trucks, the beating heart and the ending are all in |
+
+Two things made that possible:
+
+- **Rules first, looks later.** An area is a short list: a road, its waves and who is in them. A robot rider played each list hundreds of times to find out if it was hard but fair, before anyone drew a chimney.
+- **Play it while it is ugly.** The note about the words came three hours before the art was done. Later, it would have cost much more.
+
+The robot also showed where it was dull. In the first area, an everyday rider spent 27 seconds alone, most of them right before the gate. So now a last wave of four turns up there.
+
+## Six bugs worth telling
 
 ### The black lines only a phone could see
 
@@ -26,7 +45,21 @@ On Rachel's phone, the headlights drew black dashes inside a white glare. The te
 
 The cause was one sum. At the edge of each beam, the code raised a number just below zero to a power. That sum has no answer. Computers quietly make one up. A phone says "not a number" and draws black, and the glow around it spreads white.
 
-The pickups, the nitro and the lamps used the same kind of sum. All of them are fixed. Now a [phone check](dev/phone-check.ts) makes a computer as strict as a phone, rides the whole road twice and counts broken pixels. With the old bug put back, it finds trouble in 269 of 344 pictures. Without it, none.
+The pickups, the nitro and the lamps used the same kind of sum. All of them are fixed. Now a [phone check](dev/phone-check.ts) makes a computer as strict as a phone, takes a ride and counts broken pixels. With the old bug put back, it found trouble in 269 of 344 pictures. Without it, none.
+
+### The check that only knew the old road
+
+Then the story came, and the heart on the bike got its glow. That glow used the very same kind of sum. The phone check should have shouted, but it only ever rode the old road, and there is no heart on it.
+
+So the check now rides every road and the last scene. That is how the black dots around the heart came out, before anybody saw them on a phone.
+
+Later, Codex pointed at one more sum like it, in the chimney fire. We could not make that one show, but it made us ask what else the check might miss. Computers also tidy a bad number away when it meets a limit. The check no longer lets them, and right away it found single dark dots on the edges of bikes and riders. Those are gone too.
+
+### The film that raced down the road
+
+A film of the game plays behind the start screen. When starting a ride became one tap, the camera there began to make its cuts one picture too early. The rider only then jumped to the next clip, and the camera flew after them, up to 1,853 metres.
+
+Every test passed, and Claude had looked at pictures of that screen without catching the moment. Codex found it by reading the code. Claude measured it, fixed it and measured again: never more than 7 metres. Now a test makes sure the camera cuts to a rider who turns up somewhere else.
 
 ### The city built inside out
 
@@ -48,6 +81,8 @@ The score board kept the best 100 rides of the day. Anyone below that was told t
 
 - Give the AI a way to check itself. One good test beats a page of instructions.
 - Look at the picture, not only at the tests.
+- When the game grows, grow the checks too. A check only protects what it looks at.
+- Let people play the ugly version. The best notes come early.
 - Test where people will play. Our two worst bugs could not happen on the test computer.
 
 ## The JetBrains step
@@ -71,4 +106,4 @@ npm install
 npm run check
 ```
 
-That runs the code style, the tests with their 90 races, the types and a full build. For the phone check, run `npm run dev` and open `/dev/phone-check.html`.
+That runs the code style, the tests with their 150 whole rides, the types and a full build. For the phone check, run `npm run dev` and open `/dev/phone-check.html`.

@@ -68,7 +68,6 @@ vLocal = position;
 vFacing = normal;
 `
 
-/** \`vFinish\` holds roughness, metal, glow, and how open to the sky this spot is. */
 const FRAGMENT_HEADER = /* glsl */ `
 uniform float uShine;
 uniform float uHurt;
@@ -86,9 +85,11 @@ flat varying int vWeave;
 #ifdef SCULPTED
 ${WEAVES}
 #endif
+/** Roughness, metal, glow, and how open to the sky this spot is. Right on the edge of a model the corners promise more than there is, like a shade below zero. */
+#define FINISH clamp(vFinish, vec4(0.0), vec4(1.0, 1.0, ${BRIGHTEST.toFixed(1)}, 1.0))
 /** Deep folds only see light that comes straight at them. */
 float nookLight(vec3 facing, vec3 toLight) {
-  return clamp(abs(dot(facing, toLight)) + 2.0 * vFinish.w * vFinish.w - 1.0, 0.0, 1.0);
+  return clamp(abs(dot(facing, toLight)) + 2.0 * FINISH.w * FINISH.w - 1.0, 0.0, 1.0);
 }
 `
 
@@ -167,8 +168,8 @@ export function createPaintMaterial(colors: readonly string[], options: PaintOpt
         float wear = (grit.r - 0.5) * 0.10 + (grit.b - 0.5) * 0.12;
         diffuseColor.rgb = vPaint * (1.0 + wear * ${grime.toFixed(2)});
         ${DECALS[decal]}
-        float roughnessFactor = vFinish.x + wear * 0.9 * ${grime.toFixed(2)} - uWet * 0.18;
-        float metalnessFactor = vFinish.y;
+        float roughnessFactor = FINISH.x + wear * 0.9 * ${grime.toFixed(2)} - uWet * 0.18;
+        float metalnessFactor = FINISH.y;
       `)
       .replace('#include <roughnessmap_fragment>', sculpted ? /* glsl */ `
         Weave weave = weaveAt(grainX, grainY);
@@ -181,7 +182,7 @@ export function createPaintMaterial(colors: readonly string[], options: PaintOpt
       `)
       .replace('#include <normal_fragment_maps>', sculpted ? 'normal = tip(normal, weave.slope, grainX, grainY, -dFdx(vViewPosition), -dFdy(vViewPosition));' : '')
       .replace('#include <emissivemap_fragment>', /* glsl */ `
-        totalEmissiveRadiance += vPaint * vFinish.z * uShine;
+        totalEmissiveRadiance += vPaint * FINISH.z * uShine;
         ${fill > 0 ? FILL.replace('FILL', fill.toFixed(2)) : ''}
       `)
     if (sculpted) shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', BAKED_SHADE)
@@ -205,40 +206,55 @@ export function createPaintMaterial(colors: readonly string[], options: PaintOpt
 /** Soft light from the camera's side, and a bright edge where the sun or moon wraps around from behind. */
 const FILL = /* glsl */ `
   float squareOn = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
-  totalEmissiveRadiance += diffuseColor.rgb * (uHorizon * 0.75 + 0.12 + uNight * 0.1) * vFinish.w * FILL * pow(squareOn, 1.5);
+  totalEmissiveRadiance += diffuseColor.rgb * (uHorizon * 0.75 + 0.12 + uNight * 0.1) * FINISH.w * FILL * pow(squareOn, 1.5);
   float wrapped = clamp(dot(inverseTransformDirection(normal, viewMatrix), uKeyDir) * 0.6 + 0.4, 0.0, 1.0) * (1.0 - uRoof);
   float rim = pow(1.0 - squareOn, 3.0);
-  totalEmissiveRadiance += uKeyColor * (diffuseColor.rgb * 0.5 + 0.035) * rim * wrapped * vFinish.w * RIM;
+  totalEmissiveRadiance += uKeyColor * (diffuseColor.rgb * 0.5 + 0.035) * rim * wrapped * FINISH.w * RIM;
   // A blow is like a camera going off: the paint flares up and the outline burns, but the shape stays.
   totalEmissiveRadiance += vec3(1.0, 0.85, 0.7) * uHurt * (diffuseColor.rgb * 1.6 + 0.05 + rim * 1.4);
 `.replace('RIM', '0.55')
 
 /** Smooth paint sits under clear lacquer: a dull metallic colour with a sharp mirror on top. */
 const LACQUER = /* glsl */ `
-  float lacquer = step(vFinish.x, 0.3) * step(vFinish.y, 0.3) * step(vFinish.z, 0.01);
+  float lacquer = step(FINISH.x, 0.3) * step(FINISH.y, 0.3) * step(FINISH.z, 0.01);
   roughnessFactor += lacquer * 0.2;
   metalnessFactor = mix(metalnessFactor, 0.35, lacquer);
 `
 
 /** Dims light from all around by the shade baked into the model. */
 const BAKED_SHADE = /* glsl */ `
-  reflectedLight.indirectDiffuse *= computeMultiBounceOcclusion(vFinish.w, material.diffuseContribution);
+  reflectedLight.indirectDiffuse *= computeMultiBounceOcclusion(FINISH.w, material.diffuseContribution);
   float square = saturate(dot(geometryNormal, geometryViewDir));
-  reflectedLight.indirectSpecular *= computeSpecularOcclusion(square, vFinish.w, material.roughness);
+  reflectedLight.indirectSpecular *= computeSpecularOcclusion(square, FINISH.w, material.roughness);
   #ifdef USE_CLEARCOAT
-    clearcoatSpecularIndirect *= computeSpecularOcclusion(saturate(dot(geometryClearcoatNormal, geometryViewDir)), vFinish.w, material.clearcoatRoughness);
+    clearcoatSpecularIndirect *= computeSpecularOcclusion(saturate(dot(geometryClearcoatNormal, geometryViewDir)), FINISH.w, material.clearcoatRoughness);
   #endif
 `
 
-/** Under a roof there is no sky, only warm light from the lamps above and the shops at both sides. */
+/** Under a roof there is no sky, only light from the hall itself. */
 const HALL_LIGHT = /* glsl */ `
   float upward = inverseTransformDirection(normal, viewMatrix).y;
-  reflectedLight.indirectDiffuse = vec3(1.0, 0.74, 0.48) * (0.6 + 0.3 * upward) * material.diffuseContribution;
-  reflectedLight.indirectSpecular = vec3(1.0, 0.72, 0.45) * dot(reflectedLight.indirectSpecular, vec3(0.5));
+  reflectedLight.indirectDiffuse = uRoofGlow.rgb * (0.6 + uRoofGlow.w * upward) * material.diffuseContribution;
+  reflectedLight.indirectSpecular = uRoofGlow.rgb * dot(reflectedLight.indirectSpecular, vec3(0.5));
 `
 
+/** Steel plates that are each a shade lighter or darker than the next, with rust running down over them. */
+const RUST = /* glsl */ `
+  float rust = smoothstep(0.44, 0.74, texture2D(uNoise, flatUv * vec2(0.11, 0.017)).a * 0.55 + texture2D(uNoise, flatUv * 0.043 + 0.31).a * 0.55) * step(FINISH.z, 0.01);
+  vec2 plate = flatUv / vec2(3.1, 2.3);
+  plate.x += mod(floor(plate.y), 2.0) * 0.5;
+  tone *= mix(1.0, 0.82 + 0.36 * fract(sin(dot(floor(plate), vec2(12.9898, 78.233))) * 43758.5453), step(0.05, FINISH.y));
+  tone = mix(tone, vec3(0.23, 0.085, 0.035), rust * 0.62);
+`
+
+export interface StructureOptions {
+  /** Under a roof, where there is no sky to light it. */
+  indoors?: boolean
+  rusty?: boolean
+}
+
 /** Concrete, steel and signs: static things beside the road, with real-world sized texture. */
-export function createStructureMaterial(colors: readonly string[], concrete: THREE.Texture, indoors = false): PaintMaterial {
+export function createStructureMaterial(colors: readonly string[], concrete: THREE.Texture, { indoors = false, rusty = false }: StructureOptions = {}): PaintMaterial {
   const material = createPaintMaterial(colors)
   const base = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
@@ -251,12 +267,15 @@ export function createStructureMaterial(colors: readonly string[], concrete: THR
         facing /= max(length(facing), 1e-9);
         vec2 flatUv = facing.y > 0.6 ? vWorld.xz : (facing.x > facing.z ? vWorld.zy : vWorld.xy);
         vec4 stone = texture2D(uConcrete, flatUv * 0.16);
-        float stoneness = (1.0 - vFinish.y) * step(vFinish.z, 0.01);
+        float stoneness = (1.0 - FINISH.y) * step(FINISH.z, 0.01);
         wear += (stone.a - 0.55) * 1.1 * stoneness;
-        diffuseColor.rgb = vPaint *`)
+        vec3 tone = vPaint;
+        ${rusty ? RUST : ''}
+        diffuseColor.rgb = tone *`)
+    if (rusty) shader.fragmentShader = shader.fragmentShader.replace('float metalnessFactor = FINISH.y;', 'roughnessFactor += rust * 0.3;\nfloat metalnessFactor = FINISH.y * (1.0 - rust);')
     if (indoors) shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', HALL_LIGHT)
   }
-  material.customProgramCacheKey = () => (indoors ? 'hall' : 'structure')
+  material.customProgramCacheKey = () => ['structure', indoors, rusty].join()
   return material
 }
 

@@ -354,6 +354,15 @@ export class Post {
     this.composite.uniforms.uAspect.value = width / height
   }
 
+  /** Orders every program at once, so the graphics card can build them side by side. */
+  compile(renderer: THREE.WebGLRenderer): void {
+    const { pass, mips } = this
+    for (const material of [this.down, this.up]) pass.compile(renderer, material, mips[0])
+    pass.compile(renderer, this.shaft, this.shafts)
+    pass.compile(renderer, this.streak, this.streaked)
+    pass.compile(renderer, this.composite, null)
+  }
+
   /** Draws to the screen, or to `target` for a photo. */
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, clock: number, target: THREE.WebGLRenderTarget | null = null): void {
     air.uPixel.value = 2 / (camera.projectionMatrix.elements[5] * this.scene.height)

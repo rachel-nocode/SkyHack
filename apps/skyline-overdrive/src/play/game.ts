@@ -1,52 +1,89 @@
-import { Sound } from '../audio/sound'
-import { FONT } from '../font'
-import { loadArt, type Art } from '../render/art'
+import type { Sound } from '../audio/sound'
+import { bringFor, type Art } from '../render/art'
 import type { Photo } from '../render/photo'
-import { QUALITY, guessQuality, type Quality, type QualityId } from '../render/quality'
+import type { Quality } from '../render/quality'
 import { Show } from '../render/show'
 import { Stage } from '../render/stage'
+import { AREAS, deliveryThrough } from '../sim/areas'
+import type { Delivery, DeliveryStats } from '../sim/delivery'
 import type { RaceEvent } from '../sim/events'
-import { MPH, Race, type RaceInput, type RaceStats } from '../sim/race'
-import { stretchAt, TRACK_LENGTH } from '../sim/track'
+import { clamp01 } from '../sim/math'
+import type { RaceStats } from '../sim/quick-race'
+import { MPH, NEUTRAL_INPUT, PLAYER_ID, Race, type RaceInput, type Ride } from '../sim/race'
 import { Attract } from './attract'
 import { BoothLink } from './booth'
 import { Controls, type Device, type MenuKey, type SystemKey } from './controls'
+import { Epilogue } from './epilogue'
+import type { Film } from './film'
 import { FramePacer } from './frame-pacer'
+import { afterLoss, afterWin, isLast, loadJourney, lossesIn, saveJourney, type Journey } from './journey'
+import { Radio } from './radio'
 import { addScore, loadPreferences, savePreferences } from './scores'
 import { Signal } from './signal'
+import { STORY } from './story'
 
-export type Screen = 'title' | 'race' | 'results'
+/** 'cover' hides a road that is still being laid, and 'report' is how the ride through an area went. */
+export type Screen = 'title' | 'cover' | 'race' | 'results' | 'report' | 'ending'
+
+/** The end of a ride through one area. */
+export interface Report {
+  won: boolean
+  stats: DeliveryStats
+}
 
 export interface GameState {
   screen: Screen
   paused: boolean
   muted: boolean
   device: Device
+  /** False while a road is being laid. Until then there is nothing worth seeing behind the menus. */
+  ready: boolean
+  /** The finished quick race. */
   stats: RaceStats | null
   /** The rider at the finish line, for the poster. Arrives just after the results do. */
   photo: Photo | null
+  journey: Journey
+  /** Which area of the story the road belongs to. Null on the quick race. */
+  area: number | null
+  /** True when a road could not be laid, because part of it never arrived. */
+  stuck: boolean
+  report: Report | null
 }
 
 /** A slow frame never lets the race jump further than this. */
 const LONGEST_STEP = 1 / 18
-const RESULTS_AFTER = 3.6
-/** The road runs out some way past the finish, so the reel takes over before then. */
+/** Seconds from the finish to the menus. */
+const RESULTS_AFTER = { race: 3.6, delivery: 2.8, outing: Infinity } as const
+/** How long a cover stays up, even if the road is ready sooner, so that its one sentence can be read. */
+const COVER_SECONDS = 1.7
+/** How long the winner has the screen before the reel takes over behind the results. */
 const REEL_AFTER = 13
-/** Seconds without a touch before the results give way to the next person, and once there is a poster to share. */
-const IDLE_LIMIT = 45
+/** Seconds without a touch before a screen gives way to the next person, and once there is a poster to share. */
+const PATIENCE: Partial<Record<Screen, number>> = { results: 45, report: 120, ending: 150 }
 const SHARING_LIMIT = 150
 const BOOTH_EVERY = 0.2
+/** Slower than this, a bike has as good as stopped. */
+const STANDING = 2
 /** How far the picture slides over to make room for the menus: sideways on wide screens, up on tall ones. */
 const MENU_ROOM = { right: 0.17, up: 0.075 }
+/** How loud the world is behind each screen. */
+const VOLUME: Partial<Record<Screen, number>> = { race: 1, results: 0.3, report: 0.3 }
+
+/** Nothing left over from the ride before. */
+const FRESH = { paused: false, report: null, stats: null, photo: null } satisfies Partial<GameState>
+
+/** Lets the browser draw what is on the page between heavy jobs. */
+export const breathe = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)))
 
 /**
- * Runs one arcade machine: the start screen with the game playing itself, a race,
- * the results, and back again. Knows nothing about how the menus look.
+ * Runs one arcade machine: the start screen with the game playing itself, the story, the quick race,
+ * and back again. Knows nothing about how the menus look.
  */
 export class Game {
   readonly controls = new Controls()
   readonly pacer = new FramePacer()
   readonly booth = new BoothLink()
+  readonly radio = new Radio()
   /** Everything that happens in a real race. Quiet while the reel plays. */
   readonly events = new Signal<RaceEvent>()
   /** After every frame, with the seconds it covered. */
@@ -56,29 +93,41 @@ export class Game {
   readonly stage: Stage
   readonly show: Show
   readonly sound: Sound
-  race: Race
+  private readonly art: Art
+  race = new Race(1)
   state: GameState
 
   private readonly reel = new Attract()
+  /** What plays behind the menus, whenever nobody is riding. */
+  private film: Film = this.reel
   private live = false
   private request = 0
   private last = 0
   private sinceFinish = 0
   private photoDue = false
   private idle = 0
-  private patience = IDLE_LIMIT
+  private patience = Infinity
   private sinceBooth = 0
+  /** When this screen came up, on the page's own clock. */
+  private openedAt = 0
+  /** Roads are laid one at a time. Only the last one asked for gets used. */
+  private laying: Promise<unknown> = Promise.resolve()
+  private turn = 0
 
   constructor(canvas: HTMLCanvasElement, quality: Quality, art: Art, sound: Sound) {
     this.sound = sound
+    this.art = art
     const { muted } = loadPreferences()
-    this.state = { screen: 'title', paused: false, muted, device: this.controls.device, stats: null, photo: null }
+    const journey = loadJourney()
+    this.state = {
+      screen: 'title', paused: false, muted, device: this.controls.device, ready: false, stats: null, photo: null, journey, area: journey.area, report: null, stuck: false,
+    }
     sound.setMuted(muted)
-    this.race = new Race(1)
-    this.stage = new Stage(canvas, quality, art.skies)
-    this.show = new Show(this.stage, quality, art.sculptures, this.race)
+    this.stage = new Stage(canvas, quality, art)
+    this.show = new Show(this.stage, quality, art)
     this.show.weather.onStrike = (distance) => this.live && sound.thunder(distance)
     this.show.onFirework = (distance) => this.live && sound.play('firework', Math.min(1, 34 / distance))
+    this.radio.changes.listen((line) => this.live && sound.play(line ? 'radioOn' : 'radioOff'))
     this.controls.onDevice = (device) => this.change({ device })
     this.controls.onMenu = (key) => this.pressed(key)
     this.controls.onTouch = () => {
@@ -90,21 +139,29 @@ export class Game {
     // Phones can take the graphics away from a page in the background. Starting fresh is the only cure.
     canvas.addEventListener('webglcontextrestored', () => window.location.reload())
     this.fit()
-    this.toTitle()
   }
 
   // --- What the menus can ask for ------------------------------------------
 
-  start(): void {
-    this.race = new Race(Math.floor(Math.random() * 1e9))
-    this.live = true
-    this.sinceFinish = 0
-    this.show.reset()
-    this.show.camera.switchTo('grid', true)
-    this.sound.reset()
+  /**
+   * Off through an area of the story, or into the quick race when that is null. With the road already
+   * there the player is on the bike at once. Otherwise a cover goes up, and leaves by itself.
+   */
+  async ride(area: number | null): Promise<void> {
+    const race = area === null ? newRace() : newRace(deliveryThrough(AREAS[area], lossesIn(this.state.journey, area)))
     this.sound.play('uiConfirm')
-    this.sound.music('grid')
-    this.change({ screen: 'race', paused: false, stats: null, photo: null })
+    if (!this.stage.world.holds(race.track)) this.cover(area)
+    if ((await this.lay(race)) && this.state.screen !== 'cover') this.setOff(area)
+  }
+
+  /** The same ride once more. */
+  again(): Promise<void> {
+    return this.ride(this.state.area)
+  }
+
+  /** Nobody has to wait for a cover that has been read. */
+  hurry(): void {
+    if (this.state.screen === 'cover') this.openedAt = -Infinity
   }
 
   pause(paused: boolean): void {
@@ -113,11 +170,26 @@ export class Game {
     this.change({ paused })
   }
 
-  toTitle(): void {
-    this.playReel()
+  async toTitle(): Promise<void> {
+    const { area, journey } = this.state
     this.sound.music('title')
-    this.change({ screen: 'title', paused: false, stats: null, photo: null })
+    // The road behind the start screen is the one that will be asked for next, so that nobody has to wait for it.
+    this.change({ ...FRESH, screen: 'title', area: area === null ? null : journey.area })
+    const laid = this.play(this.reel)
     this.tellBooth()
+    await laid
+  }
+
+  /** True once the ride has ended and the bike stands still. */
+  get parked(): boolean {
+    const { phase, player } = this.race
+    return phase === 'finished' && player.v < STANDING
+  }
+
+  /** The last scene of the story, on the road where it all began. */
+  sixWeeksLater(): Promise<void> {
+    this.change({ area: 0 })
+    return this.play(new Epilogue())
   }
 
   setMuted(muted: boolean): void {
@@ -147,7 +219,7 @@ export class Game {
       this.last = now
       if (this.pacer.note(seconds)) this.fit()
       this.step(Math.min(seconds, LONGEST_STEP))
-      this.stage.render()
+      if (this.visible) this.stage.render()
     }
     this.request = requestAnimationFrame(loop)
   }
@@ -156,22 +228,26 @@ export class Game {
     cancelAnimationFrame(this.request)
   }
 
+  /** True when there is a road, and nothing in front of it. */
+  private get visible(): boolean {
+    return this.state.ready && this.state.screen !== 'cover'
+  }
+
   /** Moves everything on without drawing. */
   step(dt: number): void {
     const input = this.controls.read(dt)
     this.idle += dt
-    if (this.state.paused) {
-      this.sound.update(this.race, input, 0, dt)
-      return
+    if (this.state.paused || !this.visible) this.sound.update(this.race, input, 0, dt)
+    else {
+      if (this.live) this.stepRace(input, dt)
+      else this.stepFilm(dt)
+      this.frames.emit(dt)
     }
-    if (this.live) this.stepRace(input, dt)
-    else this.stepReel(dt)
-    this.moveOn(dt)
-    this.frames.emit(dt)
+    if (!this.state.paused) this.moveOn(dt)
   }
 
   private stepRace(input: RaceInput, dt: number): void {
-    const { race, show, sound } = this
+    const { race, show, sound, radio } = this
     if (this.photoDue) {
       // One frame after the flash, so the screen is white for as long as the photo takes.
       this.photoDue = false
@@ -181,65 +257,141 @@ export class Game {
     for (const event of race.drainEvents()) {
       show.handle(event, race)
       sound.handle(event, race)
-      if (event.type === 'go') show.camera.switchTo('chase', false)
+      radio.hear(event, race)
       this.shudder(event)
       this.events.emit(event)
     }
+    // Nobody talks over a takedown.
+    if (!race.takedown) radio.update(dt)
     show.update(race, input, dt)
     // The world fades down under the results, so the music has the room.
-    sound.update(race, input, this.state.screen === 'results' ? 0.3 : 1, dt)
+    sound.update(race, input, VOLUME[this.state.screen] ?? 0, dt)
     this.sinceBooth += dt
     if (this.sinceBooth > BOOTH_EVERY) this.tellBooth()
   }
 
-  private stepReel(dt: number): void {
-    const { reel, show } = this
-    if (reel.over) this.playReel()
-    const angle = reel.cue()
+  private stepFilm(dt: number): void {
+    const { film, show } = this
+    if (film.over) {
+      // The next ride is on the road by the next frame. Until then its first camera angle has to wait.
+      void this.play(film)
+      return
+    }
+    const angle = film.cue(dt)
     if (angle) show.camera.switchTo(angle, true)
-    const input = reel.drive(dt)
+    const input = film.drive(dt)
     this.race.step(dt, input)
     for (const event of this.race.drainEvents()) show.handle(event, this.race)
     show.update(this.race, input, dt)
     this.sound.update(this.race, input, 0, dt)
   }
 
-  private playReel(): void {
+  private async play(film: Film): Promise<void> {
     this.live = false
-    this.race = this.reel.next()
-    this.show.reset()
+    this.film = film
+    await this.lay(film.next(this.state.area))
   }
 
-  private toResults(): void {
-    this.idle = 0
-    this.patience = IDLE_LIMIT
+  // --- From one ride to the next --------------------------------------------
+
+  private cover(area: number | null): void {
+    this.live = false
+    this.sound.music('grid')
+    this.change({ ...FRESH, screen: 'cover', area })
+  }
+
+  /** Puts a ride on its road. Says no if something else was asked for in the meantime. */
+  private lay(race: Race): Promise<boolean> {
+    this.turn += 1
+    const { turn } = this
+    const wanted = () => turn === this.turn
+    const job = this.laying.then(async () => {
+      if (wanted()) await this.build(race)
+      if (wanted()) this.change({ ready: true })
+      return wanted()
+    }).catch((problem: unknown) => {
+      console.error(problem)
+      this.change({ stuck: true })
+      return false
+    })
+    this.laying = job
+    return job
+  }
+
+  /** A road that is already there is ready at once. A new one takes a moment, and nothing moves until it is done. */
+  private async build(race: Race): Promise<void> {
+    const { show, stage } = this
+    const fresh = !stage.world.holds(race.track)
+    if (fresh) {
+      this.change({ ready: false })
+      this.sound.holdOn()
+      await Promise.all([breathe(), bringFor(race, this.art)])
+    }
+    this.race = race
+    show.enter(race)
+    if (!fresh) return
+    show.update(race, NEUTRAL_INPUT, 0)
+    await stage.rehearse()
+  }
+
+  private setOff(area: number | null): void {
+    const { show, sound } = this
+    this.live = true
+    this.sinceFinish = 0
+    show.camera.switchTo(area === null ? 'grid' : 'gate', true)
+    sound.reset()
+    sound.music('grid')
+    this.radio.tune(area === null ? null : STORY[AREAS[area].id])
+    this.change({ ...FRESH, screen: 'race', area })
+  }
+
+  private wrapUp(): void {
+    const { goal } = this.race
+    if (goal.kind === 'race') this.toResults(goal.stats)
+    else if (goal.kind === 'delivery') this.toReport(goal)
+  }
+
+  private toResults(stats: RaceStats | null): void {
     this.photoDue = true
     this.show.flash()
     this.sound.play('shutter')
     this.sound.music('results')
-    this.change({ screen: 'results', stats: this.race.stats })
+    this.change({ screen: 'results', stats })
+  }
+
+  private toReport({ won, stats }: Delivery): void {
+    const { area, journey: before } = this.state
+    if (area === null || !stats) return
+    const journey = won ? afterWin(before, area, stats) : afterLoss(before, area)
+    saveJourney(journey)
+    this.radio.tune(null)
+    if (won) this.sound.music(isLast(area) ? 'home' : 'results')
+    this.change({ screen: won && isLast(area) ? 'ending' : 'report', report: { won, stats }, journey })
   }
 
   /** Changes screen when it is time to, without anyone pressing anything. */
   private moveOn(dt: number): void {
     const { race, state } = this
+    if (state.screen === 'cover' && state.ready && performance.now() - this.openedAt > COVER_SECONDS * 1000) this.setOff(state.area)
     if (this.live && race.phase === 'finished') {
       this.sinceFinish += dt
-      if (state.screen === 'race' && this.sinceFinish > RESULTS_AFTER) this.toResults()
-      if (this.sinceFinish > REEL_AFTER) this.playReel()
+      if (state.screen === 'race' && this.sinceFinish > RESULTS_AFTER[race.goal.kind]) this.wrapUp()
+      if (state.screen === 'results' && this.sinceFinish > REEL_AFTER) void this.play(this.reel)
     }
     // Nobody is here any more, so get ready for the next person.
-    if (state.screen === 'results' && this.idle > this.patience) this.toTitle()
+    if (this.idle > this.patience) void this.toTitle()
   }
 
   private shudder(event: RaceEvent): void {
     const { controls } = this
-    if (event.type === 'hit') controls.rumble(event.victim === 0 ? 0.9 : event.heavy ? 0.7 : 0.4, event.heavy ? 140 : 80)
+    if (event.type === 'hit') controls.rumble(event.victim === PLAYER_ID ? 0.9 : event.heavy ? 0.7 : 0.4, event.heavy ? 140 : 80)
     else if (event.type === 'knockout') controls.rumble(0.9, 240)
     else if (event.type === 'wreck') controls.rumble(1, 500)
+    else if (event.type === 'crunch' || event.type === 'tankBurst') controls.rumble(0.8, 220)
+    else if (event.type === 'gateShut') controls.rumble(1, 380)
     else if (event.type === 'blast' && event.hitPlayer) controls.rumble(1, 320)
-    else if (event.type === 'land' && event.rider === 0 && event.force > 5) controls.rumble(Math.min(1, event.force / 14), 120)
-    else if (event.type === 'bump' || (event.type === 'scrape' && event.rider === 0)) controls.rumble(0.5, 90)
+    else if (event.type === 'land' && event.rider === PLAYER_ID && event.force > 5) controls.rumble(Math.min(1, event.force / 14), 120)
+    else if (event.type === 'bump' || (event.type === 'scrape' && event.rider === PLAYER_ID)) controls.rumble(0.5, 90)
   }
 
   private pressed(key: MenuKey | SystemKey): void {
@@ -257,11 +409,16 @@ export class Game {
   private tellBooth(): void {
     this.sinceBooth = 0
     const { race, state } = this
+    const { player, goal, score, knockouts, track: { course } } = race
+    const share = (s: number) => clamp01(s / course.length)
+    const { id, name } = race.track.stretchAt(player.s)
     this.booth.send({
       type: 'ride',
       ride: {
-        riding: this.live && state.screen === 'race', score: Math.round(race.score.total), place: race.place, mph: Math.round(race.player.v * MPH),
-        knockouts: race.knockouts, progress: Math.min(1, race.player.s / TRACK_LENGTH), stretch: stretchAt(race.player.s).name,
+        riding: this.live && state.screen === 'race',
+        score: Math.round(score.total), mph: Math.round(player.v * MPH), knockouts,
+        ...(goal.kind === 'race' && { place: goal.place }), ...(goal.kind === 'delivery' && { charge: goal.charge }),
+        stretch: id, road: name, progress: share(player.s), marks: course.stretches.slice(1).map(({ from }) => share(from)),
       },
     })
   }
@@ -269,14 +426,21 @@ export class Game {
   private change(part: Partial<GameState>): void {
     const { screen } = this.state
     this.state = { ...this.state, ...part }
-    if (this.state.screen !== screen) this.makeRoom()
+    if (this.state.screen !== screen) {
+      this.idle = 0
+      this.openedAt = performance.now()
+      this.patience = PATIENCE[this.state.screen] ?? Infinity
+      this.makeRoom()
+    }
     this.changes.emit(this.state)
   }
 
   private makeRoom(): void {
     const { screen } = this.state
     const wide = window.innerWidth > window.innerHeight * 1.15
-    this.stage.setAside(wide && screen !== 'race' ? MENU_ROOM.right : 0, !wide && screen === 'results' ? MENU_ROOM.up : 0)
+    const beside = wide && (screen === 'title' || screen === 'results' || screen === 'report')
+    const below = !wide && (screen === 'results' || screen === 'report')
+    this.stage.setAside(beside ? MENU_ROOM.right : 0, below ? MENU_ROOM.up : 0)
   }
 
   private readonly fit = (): void => {
@@ -303,34 +467,4 @@ export class Game {
   }
 }
 
-/** Lets the browser draw the loading screen between heavy jobs. */
-const breathe = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)))
-
-function chooseQuality(): Quality {
-  const asked = new URLSearchParams(location.search).get('quality') ?? loadPreferences().quality
-  return asked && asked in QUALITY ? QUALITY[asked as QualityId] : guessQuality()
-}
-
-/** Gets everything ready, reporting how far along it is from 0 to 1. */
-export async function loadGame(canvas: HTMLCanvasElement, progress: (share: number) => void): Promise<Game> {
-  const loading = loadArt()
-  // Signs, bike numbers and posters are painted with this font, so it has to be here first.
-  await Promise.all(['600', '800', 'italic 800'].map((style) => document.fonts.load(`${style} 64px ${FONT}`))).catch(() => {})
-  const art = await loading
-  progress(0.15)
-  await breathe()
-  const sound = new Sound()
-  await sound.prepare().catch((problem: unknown) => console.warn('No sound on this device.', problem))
-  progress(0.4)
-  await breathe()
-  const game = new Game(canvas, chooseQuality(), art, sound)
-  progress(0.8)
-  await breathe()
-  // Better behind the loading screen than in the first corner.
-  game.step(1 / 60)
-  await game.stage.rehearse()
-  progress(1)
-  await breathe()
-  game.run()
-  return game
-}
+const newRace = (ride?: Ride) => new Race(Math.floor(Math.random() * 1e9), ride)

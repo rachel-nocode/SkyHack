@@ -1,10 +1,15 @@
+import type { RideId } from './bodies'
 import type { WeaponId } from './moves'
 
-export type RivalStyle = 'brawler' | 'flanker' | 'rammer' | 'bomber' | 'leader'
+/** The first five ride bikes. A crusher drives a car, a hauler a truck, and the warlord a rig. */
+export type FighterStyle = 'brawler' | 'flanker' | 'rammer' | 'bomber' | 'leader' | 'crusher' | 'hauler' | 'warlord'
 
-export interface RivalProfile {
+/** Who someone is, and how they fight. */
+export interface Fighter {
   name: string
-  style: RivalStyle
+  style: FighterStyle
+  /** What they turn up in. A bike, unless it says otherwise. */
+  ride?: RideId
   weapon: WeaponId
   health: number
   /** Share of every shove this rival shrugs off. */
@@ -17,18 +22,29 @@ export interface RivalProfile {
   rest: number
   damage: number
   bounty: number
+  /** Paint, accent, suit. */
+  colors: readonly [string, string, string]
+  /** One of many. Their fall gets a shorter look, so a crowd never stops the ride. */
+  minor?: boolean
+}
+
+/** The one a whole ride has been leading up to. */
+export const isBoss = ({ style }: Fighter): boolean => style === 'leader' || style === 'warlord'
+
+/** When a fighter lets the player catch up. */
+export interface Meeting {
   /** Where on the course the player should run into them. */
   meetAt: number
   /** After this point they break away, so the chance to knock them out is limited. */
   leaveAt: number
   /** Metres ahead of the group's meeting point. */
   spacing: number
-  /** Bike paint, accent, suit. */
-  colors: readonly [string, string, string]
+  /** Hunters wait for the player and never give up. Racers ride their own race. */
+  hunts?: boolean
 }
 
-/** Listed from last place to first. The player starts behind all of them. */
-export const ROSTER: readonly RivalProfile[] = [
+/** The field of the quick race, from last place to first. The player starts behind all of them. */
+export const ROSTER: ReadonlyArray<Fighter & Meeting> = [
   {
     name: 'Moth', style: 'brawler', weapon: 'pipe', health: 50, weight: 0, guards: false, tell: 0.62, rest: 1.9, damage: 12,
     bounty: 800, meetAt: 190, leaveAt: 880, spacing: 0, colors: ['#e9e2d0', '#2f9e8f', '#4a4038'],

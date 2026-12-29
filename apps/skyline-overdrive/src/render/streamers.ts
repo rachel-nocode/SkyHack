@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { withAir } from './atmosphere'
+import { scrap } from './shape'
 
 const POINTS = 13
 const SPACING = 0.085
@@ -64,7 +65,6 @@ export class Streamers {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
+    scrap(this.mesh)
   }
 }

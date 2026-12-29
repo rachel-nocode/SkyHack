@@ -24,9 +24,9 @@ export const LAMP = new THREE.Vector3(0, 0.8, -0.9)
 /** Ends of the two exhausts, where flames come from. */
 export const EXHAUSTS = [new THREE.Vector3(0.085, 0.8, 1.034), new THREE.Vector3(-0.085, 0.8, 1.034)] as const
 
-/** Palette for a bike: paint and accent change, the rest are the same metals and lights. */
-export function bikeColors(paint: string, accent: string): string[] {
-  return [paint, accent, '#101215', '#a9b0b6', '#c08a3a', '#ff2414', '#fff3dc', '#ff7a22']
+/** The palette every sculpted vehicle is painted with. The rubber, the steel and the lights are always the same. */
+export function vehicleColors(paint: string, accent: string, second = '#c08a3a'): string[] {
+  return [paint, accent, '#101215', '#a9b0b6', second, '#ff2414', '#fff3dc', '#ff7a22']
 }
 
 /** How much of each circle the ten spokes cover, from the hub out to the rim. */

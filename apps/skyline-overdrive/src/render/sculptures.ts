@@ -1,8 +1,12 @@
 import * as THREE from 'three'
+import type { RideId } from '../sim/bodies'
 import { download } from './download'
 import type { SuitCanvas } from './livery'
 import bikeFile from './sculptures/bike.bin?url'
+import carFile from './sculptures/car.bin?url'
+import haulerFile from './sculptures/hauler.bin?url'
 import riderFile from './sculptures/rider.bin?url'
+import tollkeeperFile from './sculptures/tollkeeper.bin?url'
 import type { SculptedPose } from './skeleton'
 
 /**
@@ -21,9 +25,34 @@ export interface RiderSculpture {
   canvas: SuitCanvas
 }
 
-export interface Sculptures {
-  bike: Sculpture
-  rider: RiderSculpture
+/** Everything with four wheels or more. */
+export type MachineId = Exclude<RideId, 'bike'>
+
+export interface Axle {
+  /** Metres behind the middle. */
+  z: number
+  /** From the middle to the outside of the tyre. */
+  outside: number
+  radius: number
+  steers: boolean
+}
+
+/** Lamps and vents, as [x, h, z] on the right-hand side. */
+type Spot = readonly [number, number, number]
+
+interface MachineFacts {
+  axles: readonly Axle[]
+  head: Spot
+  tail: Spot
+  /** Where it smokes once it has taken a beating. */
+  hood: Spot
+  /** Pipes that spit fire. */
+  stacks?: readonly Spot[]
+}
+
+/** A car or a truck, standing at the origin and facing -Z. Its one wheel is a metre high, with the outside facing +X. */
+export interface MachineSculpture extends MachineFacts {
+  pieces: Sculpture
 }
 
 interface Contents {
@@ -32,15 +61,18 @@ interface Contents {
   pieces: Array<{ name: string; level: number; points: number; corners: number; wide: number }>
   pose?: SculptedPose
   canvas?: SuitCanvas
+  machine?: MachineFacts
 }
 
-export async function loadSculptures(): Promise<Sculptures> {
-  const [bike, rider] = await Promise.all([bikeFile, riderFile].map(async (file) => inflate(await download(file))))
-  return { bike: unpackBike(bike), rider: unpackRider(rider) }
-}
+export const MACHINES: readonly MachineId[] = ['car', 'hauler', 'rig']
+const MACHINE_FILES: Record<MachineId, string> = { car: carFile, hauler: haulerFile, rig: tollkeeperFile }
 
-async function inflate(packed: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
-  const opened = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'))
+export const loadBike = async (): Promise<Sculpture> => unpackBike(await open(bikeFile))
+export const loadRider = async (): Promise<RiderSculpture> => unpackRider(await open(riderFile))
+export const loadMachine = async (id: MachineId): Promise<MachineSculpture> => unpackMachine(await open(MACHINE_FILES[id]))
+
+async function open(file: string): Promise<Uint8Array> {
+  const opened = new Blob([await download(file)]).stream().pipeThrough(new DecompressionStream('deflate'))
   return new Uint8Array(await new Response(opened).arrayBuffer())
 }
 
@@ -50,6 +82,12 @@ export function unpackRider(data: Uint8Array): RiderSculpture {
   const { pieces, contents: { pose, canvas } } = unpack(data)
   if (!pose || !canvas) throw new Error('This model is not a rider.')
   return { pieces, pose, canvas }
+}
+
+export function unpackMachine(data: Uint8Array): MachineSculpture {
+  const { pieces, contents: { machine } } = unpack(data)
+  if (!machine) throw new Error('This model has no wheels.')
+  return { pieces, ...machine }
 }
 
 function unpack(data: Uint8Array): { pieces: Sculpture; contents: Contents } {
