@@ -10,6 +10,7 @@ uniform float uShutter;
 uniform float uThick;
 uniform float uClock;
 uniform float uPower;
+uniform float uNear;
 varying vec2 vUv;
 varying float vFade;
 varying vec3 vWorld;
@@ -26,7 +27,7 @@ void main() {
   vWorld = world;
   vUv = position.xy * 2.0;
   float edge = 1.0 - smoothstep(0.34, 0.5, max(abs(near.x / uBox.x), abs(near.z / uBox.z)));
-  vFade = uPower * edge * smoothstep(0.9, 3.0, dist) * (uThick / width);
+  vFade = uPower * edge * smoothstep(uNear * 0.3, uNear, dist) * (uThick / width);
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
 `
@@ -60,6 +61,8 @@ export interface StreakOptions {
   thick: number
   /** Seconds of travel each streak covers. */
   shutter: number
+  /** Streaks closer than this fade out, or they would cross the lens like scratches. */
+  near: number
   tone: string
 }
 
@@ -67,7 +70,7 @@ export interface StreakOptions {
 export class Streaks {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>
 
-  constructor({ count, box, fall, thick, shutter, tone }: StreakOptions) {
+  constructor({ count, box, fall, thick, shutter, near, tone }: StreakOptions) {
     const geometry = new THREE.InstancedBufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3))
     geometry.setIndex([0, 1, 2, 0, 2, 3])
@@ -79,7 +82,7 @@ export class Streaks {
       uniforms: {
         ...air,
         uFall: { value: new THREE.Vector3(...fall) }, uTravel: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(...box) },
-        uShutter: { value: shutter }, uThick: { value: thick }, uClock: { value: 0 }, uPower: { value: 0 }, uTone: { value: new THREE.Color(tone) },
+        uShutter: { value: shutter }, uThick: { value: thick }, uNear: { value: near }, uClock: { value: 0 }, uPower: { value: 0 }, uTone: { value: new THREE.Color(tone) },
       },
     }))
     this.mesh.frustumCulled = false

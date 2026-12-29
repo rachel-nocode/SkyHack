@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { TAU } from '../sim/math'
 import { GAP, PAD_HALF_WIDTH, PAD_LENGTH, PADS, RAMPS, ROAD_HALF_WIDTH, TRACK_LENGTH } from '../sim/track'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS, withAir } from './atmosphere'
 import type { BakedTextures } from './bake'
@@ -52,6 +53,9 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         vec4 roadTex;
         float roadPaint;
         float roadPool;
+        float roadWorn;
+        float roadRib;
+        vec3 roadStud;
         vec2 roadTilt;
         vec3 acrossRoad;
         vec3 alongRoad;
@@ -102,29 +106,38 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
           acrossRoad = normalize(stepX * roadY.y - stepY * roadX.y) * turn;
           alongRoad = normalize(stepY * roadX.x - stepX * roadY.x) * turn;
         }
-        vec4 nearTex = texture2D(uAsphalt, vRoad / 5.0);
-        vec4 wideTex = texture2D(uAsphalt, vRoad.yx / 23.0 + 0.31);
-        roadTex = vec4(nearTex.rg, mix(nearTex.ba, wideTex.ba, 0.45));
+        vec4 nearTex = texture2D(uAsphalt, vRoad / 4.0);
+        vec4 wideTex = texture2D(uAsphalt, vRoad.yx / 19.0 + 0.31);
+        roadTex = vec4(nearTex.rg, mix(nearTex.ba, wideTex.ba, 0.35));
         vec4 blot = texture2D(uNoise, vRoad * vec2(0.045, 0.012));
+        float broad = texture2D(uNoise, vRoad * vec2(0.016, 0.0037) + 0.37).a;
 
-        // Four lanes, darkened where tyres run, with resurfaced strips and expansion joints.
+        // Four lanes, polished where tyres run and stained down the middle, between paler shoulders.
+        float side = abs(vRoad.x);
         float lane = abs(fract((vRoad.x + 7.2) / 3.6) - 0.5) * 3.6;
-        float rubber = band(lane, 0.78, 0.34, 0.3) * step(abs(vRoad.x), 7.2);
-        float patchId = floor(vRoad.y / 37.0);
-        float patched = step(0.62, fract(sin(patchId * 91.7) * 437.5)) *
-          band(vRoad.x, (floor(fract(sin(patchId * 17.3) * 91.3) * 4.0) - 1.5) * 3.6, 1.7, soft.x) *
-          band(fract(vRoad.y / 37.0), 0.5, 0.34, soft.y / 37.0);
-        float joint = band(mod(vRoad.y, 40.0), 20.0, 0.11, soft.y);
-        float asphalt = (roadTex.a * 0.13 + 0.035) * (1.0 - rubber * 0.28) * (1.0 - patched * 0.42);
-        vec3 tone = asphalt * vec3(1.0, 0.985, 1.02);
+        float carriageway = smoothstep(7.42 + soft.x, 7.42 - soft.x, side);
+        roadWorn = band(lane, 0.8, 0.22, 0.26) * carriageway;
+        float oil = band(lane, 0.0, 0.10, 0.42) * carriageway;
+        float asphalt = 0.045 + roadTex.a * 0.17;
+        asphalt *= (0.82 + broad * 0.36) * (1.0 + roadWorn * 0.16) * (1.0 - oil * 0.14);
+        vec3 tone = asphalt * mix(vec3(1.12, 1.07, 1.0) * 1.55, vec3(1.0, 0.985, 1.0), carriageway);
+
+        // Ribs along the shoulder that hum under a tyre.
+        float ribs = band(side, 7.84, 0.17, soft.x) * smoothstep(0.35, 0.05, soft.y);
+        roadRib = sin(vRoad.y * 20.944) * ribs;
+        tone *= 1.0 + roadRib * 0.22;
 
         float dash = band(mod(vRoad.y, 12.0), 6.0, 2.1, soft.y);
-        float lines = (band(abs(vRoad.x), 3.6, 0.075, soft.x) + band(vRoad.x, 0.0, 0.075, soft.x)) * dash;
-        lines += band(abs(vRoad.x), 7.35, 0.09, soft.x);
-        float scuffed = smoothstep(0.18, 0.62, roadTex.a + blot.b * 0.35);
+        float lines = (band(side, 3.6, 0.075, soft.x) + band(side, 0.0, 0.075, soft.x)) * dash;
+        lines += band(side, 7.35, 0.09, soft.x);
+        float scuffed = smoothstep(0.10, 0.5, roadTex.a + blot.b * 0.35);
         roadPaint = clamp(lines, 0.0, 1.0) * scuffed;
-        tone = mix(tone, vec3(0.62, 0.61, 0.58), roadPaint * 0.9);
-        tone = mix(tone, vec3(0.035), joint);
+        tone = mix(tone, vec3(0.74, 0.72, 0.68), roadPaint * 0.94);
+
+        // Glass studs between the dashes throw light back at the riders.
+        float studs = (band(side, 3.6, 0.05, soft.x) + band(side, 0.0, 0.05, soft.x)) * band(mod(vRoad.y + 6.0, 12.0), 6.0, 0.06, soft.y);
+        studs += band(side, 7.6, 0.05, soft.x) * band(mod(vRoad.y, 12.0), 6.0, 0.06, soft.y);
+        roadStud = vec3(1.0, 0.72, 0.36) * studs;
 
         // Water settles in the low spots. More of it in the storm and after.
         float low = blot.a * 0.62 + (1.0 - roadTex.a) * 0.16 + blot.r * 0.22;
@@ -134,13 +147,13 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         diffuseColor.rgb = tone;
       `.replaceAll('EDGE_X', EDGE.toFixed(2)))
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
-        float dry = mix(roadTex.b * 0.92, 0.5, roadPaint * 0.6);
+        float dry = mix(roadTex.b * (0.86 - roadWorn * 0.16), 0.5, roadPaint * 0.6);
         dry = mix(dry, dry * 0.52, uWet);
         float roughnessFactor = mix(dry, 0.045, roadPool);
       `)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         {
-          roadTilt = (roadTex.rg * 2.0 - 1.0) * (1.0 - roadPool) * 0.55;
+          roadTilt = (roadTex.rg * 2.0 - 1.0) * (1.0 - roadPool) * (1.0 - roadPaint * 0.5) * 0.5 + vec2(0.0, roadRib * 0.3);
           if (uStorm > 0.02) {
             // Rain rings on standing water.
             vec2 cell = floor(vRoad * 2.6);
@@ -155,6 +168,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         }
       `)
       .replace('#include <emissivemap_fragment>', /* glsl */ `
+        totalEmissiveRadiance += roadStud * mix(1.2, 7.0, max(uNight, uStorm)) * smoothstep(120.0, 30.0, length(vWorld - cameraPosition));
         if (uNight + uStorm > 0.02) {
           vec3 toEye = normalize(cameraPosition - vWorld);
           vec3 deckUp = normalize(cross(acrossRoad, -alongRoad));
@@ -187,8 +201,7 @@ function stripMaterial(): THREE.ShaderMaterial {
       ${AIR_FUNCTIONS}
       ${STRIP_LIGHT}
       void main() {
-        float cells = smoothstep(0.02, 0.08, abs(fract(vRoad.y / 2.0) - 0.5));
-        gl_FragColor = vec4(throughAir(stripLight(vRoad.y) * cells, vWorld, cameraPosition), streak(vWorld, cameraPosition));
+        gl_FragColor = vec4(throughAir(stripLight(vRoad.y), vWorld, cameraPosition), streak(vWorld, cameraPosition));
       }
     `,
   })
@@ -254,14 +267,23 @@ const DECK: SweepPart[] = [{ outline: [[-EDGE, 0], [EDGE, 0]] }]
 
 const CONCRETE = [0, 0.86, 0, 0] as const
 const DARK_STEEL = [1, 0.42, 0.8, 0] as const
-const LIGHT_STEEL = [2, 0.34, 0.9, 0] as const
+const RAIL_PAINT = [6, 0.45, 0.1, 0] as const
 
-/** Barriers, rails and the box girder that holds the road up. */
+/** Where the handrail runs: distance from the middle of the road, and the heights of its two bars. */
+export const RAIL = { x: EDGE + 0.38, top: 1.06, middle: 0.84 } as const
+
+const pipe = (x: number, h: number, radius: number): SweepPart => ({
+  surface: RAIL_PAINT,
+  outline: Array.from({ length: 7 }, (_, i): [number, number] => [x - Math.cos(i * (TAU / 6)) * radius, h + Math.sin(i * (TAU / 6)) * radius]),
+})
+
+/** Handrails on both barriers. Too thin to throw a shadow worth having. */
+const RAILS: SweepPart[] = [-1, 1].flatMap((side) => [pipe(side * RAIL.x, RAIL.top, 0.055), pipe(side * RAIL.x, RAIL.middle, 0.032)])
+
+/** Barriers and the box girder that holds the road up. */
 const SHELL: SweepPart[] = [
   { surface: CONCRETE, outline: [[EDGE, 0], [EDGE + 0.16, 0.22], [EDGE + 0.24, 0.62], [EDGE + 0.52, 0.62], [EDGE + 0.6, -0.1]] },
   { surface: CONCRETE, outline: [[-EDGE - 0.6, -0.1], [-EDGE - 0.52, 0.62], [-EDGE - 0.24, 0.62], [-EDGE - 0.16, 0.22], [-EDGE, 0]] },
-  { surface: LIGHT_STEEL, outline: [[EDGE + 0.32, 0.96], [EDGE + 0.32, 1.06], [EDGE + 0.46, 1.06], [EDGE + 0.46, 0.96], [EDGE + 0.32, 0.96]] },
-  { surface: LIGHT_STEEL, outline: [[-EDGE - 0.46, 0.96], [-EDGE - 0.46, 1.06], [-EDGE - 0.32, 1.06], [-EDGE - 0.32, 0.96], [-EDGE - 0.46, 0.96]] },
   {
     surface: CONCRETE,
     outline: [
@@ -306,6 +328,9 @@ export function createRoad(textures: BakedTextures, structure: THREE.Material): 
       add(sweep(SHELL, a, b, 5), structure, { cast: true, receive: true })
       add(sweep(STRIP, a, b, 5), strip)
     }
+  })
+  eachChunk(300, (from, to) => {
+    for (const [a, b] of aroundGap(from, to)) add(sweep(RAILS, a, b, 5), structure, { receive: true })
   })
 
   for (const pad of PADS) {

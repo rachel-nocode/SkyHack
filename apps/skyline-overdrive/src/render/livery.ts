@@ -160,16 +160,20 @@ function standOut(background: string, choices: string[]): string {
   return choices.reduce((best, choice) => (apart(choice) > apart(best) ? choice : best))
 }
 
-function blank(size: number): [HTMLCanvasElement, Pen] {
+/** Starts from a solid coat of paint. See-through gaps would leave a dark edge around every graphic. */
+function coat(size: number, color: string): [HTMLCanvasElement, Pen] {
   const canvas = document.createElement('canvas')
   canvas.width = size
   canvas.height = size
-  return [canvas, canvas.getContext('2d')!]
+  const pen = canvas.getContext('2d', { alpha: false })!
+  pen.fillStyle = color
+  pen.fillRect(0, 0, size, size)
+  return [canvas, pen]
 }
 
 /** Top quarter: left side. Second quarter: right side. Bottom half: from above. */
 export function paintBikeLivery(livery: Livery, size: number): THREE.CanvasTexture {
-  const [canvas, pen] = blank(size)
+  const [canvas, pen] = coat(size, livery.paint)
   const { fromZ, toZ, fromY, toY } = SIDE
   const quarter = size / 4
   for (const right of [false, true]) {
@@ -208,7 +212,7 @@ export function paintBikeLivery(livery: Livery, size: number): THREE.CanvasTextu
 
 /** Left half: the rider's back. Right half: the chest. x runs across, y runs up, in metres. */
 export function paintSuitLivery(livery: Livery, size: number): THREE.CanvasTexture {
-  const [canvas, pen] = blank(size)
+  const [canvas, pen] = coat(size, livery.suit)
   for (const front of [false, true]) {
     pen.save()
     pen.beginPath()

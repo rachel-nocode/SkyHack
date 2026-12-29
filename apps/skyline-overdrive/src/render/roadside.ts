@@ -4,7 +4,7 @@ import { BRIDGES, curvatureAt, GAP, RAMPS, ROAD_HALF_WIDTH, TRACK_END, TRACK_LEN
 import { air, AIR_UNIFORMS } from './atmosphere'
 import { ADD_LIGHT } from './materials'
 import { Modeler } from './modeling'
-import { FIRST_LAMP, LAMP_GAP } from './road'
+import { FIRST_LAMP, LAMP_GAP, RAIL } from './road'
 import { RoadCopies, roadMatrix, roadPoint, type Placement } from './ribbon'
 import { SignFaces, type SignId } from './signs'
 
@@ -24,9 +24,9 @@ const onBridge = (s: number, margin = 0) => BRIDGES.some(({ from, to }) => s > f
 
 function lampModel(): THREE.BufferGeometry {
   const m = new Modeler()
-  m.paint(1, 0.45, 0.7).move(0, 0.2, 0, () => m.box(0.42, 0.5, 0.5))
+  m.paint(2, 0.5, 0.35).move(0, 0.2, 0, () => m.box(0.36, 0.5, 0.42))
   const mast = [v(0, 0, 0), v(0, 3, 0), v(-0.05, 6, 0), v(-0.4, 7.7, 0), v(-1.2, 8.6, 0), v(-2.5, 8.95, 0), v(-3.9, 9, 0)]
-  m.paint(1, 0.4, 0.8).tube(mast, [0.13, 0.12, 0.1, 0.09, 0.08, 0.07, 0.05], 8)
+  m.paint(2, 0.45, 0.35).tube(mast, [0.11, 0.1, 0.09, 0.08, 0.07, 0.06, 0.05], 8)
   m.paint(2, 0.35, 0.9).move(-3.2, 8.97, 0, () => m.box(2.4, 0.09, 0.36))
   m.paint(5, 0.4, 0, 7).move(-3.2, 8.9, 0, () => m.box(2.2, 0.05, 0.26))
   return m.build()
@@ -78,6 +78,19 @@ function lamps(structure: THREE.Material): { copies: RoadCopies[]; cone: THREE.M
   const cones = new RoadCopies(shape, cone, placements, 420, 20)
   cones.mesh.renderOrder = 7
   return { copies: [new RoadCopies(lampModel(), structure, placements, 520, 30), cones], cone }
+}
+
+/** The uprights that carry the handrail. */
+function railPosts(structure: THREE.Material): RoadCopies {
+  const m = new Modeler()
+  const height = RAIL.top - 0.6
+  m.paint(6, 0.45, 0.1).move(0, 0.6 + height / 2, 0, () => m.box(0.05, height, 0.075))
+  const placements: Placement[] = []
+  for (let s = TRACK_START + 6; s < TRACK_END - 6; s += 2.5) {
+    if (nearGap(s, 0.5)) continue
+    for (const side of [-1, 1]) placements.push({ s, matrix: roadMatrix(s, side * RAIL.x, 0) })
+  }
+  return new RoadCopies(m.build(), structure, placements, 240, 20)
 }
 
 function piers(structure: THREE.Material): RoadCopies {
@@ -148,11 +161,12 @@ function gantry(m: Modeler, signs: SignFaces, s: number, faces: Array<{ id: Sign
   }
 }
 
-/** A cable-stayed bridge: two tall pylons and fans of cable that flick past at speed. */
-function cableBridge(m: Modeler, from: number, to: number, cableStep: number): void {
+const PYLON_GAP = 62
+
+/** The tall towers of a cable-stayed bridge. */
+function pylons(m: Modeler, from: number, to: number): void {
   const reach = EDGE + 1.7
-  const pylons = [from + 62, to - 62]
-  for (const s of pylons) {
+  for (const s of [from + PYLON_GAP, to - PYLON_GAP]) {
     m.at(roadMatrix(s, 0, 0, undefined, true), () => {
       m.mirror(() => {
         const leg = [v(reach + 1.2, -95, 0), v(reach + 0.8, -3, 0), v(reach + 0.4, 14, 0), v(4.4, 46, 0), v(1.7, 70, 0)]
@@ -167,15 +181,24 @@ function cableBridge(m: Modeler, from: number, to: number, cableStep: number): v
       m.move(0, 72, 0, () => m.box(3.4, 5, 1.7))
       m.paint(4, 0.4, 0, 8).move(0, 75.2, 0, () => m.ball(0.5, 6, 8))
     })
+  }
+}
+
+/**
+ * Fans of cable that flick past at speed. They are lit from inside, warm by day and cool by night,
+ * because bare steel against a bright sky is nothing but black lines.
+ */
+function cables(m: Modeler, from: number, to: number, step: number, lamp: number): void {
+  for (const s of [from + PYLON_GAP, to - PYLON_GAP]) {
     for (const side of [-1, 1]) {
       for (const way of [-1, 1]) {
-        for (let k = 1; k * cableStep <= 62; k += 1) {
-          const along = k * cableStep
-          const foot = roadPoint(s + way * along, side * (EDGE + 0.55), 0.5)
-          const top = roadPoint(s, 0, 0).add(v(0, 38 + (along / 62) * 31, 0))
-          const outward = roadPoint(s, side * (3.4 - (along / 62) * 1.9), 0).sub(roadPoint(s, 0, 0))
-          m.paint(2, 0.4, 0.75).tube([foot, top.add(outward)], 0.075, 5, false)
-          m.paint(1, 0.5, 0.7).tube([foot, foot.clone().lerp(top, 0.035)], 0.15, 6)
+        for (let along = step; along <= PYLON_GAP; along += step) {
+          const climb = along / PYLON_GAP
+          const foot = roadPoint(s + way * along, side * (EDGE + 0.62), 0.5)
+          const outward = roadPoint(s, side * (3.4 - climb * 1.9), 0).sub(roadPoint(s, 0, 0))
+          const top = roadPoint(s, 0, 0).add(v(0, 38 + climb * 31, 0)).add(outward)
+          m.paint(lamp, 0.5, 0, 1.7).tube([foot, top], 0.055, 5, false)
+          m.paint(6, 0.5, 0.1).tube([foot, foot.clone().lerp(top, 0.03)], 0.11, 6)
         }
       }
     }
@@ -259,17 +282,17 @@ export function createRoadside(structure: THREE.Material, signs: SignFaces, cabl
   const rng = new Rng(77)
   const group = new THREE.Group()
   const { copies: lampCopies, cone } = lamps(structure)
-  const copies = [...lampCopies, piers(structure), chevrons(structure)]
+  const copies = [...lampCopies, railPosts(structure), piers(structure), chevrons(structure)]
   copies.forEach(({ mesh }) => group.add(mesh))
-  lampCopies[0].mesh.castShadow = true
 
   const props: THREE.BufferGeometry[] = []
-  const piece = (draw: (m: Modeler) => void, castShadow = false) => {
+  // Only big, solid things throw shadows. A real sun blurs the shadow of a pole away to nothing.
+  const piece = (draw: (m: Modeler) => void, { cast = false, receive = true } = {}) => {
     const m = new Modeler()
     draw(m)
     const mesh = new THREE.Mesh(m.build(), structure)
-    mesh.castShadow = castShadow
-    mesh.receiveShadow = true
+    mesh.castShadow = cast
+    mesh.receiveShadow = receive
     props.push(mesh.geometry)
     group.add(mesh)
   }
@@ -292,9 +315,12 @@ export function createRoadside(structure: THREE.Material, signs: SignFaces, cabl
   })
   piece((m) => finishGate(m, signs, 14, 'start'))
   piece((m) => finishGate(m, signs, TRACK_LENGTH, 'finish'))
-  for (const { from, to } of BRIDGES) piece((m) => cableBridge(m, from, to, cableStep), true)
+  BRIDGES.forEach(({ from, to }, i) => {
+    piece((m) => pylons(m, from, to), { cast: true })
+    piece((m) => cables(m, from, to, cableStep, i === 0 ? 5 : 7), { receive: false })
+  })
   for (const { from, length, x, halfWidth, height } of RAMPS) {
-    piece((m) => rampBody(m, from, length, x, Math.min(halfWidth, EDGE - 0.02), height), true)
+    piece((m) => rampBody(m, from, length, x, Math.min(halfWidth, EDGE - 0.02), height), { cast: true })
   }
   piece((m) => {
     brokenEdge(m, GAP.from, 1, 2.6, rng)

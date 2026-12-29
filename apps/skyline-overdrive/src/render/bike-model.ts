@@ -39,17 +39,20 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const slices = (rows: Array<[z: number, y: number, halfWidth: number, halfHeight: number]>, square: number, taper = 0): Slice[] =>
   rows.map(([z, y, halfWidth, halfHeight]) => ({ z, y, halfWidth, halfHeight, square, taper }))
 
+/** The rounded part of a tyre that meets the road. `lean` runs from 0 in the middle to 1 at the shoulder. */
+const crownAt = (radius: number, halfWidth: number, lean: number): [number, number] => {
+  const angle = lean * 1.25
+  return [radius - 0.055 + Math.cos(angle) * 0.055, Math.sin(angle) * halfWidth]
+}
+
 function wheel(radius: number, width: number, front: boolean, detail: number): THREE.BufferGeometry {
   const m = new Modeler(detail)
   const w = width / 2
-  // Tyre: a round crown for leaning on, then the sidewall down to the rim.
-  const crown = Array.from({ length: 9 }, (_, i): [number, number] => {
-    const angle = (i / 8 - 0.5) * 2.5
-    return [radius - 0.055 + Math.cos(angle) * 0.055, Math.sin(angle) * w]
-  })
-  m.paint(RUBBER, 0.78, 0).spin([[radius * 0.7, -w * 0.7], [radius * 0.78, -w * 0.98], ...crown, [radius * 0.78, w * 0.98], [radius * 0.7, w * 0.7]], 36)
+  // Tyre: a round crown for leaning on, then the sidewall down into the rim.
+  const crown = Array.from({ length: 9 }, (_, i) => crownAt(radius, w, i / 4 - 1))
+  m.paint(RUBBER, 0.78, 0).spin([[radius * 0.69, -w * 0.6], [radius * 0.77, -w * 0.97], ...crown, [radius * 0.77, w * 0.97], [radius * 0.69, w * 0.6]], 36)
   const rim = radius * 0.72
-  m.paint(ACCENT, 0.32, 0.55).spin([[rim, -w * 0.72], [rim + 0.012, -w * 0.6], [rim - 0.022, -w * 0.36], [rim - 0.022, w * 0.36], [rim + 0.012, w * 0.6], [rim, w * 0.72]], 36)
+  m.paint(ACCENT, 0.32, 0.55).spin([[rim - 0.004, -w * 0.82], [rim + 0.014, -w * 0.8], [rim - 0.022, -w * 0.36], [rim - 0.022, w * 0.36], [rim + 0.014, w * 0.8], [rim - 0.004, w * 0.82]], 36)
   m.paint(STEEL, 0.4, 0.85).spin([[0.001, -w * 0.85], [0.045, -w * 0.85], [0.05, -w * 0.5], [0.05, w * 0.5], [0.045, w * 0.85], [0.001, w * 0.85]], 14)
   // Brake discs.
   const disc = front ? 0.155 : 0.11
@@ -113,13 +116,16 @@ function spokes(radius: number, width: number, detail: number): THREE.BufferGeom
       for (const spread of [-0.045, 0.045]) m.rod([0.01, 0.035, spread * 0.35], [0, rim - 0.012, spread], [0.022, 0.014], 7)
     })
   }
+  // Tread: slanted cuts that lie on the curve of the tyre, so the outline stays round.
   m.paint(RUBBER, 0.95, 0)
   const cuts = 22
   for (let i = 0; i < cuts; i += 1) {
-    m.place([0, 0, 0], [(i / cuts) * TAU, 0, 0], () => {
-      const side = i % 2 ? 1 : -1
-      m.place([side * w * 0.42, radius - 0.008, 0], [0, side * 0.6, side * -0.32], () => m.box(w * 0.7, 0.012, 0.014))
-    })
+    const side = i % 2 ? 1 : -1
+    m.grid(Array.from({ length: 6 }, (_, j) => {
+      const [r, x] = crownAt(radius + 0.0008, w, side * (0.08 + j * 0.15))
+      const angle = (i / cuts) * TAU + j * 0.035
+      return [-0.02, 0.02].map((half) => v(x, Math.sin(angle + half * side) * r, Math.cos(angle + half * side) * r))
+    }))
   }
   return m.build()
 }
@@ -156,10 +162,10 @@ function steering(detail: number): THREE.BufferGeometry {
   m.paint(PAINT, 0.24, 0.1)
   const arc = Array.from({ length: 11 }, (_, i) => {
     const angle = -0.35 + (i / 10) * 2.2
-    const width = 0.062 - Math.abs(i - 4) * 0.004
+    const width = 0.07 - Math.abs(i - 4) * 0.004
     return Array.from({ length: 7 }, (_, j) => {
       const across = (j / 6) * 2 - 1
-      const r = 0.335 - across * across * 0.045
+      const r = 0.342 - across * across * 0.03
       return v(across * width, 0.3 + Math.sin(angle) * r, -0.71 - Math.cos(angle) * r)
     })
   })

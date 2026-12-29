@@ -131,9 +131,11 @@ export class ChaseCamera {
       }
       case 'grid': {
         // Sweeps from the front of the bike round to the riding position, landing on "go".
-        const t = smoothstep(0.35, 3.1, this.modeTime)
-        orbit(lerp(-2.62, 0, t), lerp(3.3, 3.6, t), lerp(0.75, 1.84, t), lerp(1.02, 1.15, t))
-        goal.look.s += t * 8
+        const t = smoothstep(0.35, 2.9, this.modeTime)
+        const angle = lerp(-2.62, 0, t)
+        orbit(angle, lerp(3.3, 3.6, t) + portrait, lerp(0.75, 1.84, t), lerp(1.02, 1.15, t))
+        // Only looks up the road once the bike is in front of it, so the bike never slips out of a tall screen.
+        goal.look.s += (1 - smoothstep(0.02, 0.45, -angle)) * 8
         goal.fov = lerp(46, 60, t)
         break
       }

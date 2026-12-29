@@ -50,6 +50,22 @@ float tileCells(vec2 p, float period, float seed) {
   }
   return sqrt(nearest);
 }
+/** Gravel seen from above. x: how far from the middle of the nearest stone, y: a random number for that stone. */
+vec2 tileStones(vec2 p, float period, float seed) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 best = vec2(8.0, 0.0);
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 cell = vec2(float(x), float(y));
+      vec2 id = mod(i + cell, period) + seed * 9.7;
+      vec2 d = cell + hash22(id) * 0.8 + 0.1 - f;
+      float away = dot(d, d);
+      if (away < best.x) best = vec2(away, hash21(id + 3.7));
+    }
+  }
+  return vec2(sqrt(best.x), best.y);
+}
 float tilePuffs(vec2 uv, float period, float seed) {
   float a = 1.0 - tileCells(uv * period, period, seed);
   float b = 1.0 - tileCells(uv * period * 2.0, period * 2.0, seed + 3.0);

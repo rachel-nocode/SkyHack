@@ -197,8 +197,8 @@ function helmet(m: Modeler, crest: Crest): void {
   m.grid(Array.from({ length: rings + 1 }, (_, i) =>
     Array.from({ length: sides }, (_, j) => shell(-(j / sides) * TAU, lerp(-1.05, Math.PI / 2, i / rings)))), { loop: true, capStart: true })
   // Visor, with a bright rim and a trim stripe over the crown.
-  m.paint(DARK, 0.4, 0.2).grid(sheet(-1.42, 1.42, -0.36, 0.44, 6, 20, 0.0015))
-  m.paint(VISOR, 0.04, 0.85).grid(sheet(-1.33, 1.33, -0.3, 0.38, 6, 20, 0.004))
+  m.paint(DARK, 0.4, 0.2).grid(sheet(-1.42, 1.42, -0.36, 0.44, 8, 30, 0.002))
+  m.paint(VISOR, 0.04, 0.85).grid(sheet(-1.33, 1.33, -0.3, 0.38, 8, 30, 0.007))
   m.paint(TRIM, 0.2, 0.15)
   for (const side of [-1, 1]) {
     m.grid(sheet(side * 0.16 - 0.05, side * 0.16 + 0.05, 0.47, 1.35, 8, 2, 0.0025))

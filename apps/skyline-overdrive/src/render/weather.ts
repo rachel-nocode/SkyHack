@@ -45,10 +45,10 @@ export class Weather {
 
   constructor(quality: Quality) {
     this.rain = new Streaks({
-      count: Math.round(2600 * quality.particles), box: [34, 18, 60], fall: [3, -22, 4], thick: 0.011, shutter: 0.02, tone: '#dce8f2',
+      count: Math.round(2600 * quality.particles), box: [34, 18, 60], fall: [3, -22, 4], thick: 0.011, shutter: 0.02, near: 3, tone: '#dce8f2',
     })
     this.specks = new Streaks({
-      count: Math.round(420 * quality.particles), box: [30, 11, 90], fall: [0.4, -0.2, 0.3], thick: 0.013, shutter: 0.045, tone: '#fff4e4',
+      count: Math.round(420 * quality.particles), box: [30, 5, 90], fall: [0.4, -0.2, 0.3], thick: 0.018, shutter: 0.018, near: 9, tone: '#fff4e4',
     })
     this.group.add(this.rain.mesh, this.specks.mesh)
   }

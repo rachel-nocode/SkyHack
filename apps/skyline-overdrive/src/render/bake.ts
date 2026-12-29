@@ -80,23 +80,22 @@ const NOISE = /* glsl */ `
   }
 `
 
+/** Rolled gravel in dark binder. No cracks: at speed they turn into black scribbles. */
 const ASPHALT = surfaceBake(/* glsl */ `
-  #define RELIEF 9.0
-  float cracks(vec2 uv) {
-    float warp = tileFbm(uv, 6.0, 3, 21.0) * 0.12;
-    float line = abs(tileFbm(uv + warp, 3.0, 4, 31.0));
-    return smoothstep(0.012, 0.0, line) * smoothstep(-0.05, 0.25, tileFbm(uv, 2.0, 2, 41.0));
-  }
+  #define RELIEF 5.5
   float height(vec2 uv) {
-    float stones = 1.0 - tileCells(uv * 110.0, 110.0, 3.0);
-    float fine = tileFbm(uv, 48.0, 3, 11.0);
-    return stones * 0.09 + fine * 0.06 - cracks(uv) * 0.16;
+    vec2 big = tileStones(uv * 150.0, 150.0, 3.0);
+    vec2 small = tileStones(uv * 300.0, 300.0, 5.0);
+    return (1.0 - big.x) * (0.55 + big.y * 0.45) * 0.10 + (1.0 - small.x) * 0.05 + tileFbm(uv, 40.0, 3, 11.0) * 0.05;
   }
   vec2 finish(vec2 uv, float h) {
+    vec2 big = tileStones(uv * 150.0, 150.0, 3.0);
+    vec2 small = tileStones(uv * 300.0, 300.0, 5.0);
     float blotch = tileFbm(uv, 3.0, 4, 51.0);
-    float stones = hash21(floor(uv * 256.0));
-    float rough = 0.8 + blotch * 0.16 - stones * 0.05 + cracks(uv) * 0.1;
-    float bright = 0.5 + blotch * 0.24 + (stones - 0.5) * 0.2 - cracks(uv) * 0.32;
+    float stone = smoothstep(0.62, 0.2, big.x) * step(0.45, big.y) * big.y;
+    float chip = smoothstep(0.6, 0.25, small.x) * step(0.6, small.y) * small.y;
+    float rough = 0.84 + blotch * 0.12 - stone * 0.22 - chip * 0.10;
+    float bright = 0.40 + blotch * 0.18 + stone * 0.34 + chip * 0.22;
     return clamp(vec2(rough, bright), 0.0, 1.0);
   }
 `)

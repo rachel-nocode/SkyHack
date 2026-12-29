@@ -59,25 +59,38 @@ varying vec3 vFacing;
 flat varying int vSlot;
 `
 
-/** Where on the painted canvas each kind of model looks up its graphics. */
+const sideLength = SIDE_VIEW.toZ - SIDE_VIEW.fromZ
+const sideHeight = SIDE_VIEW.toY - SIDE_VIEW.fromY
+
+/**
+ * Where on the painted canvas each kind of model looks up its graphics. The lookup jumps where one view
+ * of the model meets the next, so the blur level is measured on the model itself. Left to the graphics
+ * card, every jump would show up as a dotted black line.
+ */
 const DECALS = {
   none: '',
   bike: /* glsl */ `
+    vec3 artX = dFdx(vLocal);
+    vec3 artY = dFdy(vLocal);
     if (vSlot == 0) {
-      float along = (vLocal.z - (${SIDE_VIEW.fromZ.toFixed(3)})) / ${(SIDE_VIEW.toZ - SIDE_VIEW.fromZ).toFixed(3)};
-      float up = clamp((vLocal.y - ${SIDE_VIEW.fromY.toFixed(3)}) / ${(SIDE_VIEW.toY - SIDE_VIEW.fromY).toFixed(3)}, 0.004, 0.996);
-      vec2 side = vec2(along, vLocal.x < 0.0 ? 0.75 + up * 0.25 : 0.5 + up * 0.25);
-      vec2 top = vec2(along, 0.25 - clamp(vLocal.x / ${TOP_VIEW.toFixed(3)}, -0.99, 0.99) * 0.25);
-      vec4 art = vFacing.y > 0.72 ? texture2D(uDecal, top) : texture2D(uDecal, side);
-      diffuseColor.rgb = mix(diffuseColor.rgb, art.rgb * (1.0 + wear), art.a);
+      float along = (vLocal.z - (${SIDE_VIEW.fromZ.toFixed(3)})) / ${sideLength.toFixed(3)};
+      float up = clamp((vLocal.y - ${SIDE_VIEW.fromY.toFixed(3)}) / ${sideHeight.toFixed(3)}, 0.004, 0.996);
+      bool above = vFacing.y > 0.72;
+      vec2 at = above
+        ? vec2(along, 0.25 - clamp(vLocal.x / ${TOP_VIEW.toFixed(3)}, -0.99, 0.99) * 0.25)
+        : vec2(along, vLocal.x < 0.0 ? 0.75 + up * 0.25 : 0.5 + up * 0.25);
+      vec2 across = above ? vec2(artX.x, artY.x) * ${(0.25 / TOP_VIEW).toFixed(4)} : vec2(artX.y, artY.y) * ${(0.25 / sideHeight).toFixed(4)};
+      vec2 stepX = vec2(artX.z / ${sideLength.toFixed(3)}, across.x);
+      vec2 stepY = vec2(artY.z / ${sideLength.toFixed(3)}, across.y);
+      diffuseColor.rgb = textureGrad(uDecal, at, stepX, stepY).rgb * (1.0 + wear);
     }
   `,
   suit: /* glsl */ `
+    vec2 artX = dFdx(vLocal.xy) * 0.5;
+    vec2 artY = dFdy(vLocal.xy) * 0.5;
     if (vSlot == 2) {
-      float across = clamp(vLocal.x, -0.49, 0.49);
-      vec2 at = vec2((vFacing.z > 0.0 ? 0.25 : 0.75) + across * 0.5, vLocal.y * 0.5);
-      vec4 art = texture2D(uDecal, at);
-      diffuseColor.rgb = mix(diffuseColor.rgb, art.rgb * (1.0 + wear), art.a);
+      vec2 at = vec2((vFacing.z > 0.0 ? 0.25 : 0.75) + clamp(vLocal.x, -0.49, 0.49) * 0.5, vLocal.y * 0.5);
+      diffuseColor.rgb = textureGrad(uDecal, at, artX, artY).rgb * (1.0 + wear);
     }
   `,
 } as const

@@ -105,15 +105,18 @@ export const AIR_FUNCTIONS = /* glsl */ `
 /** How far a point streaks across the lens as the camera rushes past. Goes in the alpha channel. */
 float streak(vec3 world, vec3 eye) { return uRush / max(length(world - eye), 1.0); }
 
-/** Low sun behind far towers throws long parallel bands of shade across the road. */
+/**
+ * Low sun behind far towers throws long parallel bands of shade across the road. The towers are far
+ * away, so the edges are metres wide. Anything crisper reads as a black line.
+ */
 float keyShade(vec3 world) {
   float day = (1.0 - uStorm) * (1.0 - smoothstep(0.0, 0.4, uNight));
   vec2 flatKey = normalize(uKeyDir.xz + vec2(1e-5));
   float across = dot(world.xz, vec2(-flatKey.y, flatKey.x));
   float wall = texture2D(uNoise, vec2(across * 0.0031, 0.23)).a;
   float gaps = texture2D(uNoise, vec2(across * 0.013, 0.61)).a;
-  float open = smoothstep(0.44, 0.475, wall * 0.75 + gaps * 0.3);
-  return mix(1.0, 0.10 + 0.90 * open, day);
+  float open = smoothstep(0.34, 0.52, wall * 0.8 + gaps * 0.2);
+  return mix(1.0, 0.14 + 0.86 * open, day);
 }
 
 vec3 skyGradient(vec3 dir) {

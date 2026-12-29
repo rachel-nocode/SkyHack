@@ -13,6 +13,12 @@ import { createRoadside, lampStands, type Roadside } from './roadside'
 import { SignFaces, signMaterial } from './signs'
 import { Sky } from './sky'
 
+/** Metres around the action that get shadows. */
+const SHADOW_REACH = 30
+const UP = new THREE.Vector3(0, 1, 0)
+const ACROSS = new THREE.Vector3()
+const ABOVE = new THREE.Vector3()
+
 /** Everything that is part of the place rather than part of the race. */
 export class World {
   readonly scene = new THREE.Scene()
@@ -32,6 +38,8 @@ export class World {
   private readonly key = new THREE.DirectionalLight('#ffffff', 1)
   private mood: MoodId | null = null
   private readonly scratch = new THREE.Vector3()
+  /** Metres covered by one dot of the shadow map. */
+  private shadowDot = 1
 
   constructor(renderer: THREE.WebGLRenderer, quality: Quality) {
     this.textures = bakeTextures(renderer, quality.textureSize)
@@ -60,12 +68,14 @@ export class World {
     key.castShadow = true
     key.shadow.mapSize.set(size, size)
     key.shadow.bias = -0.0004
-    key.shadow.normalBias = 0.05
+    // The sun is low, so flat surfaces need a push of a couple of shadow dots or they stripe themselves.
+    this.shadowDot = (SHADOW_REACH * 2) / size
+    key.shadow.normalBias = this.shadowDot * 2.4
     const { camera } = key.shadow
-    camera.left = -30
-    camera.right = 30
-    camera.top = 30
-    camera.bottom = -30
+    camera.left = -SHADOW_REACH
+    camera.right = SHADOW_REACH
+    camera.top = SHADOW_REACH
+    camera.bottom = -SHADOW_REACH
     camera.near = 1
     camera.far = 260
   }
@@ -108,12 +118,17 @@ export class World {
   }
 
   private placeKeyLight(focus: THREE.Vector3, mood: MoodId): void {
-    const { key } = this
-    keyDirection(MOODS[mood], key.position)
+    const { key, shadowDot } = this
+    const toKey = keyDirection(MOODS[mood], this.scratch)
     key.color.set(MOODS[mood].key)
     key.intensity = this.light.keyPower
-    key.position.multiplyScalar(130).add(focus)
-    key.target.position.copy(focus)
+    // Moves in whole dots, or every shadow edge would crawl as the race goes by.
+    const across = ACROSS.crossVectors(UP, toKey).normalize()
+    const above = ABOVE.crossVectors(toKey, across)
+    const snap = (axis: THREE.Vector3) => Math.round(focus.dot(axis) / shadowDot) * shadowDot
+    const target = key.target.position.copy(toKey).multiplyScalar(focus.dot(toKey))
+    target.addScaledVector(across, snap(across)).addScaledVector(above, snap(above))
+    key.position.copy(toKey).multiplyScalar(130).add(target)
   }
 
   dispose(): void {

@@ -68,17 +68,22 @@ function Place({ game }: Part) {
   )
 }
 
-/** One slash for every rival. They light up as riders go down. */
+/** A helmet in each rival's colour. They get crossed out as riders go down. */
 function Knockouts({ game }: Part) {
   const root = useRef<HTMLDivElement>(null)
   useFrame(game, () => {
     const marks = root.current?.children
     if (!marks) return
-    game.race.rivals.forEach((rival, i) => marks[i].classList.toggle('on', rival.state === 'down'))
+    game.race.rivals.forEach((rival, i) => marks[i].classList.toggle('out', rival.state === 'down'))
   })
   return (
-    <div className="knockouts" ref={root} aria-label="Rivals knocked out">
-      {ROSTER.map(({ name, colors }) => <i key={name} style={{ '--tone': colors[1] } as CSSProperties} />)}
+    <div className="knockouts" ref={root} role="img" aria-label="Rivals still riding">
+      {ROSTER.map(({ name, colors }) => (
+        <svg key={name} viewBox="0 0 24 22" style={{ '--tone': colors[1] } as CSSProperties}>
+          <path d="M2.900 13.500C2.500 7 7.100 2.500 13 2.500c5 0 8.300 3.100 8.800 6.700l-9.600 1.200c-1.200.2-1.600 1.200-1.300 2.200l.7 2.200c.3.8 1 1.200 1.800 1.200h7.900l-.6 2.400c-.2.8-.8 1.200-1.600 1.200H8.500c-3.300 0-5.400-2.600-5.600-6.100z" />
+          <path d="m4 3 16 16M20 3 4 19" />
+        </svg>
+      ))}
     </div>
   )
 }

@@ -369,7 +369,9 @@ export class Show {
   private drawTrail(trail: TailTrail, boost: number): void {
     const dark = Math.max(air.uNight.value, air.uStorm.value * 0.6)
     TONE.copy(TAIL_RED).lerp(BOOST_TRAIL, boost)
-    trail.draw(this.ribbons, TONE, 0.3 + dark * 0.75 + boost * 0.9, 0.045 + boost * 0.045)
+    // By day a tail lamp is too weak to leave a trail, unless the nitro is burning.
+    const power = dark * 0.5 + boost * 0.6
+    if (power > 0.04) trail.draw(this.ribbons, TONE, power, 0.2 + boost * 0.16)
   }
 
   private moveCamera(race: Race, dt: number): void {
