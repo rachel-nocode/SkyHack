@@ -4,9 +4,10 @@ import { download } from './download'
 import type { SuitCanvas } from './livery'
 import bikeFile from './sculptures/bike.bin?url'
 import carFile from './sculptures/car.bin?url'
+import haulerFile from './sculptures/hauler.bin?url'
 import riderFile from './sculptures/rider.bin?url'
+import tollkeeperFile from './sculptures/tollkeeper.bin?url'
 import type { SculptedPose } from './skeleton'
-import { standIn } from './stand-ins'
 
 /**
  * Unpacks the models sculpted in Blender. `art/export.py` packs them, and both sides must agree on the
@@ -45,6 +46,8 @@ interface MachineFacts {
   tail: Spot
   /** Where it smokes once it has taken a beating. */
   hood: Spot
+  /** Pipes that spit fire. */
+  stacks?: readonly Spot[]
 }
 
 /** A car or a truck, standing at the origin and facing -Z. Its one wheel is a metre high, with the outside facing +X. */
@@ -62,10 +65,11 @@ interface Contents {
 }
 
 export const MACHINES: readonly MachineId[] = ['car', 'hauler', 'rig']
+const MACHINE_FILES: Record<MachineId, string> = { car: carFile, hauler: haulerFile, rig: tollkeeperFile }
 
 export const loadBike = async (): Promise<Sculpture> => unpackBike(await open(bikeFile))
 export const loadRider = async (): Promise<RiderSculpture> => unpackRider(await open(riderFile))
-export const loadMachine = async (id: MachineId): Promise<MachineSculpture> => (id === 'car' ? unpackMachine(await open(carFile)) : standIn(id))
+export const loadMachine = async (id: MachineId): Promise<MachineSculpture> => unpackMachine(await open(MACHINE_FILES[id]))
 
 async function open(file: string): Promise<Uint8Array> {
   const opened = new Blob([await download(file)]).stream().pipeThrough(new DecompressionStream('deflate'))

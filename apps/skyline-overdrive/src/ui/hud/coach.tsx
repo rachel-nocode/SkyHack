@@ -18,8 +18,8 @@ interface Tip {
   ready(game: Game): boolean
 }
 
-const nearest = ({ race }: Game) =>
-  race.rivals.reduce((least, rival) => (rival.state === 'down' ? least : Math.min(least, Math.abs(rival.s - race.player.s))), Infinity)
+const nearest = ({ race }: Game, bikesOnly = false) =>
+  race.rivals.reduce((least, { state, body, s }) => (state === 'down' || (bikesOnly && isHeavy(body)) ? least : Math.min(least, Math.abs(s - race.player.s))), Infinity)
 
 /** True while anyone of this size is about to attack. */
 const threat = ({ race }: Game, heavy: boolean) => race.rivals.some(({ attack, body }) => attack !== null && isHeavy(body) === heavy)
@@ -32,7 +32,7 @@ const TIPS: readonly Tip[] = [
   { id: 'strike', action: 'strike', text: 'Strike', ready: (game) => nearest(game) < 7 },
   { id: 'counter', action: 'strike', text: 'Hit first while the ring closes', ready: (game) => threat(game, false) },
   { id: 'nitro', action: 'nitro', text: 'Hold for nitro', ready: (game) => game.race.nitro > 0.45 && nearest(game) > 14 },
-  { id: 'kick', action: 'kick', text: 'Kick them off the road', ready: (game) => game.race.time > 12 && nearest(game) < 6 },
+  { id: 'kick', action: 'kick', text: 'Kick them off the road', ready: (game) => game.race.time > 12 && nearest(game, true) < 6 },
 ]
 const LONGEST = 4.5
 

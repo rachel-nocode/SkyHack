@@ -146,9 +146,7 @@ def _sculpt(part: Part) -> list[list[tuple[int, np.ndarray, np.ndarray, np.ndarr
 
 def _uncovered(points: np.ndarray, faces: np.ndarray, cover: Shape, depth: float = 0.0012) -> tuple[np.ndarray, np.ndarray]:
     """Leaves out whatever lies inside another shape, where nobody can see it."""
-    faces = faces[~(meshing.evaluate(cover, points) < -depth)[faces].all(1)]
-    used, faces = np.unique(faces, return_inverse=True)
-    return points[used], faces.reshape(-1, 3).astype(np.int32)
+    return meshing.tidy(points, faces[~(meshing.evaluate(cover, points) < -depth)[faces].all(1)])
 
 
 def _split(mesh: Mesh, lining: tuple[Finish, Callable[[], Shape]] | None) -> list[Mesh]:

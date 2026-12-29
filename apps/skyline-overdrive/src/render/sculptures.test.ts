@@ -3,17 +3,19 @@ import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
+import { BODIES } from '../sim/bodies'
 import * as foes from '../sim/foes'
 import { ROSTER } from '../sim/roster'
 import { EXHAUSTS, FRONT_AXLE, REAR_AXLE } from './bike-model'
 import { lookOf, PLAYER_LOOK } from './cast'
 import { RiderPose } from './pose'
-import { unpackBike, unpackRider, type Sculpture } from './sculptures'
+import { MACHINES, unpackBike, unpackMachine, unpackRider, type MachineId, type Sculpture } from './sculptures'
 import { BONES, createSkeleton, type JointId } from './skeleton'
 
 const open = (name: string) => inflateSync(readFileSync(new URL(`./sculptures/${name}.bin`, import.meta.url)))
 const bike = unpackBike(open('bike'))
 const rider = unpackRider(open('rider'))
+const MACHINE_FILES: Record<MachineId, string> = { car: 'car', hauler: 'hauler', rig: 'tollkeeper' }
 
 const corners = (geometry: THREE.BufferGeometry): THREE.Vector3[] => {
   const { position } = geometry.attributes
@@ -115,6 +117,49 @@ describe('the sculpted rider', () => {
           expect(panels.some(([x, y, width, height]) => across > x && across < x + width && down > y && down < y + height)).toBe(true)
         }
       }
+    }
+  })
+})
+
+describe.each(MACHINES)('the sculpted %s', (id) => {
+  const { pieces, axles, head, tail, hood, stacks = [] } = unpackMachine(open(MACHINE_FILES[id]))
+  const { halfWidth, halfLength, height } = BODIES[id]
+
+  it('unpacks without damage', () => expectWhole(pieces))
+
+  it('has every piece the game moves, simpler at each distance', () => {
+    expect(Object.keys(pieces).sort()).toEqual(id === 'rig' ? ['body', 'tank', 'wheel'] : ['body', 'wheel'])
+    for (const [name, levels] of Object.entries(pieces)) {
+      const sizes = levels.map((geometry) => geometry.index!.count)
+      expect(sizes, name).toHaveLength(3)
+      expect([...sizes].sort((a, b) => b - a), name).toEqual(sizes)
+    }
+  })
+
+  it('fills the room the rules give it', () => {
+    const { min, max } = new THREE.Box3().setFromPoints(corners(pieces.body[0]))
+    // Horns, mirrors and spikes may stick out a little.
+    for (const [size, room] of [[max.x, halfWidth], [-min.x, halfWidth], [max.z, halfLength], [-min.z, halfLength], [max.y, height]]) {
+      expect(size).toBeGreaterThan(room * 0.88)
+      expect(size).toBeLessThan(room + 0.55)
+    }
+  })
+
+  it('stands on its wheels, with its lamps at the right ends', () => {
+    const { min, max } = new THREE.Box3().setFromPoints(corners(pieces.wheel[0]))
+    expect(max.y - min.y).toBeCloseTo(1, 1)
+    expect(min.y).toBeCloseTo(-0.5, 1)
+    expect(axles.some((axle) => axle.steers)).toBe(true)
+    for (const { z, outside } of axles) {
+      expect(Math.abs(z)).toBeLessThan(halfLength)
+      expect(outside).toBeLessThanOrEqual(halfWidth)
+    }
+    expect(head[2]).toBeLessThan(0)
+    expect(tail[2]).toBeGreaterThan(0)
+    for (const [x, h, z] of [head, tail, hood, ...stacks]) {
+      expect(Math.abs(x)).toBeLessThan(halfWidth)
+      expect(h).toBeLessThan(height + 0.1)
+      expect(Math.abs(z)).toBeLessThan(halfLength + 0.1)
     }
   })
 })

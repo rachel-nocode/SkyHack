@@ -6,6 +6,7 @@ import type { Fighter } from '../sim/roster'
 import { TAIL_RED, type Act, type Effects } from './act'
 import type { RideContext } from './actor'
 import { air, darkness } from './atmosphere'
+import type { Flames } from './flames'
 import { Machine } from './machine'
 import type { Garage } from './racer'
 import type { RoadSpot } from './ribbon'
@@ -16,10 +17,17 @@ import type { Solid } from './view'
 
 const HEADLIGHT = new THREE.Color('#ffe8c4')
 const DANGER = new THREE.Color('#ff3018')
+const BLAZE = new THREE.Color('#ff8a2a')
 /** Under this share of its health, a machine starts to smoke. */
 const SMOKING = 0.62
 /** Metres of road beside it that light up before it swings. */
 const SWEEP = 5.4
+/** The wind bends the fire from its pipes this far back, in radians. */
+const WINDSWEPT = new THREE.Matrix4().makeRotationX(-0.62)
+
+const PIPE = new THREE.Matrix4()
+const TURN = new THREE.Matrix4()
+const MOUTH = new THREE.Vector3()
 
 /** A car or a truck, with its lights on the road, its smoke, and the warning before it swings. */
 export class MachineAct implements Act {
@@ -33,7 +41,7 @@ export class MachineAct implements Act {
     this.solid = { s: -1e6, x: 0, halfWidth, halfLength, height }
   }
 
-  update(rival: Rival, context: RideContext, { glow, sparks }: Effects, dt: number): void {
+  update(rival: Rival, context: RideContext, { glow, flames, sparks }: Effects, dt: number): void {
     const { actor, solid } = this
     const { spot, crashed } = actor
     actor.update(rival, context, dt)
@@ -42,6 +50,7 @@ export class MachineAct implements Act {
     if (crashed) return
     this.lightRoad(rival, glow)
     this.warn(rival, glow)
+    this.spitFire(flames, context.time)
     sparks.tyres(rival, dt, air.uWet.value, rival.state === 'stagger', 0)
   }
 
@@ -60,6 +69,18 @@ export class MachineAct implements Act {
     const { solid: { halfWidth, halfLength }, actor: { alarm } } = this
     if (!attack || alarm < 0.02) return
     glow.light('soft', s, x + attack.side * (halfWidth + SWEEP / 2), SWEEP * 1.5, halfLength * 3, DANGER, 0.5 + alarm * 1.4)
+  }
+
+  /** Fire out of the pipes behind the cab. It leaps up before the truck swings. */
+  private spitFire(flames: Flames, time: number): void {
+    const { model: { stacks }, matrix, alarm } = this.actor
+    stacks?.forEach(([x, h, z], i) => {
+      for (const side of [-1, 1]) {
+        const flicker = 0.78 + 0.22 * Math.sin(time * 37 + i * 2.1 + side)
+        PIPE.copy(matrix).multiply(TURN.makeTranslation(side * x, h, z)).multiply(WINDSWEPT)
+        flames.add(PIPE, MOUTH, (1.1 + alarm * 1.9) * flicker, 0.42 + alarm * 0.22, BLAZE)
+      }
+    })
   }
 
   private smoulder({ health, maxHealth, v }: Rival, sparks: Sparks, dt: number): void {

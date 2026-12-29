@@ -28,7 +28,7 @@ GLOW = 12.0
 # Marks corners that take their colour from the painted canvas.
 PAINTED = 128
 # How far away something can be and still cast shade, in metres.
-REACH = {'bike': 0.35, 'rider': 0.24, 'car': 0.8}
+REACH = {'bike': 0.35, 'rider': 0.24, 'car': 0.8, 'hauler': 1.2, 'tollkeeper': 1.5}
 
 
 @dataclass

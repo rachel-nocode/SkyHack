@@ -29,7 +29,9 @@ void main() {
   // Shock diamonds: the bright beads in a fast exhaust.
   float bead = 0.5 + 0.5 * cos(along * 34.0 - 0.6);
   float beads = bead * bead * bead * core;
-  vec3 color = mix(vHeat.rgb, vec3(1.0, 0.42, 0.1), smoothstep(0.35, 0.95, along)) * shape * 2.4 + vec3(0.75, 0.9, 1.0) * (core * 2.6 + beads * 4.0);
+  // The middle burns nearly white, with a hint of the flame's own colour.
+  vec3 white = mix(vec3(1.0), vHeat.rgb, 0.3);
+  vec3 color = mix(vHeat.rgb, vec3(1.0, 0.42, 0.1), smoothstep(0.35, 0.95, along)) * shape * 2.4 + white * (core * 2.6 + beads * 4.0);
   if (shape < 0.004) discard;
   gl_FragColor = vec4(color * shape, shape);
 }
@@ -37,7 +39,7 @@ void main() {
 
 const turn = new THREE.Matrix4()
 
-/** Blue-white nitro jets. Drawn as crossed sheets so they hold up from any side. */
+/** Jets of fire: blue from the nitro, orange from a truck's pipes. Drawn as crossed sheets so they hold up from any side. */
 export class Flames {
   readonly mesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private readonly heat: THREE.InstancedBufferAttribute

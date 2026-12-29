@@ -80,27 +80,35 @@ def snap(shape: Shape, points: np.ndarray, voxel: float) -> np.ndarray:
     return points.astype(np.float32)
 
 
-def lighten(points: np.ndarray, faces: np.ndarray, target: int) -> tuple[np.ndarray, np.ndarray]:
-    """Drops triangles where the surface is flat and keeps them where it bends."""
-    for haste in (2, 4, 6):
-        if len(faces) <= target * 1.05:
-            break
-        points, faces = fast_simplification.simplify(points, faces, target_count=target, agg=haste)
-    if len(faces) > target * 1.05:
-        # Big flat sheets bring the first tool to a halt. This one is coarser, but it always gets there.
-        kept = np.zeros(faces.size, np.uint32)
-        count = meshoptimizer.simplify(kept, faces.astype(np.uint32).reshape(-1), points.astype(np.float32), target_index_count=target * 3, target_error=1.0)
-        faces = kept[:count].reshape(-1, 3)
-    points, faces = np.asarray(points, np.float32), np.asarray(faces, np.int32)
-    corner = points[faces]
-    area = np.linalg.norm(np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1)
-    faces = faces[area > 1e-12]
+def tidy(points: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Leaves out corners that no triangle uses."""
     used, faces = np.unique(faces, return_inverse=True)
     return points[used], faces.reshape(-1, 3).astype(np.int32)
 
 
+def lighten(points: np.ndarray, faces: np.ndarray, target: int, voxel: float) -> tuple[np.ndarray, np.ndarray]:
+    """Drops triangles where the surface is flat and keeps them where it bends."""
+    # Flat areas go first, while the surface may move by no more than a sliver. The second tool places its corners
+    # better, but wide flat sheets bring it to a halt. If it still gets stuck, the surface may give a little more.
+    size = float(np.ptp(points, axis=0).max())
+    for give in (0.1, 0.4, 1.6, 100):
+        kept = np.zeros(faces.size, np.uint32)
+        count = meshoptimizer.simplify(
+            kept, faces.astype(np.uint32).reshape(-1), points.astype(np.float32), target_index_count=target * 3, target_error=give * voxel / size)
+        points, faces = tidy(points, kept[:count].reshape(-1, 3))
+        for haste in (2, 4, 6):
+            if len(faces) > target * 1.05:
+                points, faces = fast_simplification.simplify(points, faces, target_count=target, agg=haste)
+        if len(faces) <= target * 1.05:
+            break
+    points, faces = np.asarray(points, np.float32), np.asarray(faces, np.int32)
+    corner = points[faces]
+    area = np.linalg.norm(np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1)
+    return tidy(points, faces[area > 1e-12])
+
+
 def mesh_of(shape: Shape, dense: tuple[np.ndarray, np.ndarray], target: int, voxel: float) -> Mesh:
-    points, faces = lighten(*dense, target)
+    points, faces = lighten(*dense, target, voxel)
     points = snap(shape, points, voxel)
     return crisp(points, unit(gradient(shape, points, voxel * 0.35)), faces)
 
@@ -149,6 +157,15 @@ def mirror(mesh: Mesh) -> Mesh:
     return Mesh(mesh.points * flip, mesh.normals * flip, mesh.faces[:, ::-1])
 
 
+def wrapped(points: np.ndarray, normals: np.ndarray) -> Mesh:
+    """A sheet of (around, along) corners whose last row meets its first again."""
+    index = np.arange(points.shape[0] * points.shape[1]).reshape(points.shape[:2])
+    beside = np.roll(index, -1, 0)
+    p, q, r, s = index[:, :-1], beside[:, :-1], beside[:, 1:], index[:, 1:]
+    faces = np.concatenate([np.stack([p, q, r], -1).reshape(-1, 3), np.stack([p, r, s], -1).reshape(-1, 3)])
+    return facing_out(Mesh(points.reshape(-1, 3).astype(np.float32), normals.reshape(-1, 3).astype(np.float32), faces.astype(np.int32)))
+
+
 def turned(profile: np.ndarray, sides: int, axis: str = 'x', at: tuple[float, float, float] = (0, 0, 0)) -> Mesh:
     """Spins an open outline of (radius, along) around an axis. For tyres, where every corner should be shared."""
     slope = np.gradient(profile, axis=0)
@@ -162,12 +179,24 @@ def turned(profile: np.ndarray, sides: int, axis: str = 'x', at: tuple[float, fl
         target[..., a] = x
         target[..., b] = np.cos(angle)[:, None] * r
         target[..., c] = np.sin(angle)[:, None] * r
-    index = np.arange(sides * len(profile)).reshape(sides, -1)
-    beside = np.roll(index, -1, 0)
-    p, q, r, s = index[:, :-1], beside[:, :-1], beside[:, 1:], index[:, 1:]
-    faces = np.concatenate([np.stack([p, q, r], -1).reshape(-1, 3), np.stack([p, r, s], -1).reshape(-1, 3)])
-    mesh = Mesh((points + np.array(at, np.float32)).reshape(-1, 3), normals.reshape(-1, 3), faces.astype(np.int32))
-    return facing_out(mesh)
+    return wrapped(points + np.array(at, np.float32), normals)
+
+
+def swept(path: np.ndarray, radius: float, sides: int) -> Mesh:
+    """A round bar along a line of points, closed at both ends."""
+    step = unit(np.diff(np.asarray(path, float), axis=0))
+    way = unit(np.concatenate([step[:1], step[:-1] + step[1:], step[-1:]]))
+    up = np.empty_like(way)
+    lean = np.array([0, 0, 1] if abs(way[0, 2]) < 0.9 else [1, 0, 0], np.float32)
+    for i, along in enumerate(way):
+        # Carried on from ring to ring, so the bar never twists.
+        up[i] = lean = unit((lean - along * (lean @ along))[None])[0]
+    angle = np.arange(sides)[:, None, None] / sides * 2 * np.pi
+    out = np.cos(angle) * up + np.sin(angle) * np.cross(way, up)
+    ring = np.asarray(path, np.float32) + out * radius
+    fan = np.stack([np.zeros(sides - 2, int), np.arange(1, sides - 1), np.arange(2, sides)], 1)
+    ends = [facing_out(Mesh(ring[:, i].astype(np.float32), np.broadcast_to(face, (sides, 3)).astype(np.float32), fan.astype(np.int32))) for i, face in ((0, -way[0]), (-1, way[-1]))]
+    return merge([wrapped(ring, out), *ends])
 
 
 def facing_out(mesh: Mesh) -> Mesh:
@@ -189,12 +218,16 @@ def merge(meshes: list[Mesh]) -> Mesh:
 def studs(places: list[tuple[tuple[float, float, float], tuple[float, float, float]]], radius: float, height: float, sides: int = 8) -> Mesh:
     """Bolt heads: each place is a spot and the direction the bolt faces."""
     rim = np.array([[radius, 0], [radius, height * 0.7], [radius * 0.78, height], [0.0005, height]], np.float32)
-    head = turned(rim, sides, 'y')
+    return planted(turned(rim, sides, 'y'), places)
+
+
+def planted(mesh: Mesh, places: list[tuple[tuple[float, float, float], tuple[float, float, float]]]) -> Mesh:
+    """Copies of something that stands along Y, each at its own spot and facing its own way."""
     out = []
     for spot, way in places:
         up = np.array(way, float) / np.linalg.norm(way)
         side = np.cross(up, [0, 0, 1] if abs(up[2]) < 0.9 else [1, 0, 0])
         side /= np.linalg.norm(side)
         frame = np.stack([side, up, np.cross(side, up)]).astype(np.float32)
-        out.append(Mesh(head.points @ frame + np.array(spot, np.float32), head.normals @ frame, head.faces))
+        out.append(Mesh(mesh.points @ frame + np.array(spot, np.float32), mesh.normals @ frame, mesh.faces))
     return merge([facing_out(m) for m in out])
