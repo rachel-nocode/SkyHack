@@ -4,10 +4,41 @@
   inset: 0;
   display: grid;
   grid-template-columns: 1.05fr 1fr;
-  gap: 5vw;
-  padding: 5vh 4vw;
+  gap: 4vw;
+  padding: 5vh 3vw 5vh 4vw;
   overflow: auto;
-  background: linear-gradient(115deg, var(--ink) 0 52%, var(--ink-soft) 52.1% 100%);
+  isolation: isolate;
+}
+
+.backdrop,
+.backdrop > img,
+.backdrop::after {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.backdrop {
+  z-index: -1;
+}
+
+.backdrop > img {
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1.6s;
+}
+
+.backdrop > .reached {
+  opacity: 1;
+}
+
+/* Shade behind the words, and none over the rider. */
+.backdrop::after {
+  background:
+    linear-gradient(101deg, rgb(12 19 34 / 0.88) 0%, rgb(12 19 34 / 0.6) 32%, rgb(12 19 34 / 0) 56%),
+    linear-gradient(0deg, rgb(12 19 34 / 0.55) 0%, rgb(12 19 34 / 0) 40%);
+  content: '';
 }
 
 .board-now {
@@ -45,8 +76,10 @@
 }
 
 .riding-place em {
+  margin-left: 0.12em;
   color: var(--coral);
   font-size: 0.36em;
+  letter-spacing: 0;
   vertical-align: 1.1em;
 }
 
@@ -83,14 +116,24 @@
   transition: left 0.25s linear;
 }
 
+.board-best {
+  align-self: start;
+  padding: 2vh 1vw 1.4vh;
+  background: rgb(12 19 34 / 0.76);
+}
+
 .board-best h2 {
-  margin-bottom: 1.5vh;
+  margin: 0 1vw 1.2vh;
   font: italic 800 min(5vw, 9vh) / 1 var(--font);
 }
 
 .board .score-table li {
-  padding: 0.62vh 1vw;
-  font-size: min(2.5vw, 5vh);
+  padding: 0.6vh 1vw;
+  font-size: min(2.5vw, 4.7vh);
+}
+
+.board .score-table li:nth-child(-n + 3):not(.you) > span {
+  color: var(--sun);
 }
 
 .operator {
@@ -121,23 +164,58 @@
   align-items: flex-end;
 }
 
+/* A screen turned on its side: everything goes in one column. */
 @media (max-aspect-ratio: 1 / 1) {
   .board {
+    /* One hundredth of the width, unless the screen is too short for ten names. */
+    --part: min(1vw, 0.53vh);
     grid-template-columns: 1fr;
-    align-content: start;
-    gap: 5vh;
-    background: var(--ink);
+    align-content: space-between;
+    gap: 2.4vh;
+    padding: 4vw;
+  }
+
+  .backdrop > img {
+    object-position: 86% 50%;
+  }
+
+  .board-now {
+    gap: 4vh;
   }
 
   .board .wordmark {
-    font-size: 19vw;
+    font-size: calc(15 * var(--part));
   }
 
-  .board .invite {
-    margin-top: 3vh;
+  .invite {
+    font-size: calc(11 * var(--part));
+  }
+
+  .riding-label {
+    font-size: calc(4.4 * var(--part));
+  }
+
+  .riding-place {
+    font-size: calc(24 * var(--part));
+  }
+
+  .riding-score {
+    font-size: calc(14 * var(--part));
+  }
+
+  .riding dt {
+    font-size: calc(2.8 * var(--part));
+  }
+
+  .riding dd {
+    font-size: calc(5 * var(--part));
+  }
+
+  .board-best h2 {
+    font-size: calc(8 * var(--part));
   }
 
   .board .score-table li {
-    font-size: 5vw;
+    font-size: calc(4.1 * var(--part));
   }
 }

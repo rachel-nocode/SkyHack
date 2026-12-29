@@ -1,13 +1,20 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { BoothLink, type LiveRide } from '../play/booth'
 import { loadScores, resetScores, scoresAsCsv, today, type ScoreEntry } from '../play/scores'
-import { STRETCHES, TRACK_LENGTH } from '../sim/track'
+import { STRETCHES, TRACK_LENGTH, type StretchId } from '../sim/track'
+import afterdark from './backdrops/afterdark.webp'
+import atrium from './backdrops/atrium.webp'
+import golden from './backdrops/golden.webp'
+import thunderhead from './backdrops/thunderhead.webp'
 import { ordinal, points } from './format'
 import { ScoreTable } from './score-table'
 import { Wordmark } from './wordmark'
 
 /** With no news for this long, nobody is riding. */
 const STALE = 2500
+
+/** Photos taken in the game. They cost nothing to show, so the race keeps the whole graphics card. */
+const PHOTOS: Record<StretchId, string> = { golden, atrium, thunderhead, afterdark }
 
 /** The second screen at a booth: who is riding now, and today's best. Works with no internet. */
 export function Board() {
@@ -38,6 +45,7 @@ export function Board() {
   const top = entries.slice(0, 10)
   return (
     <main className="board">
+      <Backdrop stretch={ride?.stretch} />
       <section className="board-now">
         <Wordmark />
         {ride ? <Riding ride={ride} /> : <p className="invite">Next rider, step up.</p>}
@@ -48,6 +56,16 @@ export function Board() {
       </section>
       <Operator entries={entries} onReset={setEntries} />
     </main>
+  )
+}
+
+/** The view behind the board follows the ride. Each stretch fades in on top of the one before it. */
+function Backdrop({ stretch }: { stretch?: string }) {
+  const reached = Math.max(0, STRETCHES.findIndex(({ name }) => name === stretch))
+  return (
+    <div className="backdrop">
+      {STRETCHES.map(({ id }, i) => <img key={id} src={PHOTOS[id]} alt="" className={i <= reached ? 'reached' : ''} />)}
+    </div>
   )
 }
 

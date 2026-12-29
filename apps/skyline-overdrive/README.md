@@ -36,9 +36,14 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 
 The road runs from a golden sunset, through a glass tower, down into a thunderstorm, and out into a neon night. The leader waits at the end.
 
+| | |
+|---|---|
+| ![The rider jumps past a bridge at sunset](src/ui/backdrops/golden.webp) | ![Boosting through a bright glass tower](src/ui/backdrops/atrium.webp) |
+| ![Leaping a broken bridge in a storm, with lightning behind](src/ui/backdrops/thunderhead.webp) | ![Chasing the leader under the moon](src/ui/backdrops/afterdark.webp) |
+
 ## At a booth
 
-- **Crowd screen.** Press **Crowd screen** on the start page, or add `#crowd` to the address. Put that window on a second monitor. It shows who is riding and today's best scores.
+- **Crowd screen.** Press **Crowd screen** on the start page, or add `#crowd` to the address. Put that window on a second monitor. It shows who is riding and today's best scores. The view behind them follows the ride.
 - **No internet needed.** Scores and the crowd screen live on that one computer.
 - **One file.** `npm run build:single` folds the whole game into `dist-single/index.html`. Copy it to a USB stick and double-click it.
 - **Runs itself.** With nobody there, it plays a reel of its best moments. The results make way for the next rider by themselves.
