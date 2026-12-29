@@ -1,8 +1,8 @@
 """Shades a model in Blender and packs it small for the game: python export.py bike
 
-The game unpacks it in src/render/sculptures.ts. Both sides must agree on the layout:
-a 4-byte length, a JSON contents list, then for each piece its corners, normals, finish, shade and
-triangles, one byte plane at a time so that it squeezes well.
+The game unpacks it in src/render/sculptures.ts. Both sides must agree on the layout: a 4-byte length, a JSON
+contents list, then for each piece its corners, normals, finish and shade, for a rider its bones and its place on the
+painted canvas, and last its triangles. Everything is stored one byte plane at a time, so that it squeezes well.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import importlib
 import json
 import sys
 import zlib
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import meshoptimizer
@@ -24,45 +25,85 @@ from parts import Item
 OUT = Path(__file__).parent.parent / 'src' / 'render' / 'sculptures'
 # Brightest glow a corner can store.
 GLOW = 12.0
-PIECES = {'bike': {'front': (0, 0.3, -0.71), 'rear': (0, 0.318, 0.7)}}
+# Marks corners that take their colour from the painted canvas.
+PAINTED = 128
+WHEELS = {'front': (0, 0.3, -0.71), 'rear': (0, 0.318, 0.7)}
 
 
-def gather(items: list[Item]) -> dict[str, tuple[Mesh, np.ndarray]]:
-    """Joins everything that moves together into one mesh, with a finish for every corner."""
-    pieces: dict[str, list[Item]] = {}
+@dataclass
+class Piece:
+    """Everything that moves together, joined into one mesh. The numbers have one row for every corner."""
+
+    mesh: Mesh
+    finish: np.ndarray
+    carry: np.ndarray | None = None
+    dress: np.ndarray | None = None
+    shade: np.ndarray = field(default_factory=lambda: np.zeros(0))
+
+
+Level = dict[str, Piece]
+
+
+def sculpt(name: str) -> list[list[Item]]:
+    levels = parts.build(importlib.import_module(name), name.upper())
+    if name == 'rider':
+        for level, more in zip(levels, parts.build(importlib.import_module('crests'), 'CRESTS')):
+            level += more
+    return levels
+
+
+def gather(items: list[Item], worn: bool) -> Level:
+    groups: dict[str, list[Item]] = {}
     for item in items:
-        pieces.setdefault(item.piece, []).append(item)
-    return {name: (merge([i.mesh for i in group]), np.concatenate([np.tile(finish_bytes(i.finish), (len(i.mesh.points), 1)) for i in group]))
-            for name, group in sorted(pieces.items())}
+        for name in item.piece.split():
+            groups.setdefault(name, []).append(item)
+    return {name: join(group, worn) for name, group in sorted(groups.items())}
+
+
+def join(items: list[Item], worn: bool) -> Piece:
+    piece = Piece(merge([i.mesh for i in items]), np.concatenate([np.tile(finish_bytes(i.finish), (len(i.mesh.points), 1)) for i in items]))
+    if worn:
+        import skin
+        piece.carry, piece.dress = np.concatenate([skin.carry(i) for i in items]), np.concatenate([skin.dress(i) for i in items])
+        piece.finish[:, 0] |= np.concatenate([np.full(len(i.mesh.points), PAINTED if i.part.wrap else 0, np.uint8) for i in items])
+    return piece
 
 
 def finish_bytes(finish: Finish) -> np.ndarray:
     return np.array([finish.slot | finish.weave << 3, round(finish.rough * 255), round(finish.metal * 255), round(finish.glow / GLOW * 255)], np.uint8)
 
 
-def shade(pieces: dict[str, tuple[Mesh, np.ndarray]], places: dict[str, tuple[float, float, float]], samples: int) -> dict[str, np.ndarray]:
-    """How hidden from the sky each corner is, measured in Blender. Spinning parts only count what spins with them."""
+# ---- Shade ---------------------------------------------------------------------------------------
+
+def standing(name: str, mesh: Mesh) -> Mesh:
+    """Wheels are sculpted around their axle. This puts them on the bike."""
+    return Mesh(mesh.points + np.array(WHEELS.get(name.partition('.')[0], (0, 0, 0)), np.float32), mesh.normals, mesh.faces)
+
+
+def scenes(level: Level, beside: Level) -> list[tuple[list[str], dict[str, Mesh]]]:
+    """What to shade together, and everything that stands near it. Spinning parts only count what spins with them."""
+    everything = {name: standing(name, piece.mesh) for name, piece in level.items()}
+    turning = [name for name in level if name.endswith(('spokes', 'disc'))]
+    options = [name for name in level if name.startswith('crest.')]
+    still = [name for name in level if name not in turning + options]
+    around = {f'beside {name}': standing(name, piece.mesh) for name, piece in beside.items() if not name.startswith('crest.')}
+    out = [(still, {name: everything[name] for name in level if name not in options} | around)]
+    out += [(wanted, {name: everything[name] for name in level if name.startswith(wheel)}) for wheel in WHEELS if (wanted := [name for name in turning if name.startswith(wheel)])]
+    return out + [([name], {n: everything[n] for n in (*still, name)}) for name in options]
+
+
+def shade(level: Level, beside: Level, samples: int, reach: float) -> None:
+    """Measures in Blender how hidden from the sky each corner is."""
     import bpy
 
     import studio
 
-    def place(name: str) -> np.ndarray:
-        return np.array(places.get(name.partition('.')[0], (0, 0, 0)), np.float32)
-
-    turning = [name for name in pieces if name.endswith(('spokes', 'disc'))]
-    still = [name for name in pieces if name not in turning]
-    groups = [(still, still)] + [([name for name in turning if name.startswith(wheel)], [name for name in pieces if name.startswith(wheel)]) for wheel in ('front', 'rear')]
-    out: dict[str, np.ndarray] = {}
-    for wanted, present in groups:
+    for wanted, present in scenes(level, beside):
         studio.open_studio(64, 64, samples)
         for light in [thing for thing in bpy.data.objects if thing.type == 'LIGHT']:
             bpy.data.objects.remove(light)
-        bpy.context.scene.world.light_settings.distance = 0.35
-        things = {}
-        for name in present:
-            mesh = pieces[name][0]
-            lifted = Mesh(mesh.points + place(name), mesh.normals, mesh.faces)
-            things[name] = studio.add_mesh(name, lifted, bpy.data.materials.new(name))
+        bpy.context.scene.world.light_settings.distance = reach
+        things = {name: studio.add_mesh(name, mesh, bpy.data.materials.new(name)) for name, mesh in present.items()}
         for name in wanted:
             thing = things[name]
             layer = thing.data.color_attributes.new('shade', 'FLOAT_COLOR', 'POINT')
@@ -73,9 +114,10 @@ def shade(pieces: dict[str, tuple[Mesh, np.ndarray]], places: dict[str, tuple[fl
             bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
             values = np.empty(len(thing.data.vertices) * 4, np.float32)
             thing.data.color_attributes['shade'].data.foreach_get('color', values)
-            out[name] = 1 - values.reshape(-1, 4)[:, 0]
-    return out
+            level[name].shade = 1 - values.reshape(-1, 4)[:, 0]
 
+
+# ---- Packing -------------------------------------------------------------------------------------
 
 def order(mesh: Mesh) -> tuple[np.ndarray, np.ndarray]:
     """The order that suits a graphics card best, which also squeezes best. Returns triangles and the old corner of each new one."""
@@ -106,32 +148,43 @@ def triangles(index: np.ndarray) -> bytes:
     return b''.join(((back >> (8 * k)) & 255).astype(np.uint8).tobytes() for k in range(2 if back.max() < 65536 else 3))
 
 
-def pack(levels: list[dict[str, tuple[Mesh, np.ndarray]]], shades: list[dict[str, np.ndarray]]) -> bytes:
-    everything = np.concatenate([mesh.points for level in levels for mesh, _ in level.values()])
+def pack(levels: list[Level], more: dict[str, object]) -> bytes:
+    everything = np.concatenate([piece.mesh.points for level in levels for piece in level.values()])
     low, size = everything.min(0), np.ptp(everything, axis=0).max()
     contents, body = [], []
     for number, level in enumerate(levels):
-        for name, (mesh, finish) in level.items():
-            index, old = order(mesh)
-            spots = np.round((mesh.points[old] - low) / size * 65535).astype(np.uint16)
-            normals = np.round(mesh.normals[old] * 127).astype(np.int8)
-            dark = np.round(np.clip(shades[number][name][old], 0, 1) * 255).astype(np.uint8)[:, None]
+        for name, piece in level.items():
+            index, old = order(piece.mesh)
+            spots = np.round((piece.mesh.points[old] - low) / size * 65535).astype(np.uint16)
+            normals = np.round(piece.mesh.normals[old] * 127).astype(np.int8)
+            dark = np.round(np.clip(piece.shade[old], 0, 1) * 255).astype(np.uint8)[:, None]
             corners = triangles(index)
             contents.append({'name': name, 'level': number, 'points': len(old), 'corners': len(index), 'wide': len(corners) // len(index)})
-            body += [planes(spots), planes(normals), planes(finish[old]), planes(dark), corners]
-    head = json.dumps({'low': [round(float(v), 6) for v in low], 'size': round(float(size), 6), 'glow': GLOW, 'pieces': contents}, separators=(',', ':')).encode()
+            rows = [spots, normals, piece.finish[old], dark, *(extra[old] for extra in (piece.carry, piece.dress) if extra is not None)]
+            body += [*map(planes, rows), corners]
+    table = {'low': [round(float(v), 6) for v in low], 'size': round(float(size), 6), 'glow': GLOW, 'pieces': contents, **more}
+    head = json.dumps(table, separators=(',', ':')).encode()
     head += b' ' * (-len(head) % 4)
     return zlib.compress(len(head).to_bytes(4, 'little') + head + b''.join(body), 9)
 
 
 def main(name: str, samples: str = '48') -> None:
-    levels = [gather(items) for items in parts.build(importlib.import_module(name), name.upper())]
-    shades = [shade(level, PIECES.get(name, {}), int(samples)) for level in levels]
+    worn = name == 'rider'
+    levels = [gather(items, worn) for items in sculpt(name)]
+    # The bike shades the rider, and the rider shades the bike.
+    beside = gather(sculpt('bike' if worn else 'rider')[1], False)
+    for level in levels:
+        shade(level, beside, int(samples), 0.24 if worn else 0.35)
+    more: dict[str, object] = {}
+    if worn:
+        import rig
+        import skin
+        more = {'pose': {joint: [round(float(v), 5) for v in at] for joint, at in rig.POSE.items()}, 'bones': rig.BONES, 'canvas': skin.CANVAS}
+    data = pack(levels, more)
     OUT.mkdir(exist_ok=True)
-    data = pack(levels, shades)
     (OUT / f'{name}.bin').write_bytes(data)
     for number, level in enumerate(levels):
-        print('level', number, sum(len(m.faces) for m, _ in level.values()), 'triangles', sum(len(m.points) for m, _ in level.values()), 'corners')
+        print('level', number, {name: len(piece.mesh.faces) for name, piece in level.items()}, sum(len(piece.mesh.points) for piece in level.values()), 'corners')
     print(f'{name}.bin', round(len(data) / 1024), 'KB')
 
 

@@ -183,7 +183,7 @@ def outline(points: Sequence[tuple[float, ...]], step: float = 0.0015) -> np.nda
 
 
 @njit(parallel=True, fastmath=True, cache=True)
-def _to_outline(u: np.ndarray, w: np.ndarray, path: np.ndarray) -> np.ndarray:
+def to_outline(u: np.ndarray, w: np.ndarray, path: np.ndarray) -> np.ndarray:
     n, m = len(u), len(path)
     out = np.empty(n, np.float32)
     for i in prange(n):
@@ -230,7 +230,7 @@ def flat_to(path: np.ndarray, across: str = 'x') -> Distance:
     (x, z), and across Z from the front as (x, y)."""
     u, w, _ = AXES[across]
     path = np.ascontiguousarray(path, np.float32)
-    return lambda p: _to_outline(np.ascontiguousarray(p[:, u]), np.ascontiguousarray(p[:, w]), path)
+    return lambda p: to_outline(np.ascontiguousarray(p[:, u]), np.ascontiguousarray(p[:, w]), path)
 
 
 def extrude(path: np.ndarray, start: float, end: float, across: str = 'x', edge: float = 0.0) -> Shape:
@@ -286,7 +286,7 @@ def spun(profile: np.ndarray, axis: str = 'x') -> Shape:
     low[a], high[a] = float(profile[:, 1].min()), float(profile[:, 1].max())
     def far(p: Points) -> np.ndarray:
         r = np.sqrt(p[:, b] ** 2 + p[:, c] ** 2).astype(np.float32)
-        return _to_outline(np.ascontiguousarray(r), np.ascontiguousarray(p[:, a]), path)
+        return to_outline(np.ascontiguousarray(r), np.ascontiguousarray(p[:, a]), path)
     return Shape(far, tuple(low), tuple(high))
 
 

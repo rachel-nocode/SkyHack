@@ -4,7 +4,7 @@ import { TAU } from '../sim/math'
 
 /**
  * Race graphics for bikes and suits, painted on canvases at start-up. Coordinates are metres
- * on the model, so a stripe drawn at y 0.6 lands 60 cm above the road.
+ * on the model, so a stripe drawn on a bike at y 0.6 lands 60 cm above the road.
  */
 
 export type PatternId = 'slash' | 'fade' | 'chequer' | 'hazard' | 'flame' | 'split' | 'bolt' | 'web'
@@ -247,37 +247,98 @@ function strip(pen: Pen, top: number, width: number, height: number, draw: () =>
   pen.restore()
 }
 
-/** Left half: the rider's back. Right half: the chest. x runs across, y runs up, in metres. */
-export function paintSuitLivery(livery: Livery, size: number): THREE.CanvasTexture {
+type Box = readonly [number, number, number, number]
+
+/**
+ * How a suit's canvas is shared out. Each panel has its place on the canvas (left, top, width, height, from
+ * 0 to 1), then the metres it covers (left, bottom, right, top) the way someone looking at it sees them.
+ */
+export type SuitCanvas = Record<'back' | 'helmet' | 'sleeve' | 'legR' | 'legL' | 'shin' | 'chest', readonly [place: Box, covers: Box]>
+
+/** Pale top, coloured flanks, the number on the back, and the rider's name on the seat, where whoever is behind can read it. */
+export function paintSuitLivery(livery: Livery, layout: SuitCanvas, size: number): THREE.CanvasTexture {
   const [canvas, pen] = coat(size, livery.suit)
-  for (const front of [false, true]) {
+  const { number, name, sponsor, pattern, paint, accent, ink, suit } = livery
+  const onSuit = standOut(suit, [paint, accent])
+
+  const panel = (id: keyof SuitCanvas, background: string, draw: () => void) => {
+    const [[x, y, width, height], [left, bottom, right, top]] = layout[id]
     pen.save()
     pen.beginPath()
-    pen.rect(front ? size / 2 : 0, 0, size / 2, size)
+    pen.rect(x * size, y * size, width * size, height * size)
     pen.clip()
-    pen.translate((front ? size / 2 : 0) + size / 4, size)
-    pen.scale(size / 2 / 1, -size / 2)
-    // Shoulder yoke and side stripes.
-    pen.fillStyle = livery.paint
-    pen.beginPath()
-    for (const [x, y] of [[-0.6, 1.7], [0.6, 1.7], [0.6, 1.34], [0.2, 1.37], [0, front ? 1.22 : 1.3], [-0.2, 1.37], [-0.6, 1.34]]) pen.lineTo(x, y)
-    pen.closePath()
-    pen.fill()
-    pen.fillStyle = livery.accent
-    for (const side of [-1, 1]) {
-      pen.beginPath()
-      for (const [x, y] of [[0.6, 1.325], [0.205, 1.355], [0.12, 1.02], [0.15, 0.94], [0.17, 1.02], [0.235, 1.31], [0.6, 1.29]]) pen.lineTo(side * x, y)
-      pen.closePath()
-      pen.fill()
-      pen.fillRect(side * 0.135 - 0.02, 0, 0.04, 0.9)
-    }
-    // Seen from behind, the rider's right is on the viewer's right.
-    if (front) letter(pen, { text: 'OVERDRIVE', at: [0, 1.325], height: 0.027, color: livery.ink, flip: true, lean: 0 })
-    else {
-      letter(pen, { text: livery.name, at: [0, 1.345], height: 0.05, color: livery.ink, lean: 0 })
-      letter(pen, { text: livery.number, at: [0, 1.17], height: 0.23, color: standOut(livery.suit, [livery.paint, livery.accent]), lean: 0 })
-    }
+    pen.translate(x * size, y * size)
+    pen.scale((width * size) / (right - left), (height * size) / (bottom - top))
+    pen.translate(-left, -top)
+    fill(pen, background, [[left, bottom], [right, bottom], [right, top], [left, top]])
+    draw()
     pen.restore()
   }
+  /** The bike's own pattern, shrunk to fit clothes. `at` is where the middle of the bike would be. */
+  const echo = (at: [number, number], scale: number) => {
+    pen.save()
+    pen.translate(...at)
+    pen.scale(scale, Math.abs(scale))
+    pen.translate(0, -0.62)
+    PATTERNS[pattern](pen, livery)
+    pen.restore()
+  }
+
+  panel('back', suit, () => {
+    for (const side of [-1, 1]) {
+      const both = (points: Point[]) => points.map(([x, y]): Point => [x * side, y])
+      fill(pen, paint, both([[0, 0.62], [0.2, 0.62], [0.2, 0.40], [0.118, 0.44], [0.07, 0.40], [0, 0.40]]))
+      fill(pen, accent, both([[0.2, 0.425], [0.2, 0.36], [0.128, 0.27], [0.104, 0.262], [0.118, 0.30], [0.150, 0.375], [0.118, 0.422]]))
+      fill(pen, accent, both([[0.2, 0.16], [0.2, 0], [0.132, 0], [0.158, 0.07], [0.148, 0.16]]))
+    }
+    letter(pen, { text: number, at: [0, 0.332], height: number.length > 1 ? 0.112 : 0.126, color: onSuit, lean: 0 })
+    letter(pen, { text: name, at: [0, 0.094], height: name.length > 5 ? 0.05 : 0.062, color: onSuit, lean: 0 })
+  })
+
+  panel('helmet', paint, () => {
+    echo([0.05, 0.05], 0.44)
+    echo([-0.05, 0.05], -0.44)
+    for (const side of [-1, 1]) letter(pen, { text: sponsor, at: [side * 0.215, 0.045], height: sponsor.length > 9 ? 0.026 : 0.032, color: ink, edge: paint, turn: (side * Math.PI) / 2 })
+  })
+
+  for (const [id, forward] of [['legR', 1], ['legL', -1]] as const) {
+    panel(id, suit, () => {
+      fill(pen, paint, [[forward * 0.36, 0.12], [forward * 0.25, 0.12], [forward * 0.284, 0.0], [forward * 0.25, -0.11], [forward * 0.36, -0.11]])
+      fill(pen, accent, [[forward * 0.25, 0.12], [forward * 0.232, 0.12], [forward * 0.266, 0.0], [forward * 0.232, -0.11], [forward * 0.25, -0.11], [forward * 0.284, 0.0]])
+      letter(pen, { text: sponsor, at: [forward * 0.165, 0.016], height: sponsor.length > 9 ? 0.028 : 0.036, color: onSuit, lean: -0.18 * forward })
+    })
+  }
+
+  panel('sleeve', suit, () => {
+    fill(pen, paint, [[-0.09, -0.05], [0.09, -0.05], [0.09, -0.118], [0, -0.138], [-0.09, -0.118]])
+    fill(pen, accent, [[-0.09, -0.118], [0, -0.138], [0.09, -0.118], [0.09, -0.13], [0, -0.15], [-0.09, -0.13]])
+    letter(pen, { text: number, at: [0, -0.19], height: 0.052, color: onSuit, lean: 0 })
+    fill(pen, accent, [[-0.09, -0.40], [0, -0.42], [0.09, -0.40], [0.09, -0.49], [-0.09, -0.49]])
+    fill(pen, paint, [[-0.09, -0.385], [0, -0.405], [0.09, -0.385], [0.09, -0.40], [0, -0.42], [-0.09, -0.40]])
+  })
+
+  panel('shin', suit, () => {
+    fill(pen, accent, [[-0.07, -0.14], [0.14, -0.10], [0.14, -0.125], [-0.07, -0.165]])
+    // The painted plate on the front of the boot.
+    fill(pen, paint, [[-0.07, -0.186], [0.14, -0.186], [0.14, -0.38], [-0.07, -0.38]])
+    fill(pen, accent, [[-0.07, -0.30], [0.071, -0.265], [0.14, -0.30], [0.14, -0.38], [-0.07, -0.38]])
+  })
+
+  panel('chest', suit, () => {
+    fill(pen, paint, [[-0.19, 0.61], [0.19, 0.61], [0.19, 0.50], [0, 0.45], [-0.19, 0.50]])
+    fill(pen, accent, [[-0.19, 0.50], [0, 0.45], [0.19, 0.50], [0.19, 0.478], [0, 0.428], [-0.19, 0.478]])
+    letter(pen, { text: 'OVERDRIVE', at: [0, 0.52], height: 0.034, color: ink, edge: paint, lean: 0 })
+    letter(pen, { text: sponsor, at: [0, 0.375], height: sponsor.length > 9 ? 0.03 : 0.04, color: onSuit, lean: 0 })
+  })
   return finish(canvas)
+}
+
+type Point = [number, number]
+
+function fill(pen: Pen, color: string, points: Point[]): void {
+  pen.fillStyle = color
+  pen.beginPath()
+  for (const point of points) pen.lineTo(...point)
+  pen.closePath()
+  pen.fill()
 }

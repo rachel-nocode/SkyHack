@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { lerp } from '../sim/math'
 
 /**
  * A rider is described by where twenty joints are. The riding pose, the fighting moves and the
@@ -13,7 +14,7 @@ export const JOINTS = [
 export type JointId = (typeof JOINTS)[number]
 export type Joints = Record<JointId, THREE.Vector3>
 
-/** Standing straight, arms a little out, facing -Z. The body model is built around this. */
+/** Standing straight, arms a little out, facing -Z. Riders keep these limb lengths in every pose. */
 const REST: Record<JointId, readonly [number, number, number]> = {
   pelvis: [0, 0.96, 0], waist: [0, 1.12, 0], neck: [0, 1.48, 0.01], head: [0, 1.645, -0.01],
   shoulderL: [-0.185, 1.415, 0.01], elbowL: [-0.35, 1.177, 0.01], wristL: [-0.498, 0.963, 0.01], handL: [-0.549, 0.889, 0.01],
@@ -96,7 +97,12 @@ export function poseBones(j: Joints, aim: Aim, out: readonly THREE.Matrix4[]): v
   y.subVectors(j.neck, j.waist)
   chestFront.crossVectors(y, rightward).normalize()
   place(out[BONE.chest], j.waist, j.neck, chestFront)
-  place(out[BONE.head], j.neck, j.head, aim.face)
+  // The helmet turns on the middle of the head, and looks exactly where the rider looks.
+  y.subVectors(j.head, j.neck)
+  x.crossVectors(y, aim.face)
+  if (x.lengthSq() < 1e-6) x.set(1, 0, 0)
+  x.normalize()
+  out[BONE.head].makeBasis(x, y.crossVectors(aim.face, x), aim.face).setPosition(j.head)
 
   const back = rightward.copy(chestFront).negate()
   place(out[BONE.upperArmL], j.shoulderL, j.elbowL, bendOf(j.shoulderL, j.elbowL, j.wristL, back))
@@ -114,13 +120,42 @@ export function poseBones(j: Joints, aim: Aim, out: readonly THREE.Matrix4[]): v
   place(out[BONE.footR], j.ankleR, j.toeR, mid.subVectors(j.kneeR, j.ankleR))
 }
 
-/** Bones the renderer can use directly. They live in world space, so nothing else moves them. */
-export function createSkeleton(): THREE.Skeleton {
-  const bones = BONES.map(() => new THREE.Bone())
-  const rest = BONES.map(() => new THREE.Matrix4())
-  poseBones(REST_JOINTS, createAim(), rest)
-  bones.forEach((bone, i) => bone.matrixWorld.copy(rest[i]))
-  return new THREE.Skeleton(bones, rest.map((matrix) => matrix.clone().invert()))
+/** The joints a rider was sculpted around: the middle ones, and those on the right. The left side mirrors them. */
+export type SculptedPose = Record<string, [number, number, number]>
+
+/** How much of a rider's extra bulk each bone takes, across and front to back. Lengths never change. */
+const WIDENS: Partial<Record<BoneId, readonly [across: number, deep: number]>> = {
+  pelvis: [0.8, 0.5], chest: [0.75, 0.6], head: [0, 0], handL: [0.35, 0.35], handR: [0.35, 0.35], footL: [0.25, 0.25], footR: [0.25, 0.25],
+}
+
+/** Bones the renderer can use directly. They live in world space, so nothing else moves them. `bulk` is 1 for an average build. */
+export function createSkeleton(pose: SculptedPose, bulk: number): THREE.Skeleton {
+  const joints = createJoints()
+  const aim = createAim()
+  const spot = (out: THREE.Vector3, name: string, side: string) => {
+    out.set(...pose[name])
+    if (side === 'L') out.x *= -1
+  }
+  for (const id of JOINTS) {
+    const side = /[LR]$/.exec(id)?.[0] ?? ''
+    spot(joints[id], side ? id.slice(0, -1) : id, side)
+  }
+  spot(aim.face, 'face', '')
+  spot(aim.fistL, 'fist', 'L')
+  spot(aim.fistR, 'fist', 'R')
+  aim.face.normalize()
+  const sculpted = BONES.map(() => new THREE.Matrix4())
+  poseBones(joints, aim, sculpted)
+  const bones = sculpted.map((matrix) => {
+    const bone = new THREE.Bone()
+    bone.matrixWorld.copy(matrix)
+    return bone
+  })
+  const inverses = sculpted.map((matrix, i) => {
+    const [across, deep] = WIDENS[BONES[i]] ?? [0.9, 0.9]
+    return new THREE.Matrix4().makeScale(lerp(1, bulk, across), 1, lerp(1, bulk, deep)).multiply(matrix.clone().invert())
+  })
+  return new THREE.Skeleton(bones, inverses)
 }
 
 const toEnd = new THREE.Vector3()

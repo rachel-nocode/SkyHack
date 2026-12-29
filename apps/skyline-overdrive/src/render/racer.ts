@@ -4,13 +4,13 @@ import { moveLength, type WeaponId } from '../sim/moves'
 import type { Rider, Side } from '../sim/rider'
 import { curvatureAt } from '../sim/track'
 import { bikeColors, createSmear, FRONT_AXLE, REAR_AXLE, STEER_AXIS, STEER_TOP } from './bike-model'
-import { buildBody, suitColors } from './body-model'
 import type { Look } from './cast'
 import { paintBikeLivery, paintSuitLivery } from './livery'
 import { createPaintMaterial, type PaintMaterial } from './materials'
 import { RiderPose, type PoseInput } from './pose'
 import { roadMatrix, roadSpot, type RoadSpot } from './ribbon'
-import type { Sculpture, Sculptures } from './sculptures'
+import { suitColors } from './rider-model'
+import type { Sculptures } from './sculptures'
 import { createAim, createJoints, createSkeleton, JOINTS, poseBones, type Aim, type Joints } from './skeleton'
 import { Streamers } from './streamers'
 import {
@@ -19,8 +19,7 @@ import {
 import { buildWeapon, CHAIN_LINKS, WEAPON_COLORS, WEAPON_LENGTH } from './weapon-model'
 
 /** Models every racer shares. Only paint and body shape differ. */
-export interface Garage {
-  bike: Sculpture
+export interface Garage extends Sculptures {
   /** The sharpest models this device should draw: 0 is for close-ups, 1 is simpler. */
   sharpest: number
   smear: ReturnType<typeof createSmear>
@@ -28,9 +27,9 @@ export interface Garage {
   weaponPaint: PaintMaterial
 }
 
-export function createGarage({ bike }: Sculptures, sharpest: number): Garage {
+export function createGarage(sculptures: Sculptures, sharpest: number): Garage {
   return {
-    bike,
+    ...sculptures,
     sharpest,
     smear: createSmear(),
     weapons: { pipe: buildWeapon('pipe'), hammer: buildWeapon('hammer'), chain: buildWeapon('chain'), blade: buildWeapon('blade') },
@@ -38,8 +37,6 @@ export function createGarage({ bike }: Sculptures, sharpest: number): Garage {
   }
 }
 
-/** How finely riders are built at each distance. */
-const BODY_DETAIL = [1, 0.6, 0.42] as const
 /** Metres from the camera where the next simpler model takes over. */
 const FARTHEST = [12, 36] as const
 
@@ -100,9 +97,9 @@ export class Racer {
   private readonly wheels: Wheel[]
   /** Every sculpted piece of the bike, by its name in the sculpture. */
   private readonly pieces: Record<string, THREE.Mesh> = {}
-  private readonly bodies: THREE.BufferGeometry[]
+  /** The rider, and whatever is bolted to their helmet, at each level of detail. */
+  private readonly figure: Array<{ mesh: THREE.SkinnedMesh; levels: THREE.BufferGeometry[] }>
   private level: number
-  private readonly body: THREE.SkinnedMesh
   private readonly bones: THREE.Matrix4[]
   private readonly bikePaint: PaintMaterial
   private readonly suitPaint: PaintMaterial
@@ -131,22 +128,18 @@ export class Racer {
     this.level = garage.sharpest
     this.bikePaint = createPaintMaterial(bikeColors(livery.paint, livery.accent), { grime: 0.5, motion: 0, decal: 'bike', fill: FILL, glossy: true, sculpted: true })
     this.bikePaint.paint.uDecal.value = paintBikeLivery(livery, canvasSize)
-    this.suitPaint = createPaintMaterial(suitColors(livery.paint, livery.accent, livery.suit), { grime: 0.6, motion: 0, decal: 'suit', fill: FILL, glossy: true })
-    this.suitPaint.paint.uDecal.value = paintSuitLivery(livery, canvasSize)
+    this.suitPaint = createPaintMaterial(suitColors(livery.paint, livery.accent, livery.suit), { grime: 0.6, motion: 0, decal: 'suit', fill: FILL, glossy: true, sculpted: true })
+    this.suitPaint.paint.uDecal.value = paintSuitLivery(livery, garage.rider.canvas, canvasSize)
 
     this.bike.matrixAutoUpdate = false
     this.bike.add(this.piece('body'), this.steering)
     this.steering.add(this.piece('steering'))
     this.wheels = [this.addWheel(this.steering, 'front', FRONT_AXLE), this.addWheel(this.bike, 'rear', REAR_AXLE)]
 
-    const skeleton = createSkeleton()
+    const { pieces, pose } = garage.rider
+    const skeleton = createSkeleton(pose, shape.bulk)
     this.bones = skeleton.bones.map((bone) => bone.matrixWorld)
-    this.bodies = BODY_DETAIL.map((detail) => buildBody(shape, detail))
-    this.body = new THREE.SkinnedMesh(this.bodies[this.level], this.suitPaint)
-    this.body.bind(skeleton, new THREE.Matrix4())
-    this.body.frustumCulled = false
-    this.body.castShadow = true
-    this.body.receiveShadow = true
+    this.figure = [pieces.body, pieces[`crest.${shape.crest}`]].map((levels) => ({ mesh: skinned(levels[this.level], this.suitPaint, skeleton), levels }))
 
     this.weapon = solid(garage.weapons.pipe, garage.weaponPaint)
     this.weapon.matrixAutoUpdate = false
@@ -154,7 +147,7 @@ export class Racer {
     this.chain.frustumCulled = false
     this.chain.castShadow = true
     this.streamers = look.streamers ? new Streamers(livery.accent, look.streamers) : null
-    this.group.add(this.bike, this.body, this.weapon, this.chain)
+    this.group.add(this.bike, ...this.figure.map(({ mesh }) => mesh), this.weapon, this.chain)
     if (this.streamers) this.group.add(this.streamers.mesh)
   }
 
@@ -168,9 +161,9 @@ export class Racer {
     if (level === this.level) return
     this.level = level
     for (const [name, mesh] of Object.entries(this.pieces)) this.shape(name, mesh)
-    this.body.geometry = this.bodies[level]
+    for (const { mesh, levels } of this.figure) mesh.geometry = levels[level]
     const shadow = level < FARTHEST.length
-    for (const mesh of [...Object.values(this.pieces), this.body, this.weapon, this.chain]) mesh.castShadow = shadow
+    for (const mesh of [...Object.values(this.pieces), ...this.figure.map(({ mesh }) => mesh), this.weapon, this.chain]) mesh.castShadow = shadow
   }
 
   private piece(name: string): THREE.Mesh {
@@ -418,7 +411,6 @@ export class Racer {
     this.suitPaint.paint.uDecal.value?.dispose()
     this.bikePaint.dispose()
     this.suitPaint.dispose()
-    this.bodies.forEach((body) => body.dispose())
     this.chain.dispose()
     this.streamers?.dispose()
   }
@@ -437,6 +429,18 @@ function solid(geometry: THREE.BufferGeometry, material: THREE.Material): THREE.
   const mesh = new THREE.Mesh(geometry, material)
   mesh.castShadow = true
   mesh.receiveShadow = true
+  return mesh
+}
+
+/** A mesh that bends with a skeleton. */
+function skinned(geometry: THREE.BufferGeometry, material: THREE.Material, skeleton: THREE.Skeleton): THREE.SkinnedMesh {
+  const mesh = new THREE.SkinnedMesh(geometry, material)
+  mesh.bind(skeleton, new THREE.Matrix4())
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  // Bones move it far from where it was sculpted, so the renderer must not try to work out where it is.
+  mesh.frustumCulled = false
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity)
   return mesh
 }
 

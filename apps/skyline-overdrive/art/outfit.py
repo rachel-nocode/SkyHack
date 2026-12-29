@@ -1,8 +1,8 @@
-"""What the rider wears. Slots pick a colour from the rider's own palette in `src/render/body-model.ts`."""
+"""What the rider wears. Slots pick a colour from the rider's own palette in `src/render/rider-model.ts`."""
 
 from __future__ import annotations
 
-from finishes import CARBON, LEATHER, MESH, PERFORATED, Finish
+from finishes import BRUSHED, CARBON, LEATHER, MESH, PERFORATED, Finish
 
 HELMET, TRIM, SUIT, DARK, ARMOUR, VISOR, GLOW, SKIN = range(8)
 
@@ -18,7 +18,8 @@ RUBBER = Finish(DARK, 0.82)
 
 SHELL = Finish(HELMET, 0.14, 0.12)
 BAND = Finish(TRIM, 0.16, 0.12)
-PLATE = Finish(ARMOUR, 0.3, 0.75)
+PLATE = Finish(ARMOUR, 0.38, 0.7)
+STEEL_PLATE = Finish(ARMOUR, 0.46, 0.85, 0, BRUSHED)
 WOVEN = Finish(DARK, 0.26, 0.1, 0, CARBON)
 MATT = Finish(DARK, 0.5, 0.2)
 GRILLE = Finish(DARK, 0.6, 0.5, 0, MESH)

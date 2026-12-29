@@ -266,7 +266,7 @@ def knee_ribs() -> Shape:
     return sheet(ribbed, 0.0026, UP_LEG.cut(piece), on(thigh))
 
 
-@part('body', HIDE, faces=500, voxel=0.002, both=True, under=body, bone='suit', wrap='calf')
+@part('body', HIDE, faces=500, voxel=0.002, both=True, under=body, bone='suit', wrap='shin')
 def shin_panel() -> Shape:
     piece = outline([(-0.030, 0.085, 0.02), (0.110, 0.078, 0.02), (0.100, 0.215), (-0.040, 0.215)])
     return sheet(body(), 0.0024, DOWN_LEG.cut(piece), on(shin))
@@ -523,6 +523,10 @@ def brow_scoop() -> Shape:
     return pierced(scoop, lambda p: np.maximum(mouth(p), np.abs(skin(p) - 0.0038) - 0.0026))
 
 
+# Every helmet has a tail, except the one that is welded shut.
+TAILED = 'crest.none crest.antennae crest.spikes crest.tail crest.fins crest.horns'
+
+
 @lru_cache(1)
 def spoiler_skin() -> Shape:
     """A tail that grows out of the crown and is cut off sharply behind."""
@@ -542,19 +546,19 @@ def on_tail(outline_points: list[tuple[float, ...]], deep: float) -> Distance:
     return lambda p: np.maximum(flat(p), -(tail_face(p) + deep))
 
 
-@part('body', BAND, faces=1300, voxel=0.0014, bone='head', under=shell)
+@part(TAILED, BAND, faces=1300, voxel=0.0014, bone='head', under=shell)
 def spoiler() -> Shape:
     vent = on_tail([(0.010, -0.036, 0.003), (0.050, -0.030, 0.004), (0.058, -0.015, 0.004), (0.010, -0.017, 0.003)], 0.012)
     lamp = on_tail([(-0.05, -0.010), (0.056, -0.008, 0.002), (0.056, -0.0025, 0.002), (-0.05, -0.0045)], 0.003)
     return pierced(spoiler_skin(), vent, lamp, edge=0.001)
 
 
-@part('body', GRILLE, faces=60, voxel=0.0016, bone='head', levels=1)
+@part(TAILED, GRILLE, faces=60, voxel=0.0016, bone='head', levels=1)
 def spoiler_mesh() -> Shape:
     return Shape(lambda p: np.maximum(np.abs(tail_face(p) + 0.0085) - 0.001, on_tail([(0.008, -0.038), (0.060, -0.034), (0.060, -0.012), (0.008, -0.014)], 0.1)(p)), spoiler_skin().low, spoiler_skin().high)
 
 
-@part('body', LIGHT, faces=60, voxel=0.0012, bone='head')
+@part(TAILED, LIGHT, faces=60, voxel=0.0012, bone='head')
 def spoiler_light() -> Shape:
     """A thin lamp along the lip of the tail, so riders can be told apart at night."""
     lamp = on_tail([(-0.05, -0.0092), (0.055, -0.0072, 0.001), (0.055, -0.0033, 0.001), (-0.05, -0.0053)], 0.1)
@@ -700,7 +704,7 @@ def sole() -> Shape:
     return SOLE.put(pierced(slab.join(heel, 0.003), tread, edge=0.0005))
 
 
-@part('body', SHELL, faces=700, voxel=0.0015, both=True, under=boot_skin, bone='shinR', wrap='boot')
+@part('body', SHELL, faces=700, voxel=0.0015, both=True, under=boot_skin, bone='shinR', wrap='shin')
 def shin_guard() -> Shape:
     """A painted plate down the front of the boot."""
     piece = outline([(0.050, 0.196, 0.012), (0.128, 0.196, 0.012), (0.122, 0.280, 0.03), (0.110, 0.352, 0.014), (0.066, 0.352, 0.014), (0.056, 0.280, 0.03)])

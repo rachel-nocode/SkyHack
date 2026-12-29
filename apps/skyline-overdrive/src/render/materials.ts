@@ -40,13 +40,22 @@ varying vec3 vLocal;
 varying vec3 vFacing;
 flat varying int vSlot;
 flat varying int vWeave;
+#ifdef DRESSED
+  attribute vec2 dress;
+  varying vec2 vDress;
+  flat varying int vPainted;
+#endif
 `
 
 const VERTEX_BODY = /* glsl */ `
 #include <begin_vertex>
 int kind = int(surface.x + 0.5);
 vSlot = kind & 7;
-vWeave = kind >> 3;
+vWeave = (kind >> 3) & 15;
+#ifdef DRESSED
+  vPainted = kind >> 7;
+  vDress = dress;
+#endif
 vPaint = uSlots[vSlot];
 #ifdef USE_INSTANCING
   if (vSlot == 0) vPaint = aTint;
@@ -70,6 +79,10 @@ varying vec3 vLocal;
 varying vec3 vFacing;
 flat varying int vSlot;
 flat varying int vWeave;
+#ifdef DRESSED
+  varying vec2 vDress;
+  flat varying int vPainted;
+#endif
 #ifdef SCULPTED
 ${WEAVES}
 #endif
@@ -109,11 +122,11 @@ const DECALS = {
       diffuseColor.rgb = textureGrad(uDecal, at, stepX, stepY).rgb * (1.0 + wear);
     }
   `,
+  /** Suits carry their own map of the canvas, one spot for every corner. */
   suit: /* glsl */ `
-    if (vSlot == 2) {
-      vec2 at = vec2((vFacing.z > 0.0 ? 0.25 : 0.75) + clamp(vLocal.x, -0.49, 0.49) * 0.5, vLocal.y * 0.5);
-      diffuseColor.rgb = textureGrad(uDecal, at, grainX.xy * 0.5, grainY.xy * 0.5).rgb * (1.0 + wear);
-    }
+    vec2 dressX = dFdx(vDress);
+    vec2 dressY = dFdy(vDress);
+    if (vPainted == 1) diffuseColor.rgb = textureGrad(uDecal, vDress, dressX, dressY).rgb * (1.0 + wear);
   `,
 } as const
 
@@ -180,6 +193,7 @@ export function createPaintMaterial(colors: readonly string[], options: PaintOpt
   }
   const base = glossy ? new THREE.MeshPhysicalMaterial({ clearcoat: 1 }) : new THREE.MeshStandardMaterial()
   if (sculpted) base.defines = { ...base.defines, SCULPTED: '' }
+  if (decal === 'suit') base.defines = { ...base.defines, DRESSED: '' }
   const material = withAir(base, {
     key: ['paint', grime, decal, fill, glossy, sculpted].join(), motion, extend,
     nook: sculpted ? 'nookLight(normal, directLight.direction)' : undefined,

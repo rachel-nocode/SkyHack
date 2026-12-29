@@ -1,5 +1,8 @@
 import * as THREE from 'three'
+import type { SuitCanvas } from './livery'
 import bikeFile from './sculptures/bike.bin?url'
+import riderFile from './sculptures/rider.bin?url'
+import type { SculptedPose } from './skeleton'
 
 /**
  * Unpacks the models sculpted in Blender. `art/export.py` packs them, and both sides must agree on the
@@ -9,18 +12,30 @@ import bikeFile from './sculptures/bike.bin?url'
 /** Every moving piece of a model, each as a list of meshes from the sharpest to the simplest. */
 export type Sculpture = Record<string, THREE.BufferGeometry[]>
 
+export interface RiderSculpture {
+  pieces: Sculpture
+  /** Where the joints were when the rider was sculpted. */
+  pose: SculptedPose
+  /** What each part of the painted canvas covers. */
+  canvas: SuitCanvas
+}
+
 export interface Sculptures {
   bike: Sculpture
+  rider: RiderSculpture
 }
 
 interface Contents {
   low: [number, number, number]
   size: number
   pieces: Array<{ name: string; level: number; points: number; corners: number; wide: number }>
+  pose?: SculptedPose
+  canvas?: SuitCanvas
 }
 
 export async function loadSculptures(): Promise<Sculptures> {
-  return { bike: unpack(await inflate(await download(bikeFile))) }
+  const [bike, rider] = await Promise.all([bikeFile, riderFile].map(async (file) => inflate(await download(file))))
+  return { bike: unpackBike(bike), rider: unpackRider(rider) }
 }
 
 async function download(url: string): Promise<Uint8Array<ArrayBuffer>> {
@@ -36,24 +51,54 @@ async function inflate(packed: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   return new Uint8Array(await new Response(opened).arrayBuffer())
 }
 
-export function unpack(data: Uint8Array): Sculpture {
+export const unpackBike = (data: Uint8Array): Sculpture => unpack(data).pieces
+
+export function unpackRider(data: Uint8Array): RiderSculpture {
+  const { pieces, contents: { pose, canvas } } = unpack(data)
+  if (!pose || !canvas) throw new Error('This model is not a rider.')
+  return { pieces, pose, canvas }
+}
+
+function unpack(data: Uint8Array): { pieces: Sculpture; contents: Contents } {
   const length = new DataView(data.buffer, data.byteOffset).getUint32(0, true)
-  const { low, size, pieces }: Contents = JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + length)))
+  const contents: Contents = JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + length)))
+  const { low, size } = contents
   const reader = new Reader(data, 4 + length)
-  const model: Sculpture = {}
-  for (const { name, level, points, corners, wide } of pieces) {
+  const pieces: Sculpture = {}
+  for (const { name, level, points, corners, wide } of contents.pieces) {
     const spots = reader.steps(new Uint16Array(points * 3), points, 3)
     const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(spots, (value, i) => low[i % 3] + (value / 65535) * size), 3))
+    const add = (label: string, numbers: THREE.TypedArray, width: number, share = false) =>
+      geometry.setAttribute(label, new THREE.BufferAttribute(numbers, width, share))
+    add('position', Float32Array.from(spots, (value, i) => low[i % 3] + (value / 65535) * size), 3)
     // Graphics cards like every row to be four bytes long, so short rows leave gaps.
-    geometry.setAttribute('normal', new THREE.BufferAttribute(reader.steps(new Int8Array(points * 4), points, 3), 4, true))
-    geometry.setAttribute('surface', new THREE.BufferAttribute(reader.steps(new Uint8Array(points * 4), points, 4), 4))
-    geometry.setAttribute('shade', new THREE.BufferAttribute(reader.steps(new Uint8Array(points * 4), points, 1), 4, true))
+    add('normal', reader.steps(new Int8Array(points * 4), points, 3), 4, true)
+    add('surface', reader.steps(new Uint8Array(points * 4), points, 4), 4)
+    add('shade', reader.steps(new Uint8Array(points * 4), points, 1), 4, true)
+    if (contents.pose) {
+      const { index, weight } = tie(reader.steps(new Uint8Array(points * 3), points, 3))
+      add('skinIndex', index, 4)
+      add('skinWeight', weight, 4, true)
+      add('dress', reader.steps(new Uint16Array(points * 2), points, 2), 2, true)
+    }
     geometry.setIndex(new THREE.BufferAttribute(reader.triangles(corners, wide, points), 1))
     geometry.computeBoundingSphere()
-    ;(model[name] ??= [])[level] = geometry
+    ;(pieces[name] ??= [])[level] = geometry
   }
-  return model
+  return { pieces, contents }
+}
+
+/** Each corner hangs on two bones, and follows the second one by a share of 255. The renderer wants four of each. */
+function tie(carried: Uint8Array): { index: Uint8Array; weight: Uint8Array } {
+  const corners = carried.length / 3
+  const index = new Uint8Array(corners * 4)
+  const weight = new Uint8Array(corners * 4)
+  for (let i = 0; i < corners; i += 1) {
+    const [first, second, share] = carried.subarray(i * 3, i * 3 + 3)
+    index.set([first, second], i * 4)
+    weight.set([255 - share, share], i * 4)
+  }
+  return { index, weight }
 }
 
 class Reader {

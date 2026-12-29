@@ -65,7 +65,7 @@ class Model:
         self, piece: str, finish: Finish, faces: int = 400, voxel: float = 0.002, both: bool = False, levels: int = 3,
         lining: tuple[Finish, Callable[[], Shape]] | None = None, under: Callable[[], Shape] | None = None, bone: str = '', wrap: str = '',
     ) -> Callable[[Callable], Callable]:
-        """Adds what the function below it makes. `both` sculpts the right side and mirrors it. `levels` is how many
+        """Adds what the function below it makes to a piece, or to several with spaces between. `both` sculpts the right side and mirrors it. `levels` is how many
         levels of detail keep the part. `lining` gives the inside of a thin panel its own finish. `under` is what covers
         the part: whatever lies inside it is never seen, so it is left out. `bone` names what carries a part that bends,
         and `wrap` the patch of the painted canvas it wears."""
@@ -92,7 +92,7 @@ def _helpers(module: ModuleType) -> list[str]:
     """The code of every other file in this folder that shapes a model, with the measurements it reads."""
     here = Path(__file__).parent
     names = {node.module for node in ast.walk(ast.parse(inspect.getsource(module))) if isinstance(node, ast.ImportFrom)}
-    texts = [(here / f'{name}.py').read_text() for name in sorted(names & {'limbs', 'rig'})]
+    texts = [(here / f'{name}.py').read_text() for name in sorted(names & {'limbs', 'rig', 'rider'})]
     return texts + [path.read_text() for path in sorted(here.glob('*.json')) if texts]
 
 

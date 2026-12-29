@@ -7,7 +7,7 @@ from typing import Callable, Sequence
 import numpy as np
 from numba import njit, prange
 
-from shapes import Distance, Line, Points, Shape, _to_outline as to_outline, meet_in, soft
+from shapes import Distance, Line, Points, Shape, to_outline, meet_in, soft
 
 
 def swell(shape: Shape, amount: Distance, most: float = 0.01) -> Shape:

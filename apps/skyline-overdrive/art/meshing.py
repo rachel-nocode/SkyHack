@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import fast_simplification
+import meshoptimizer
 import numpy as np
 from skimage.measure import marching_cubes
 
@@ -85,6 +86,11 @@ def lighten(points: np.ndarray, faces: np.ndarray, target: int) -> tuple[np.ndar
         if len(faces) <= target * 1.05:
             break
         points, faces = fast_simplification.simplify(points, faces, target_count=target, agg=haste)
+    if len(faces) > target * 1.05:
+        # Big flat sheets bring the first tool to a halt. This one is coarser, but it always gets there.
+        kept = np.zeros(faces.size, np.uint32)
+        count = meshoptimizer.simplify(kept, faces.astype(np.uint32).reshape(-1), points.astype(np.float32), target_index_count=target * 3, target_error=1.0)
+        faces = kept[:count].reshape(-1, 3)
     points, faces = np.asarray(points, np.float32), np.asarray(faces, np.int32)
     corner = points[faces]
     area = np.linalg.norm(np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1)

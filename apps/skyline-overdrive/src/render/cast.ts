@@ -1,5 +1,5 @@
 import type { Livery } from './livery'
-import type { BodyShape } from './body-model'
+import type { BodyShape } from './rider-model'
 import { PLAYER_COLORS, ROSTER } from '../sim/roster'
 
 /** How each racer looks. Names, colours and abilities come from the race rules. */

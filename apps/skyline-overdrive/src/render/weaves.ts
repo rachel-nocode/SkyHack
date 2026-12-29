@@ -9,6 +9,7 @@ export const WEAVES = /* glsl */ `
 #define BRUSHED 4
 #define KNURLED 5
 #define CAST 6
+#define PERFORATED 7
 
 struct Weave {
   /** How steeply the surface climbs along each axis of the model. */
@@ -64,6 +65,15 @@ Weave weaveAt(vec3 grainX, vec3 grainY) {
     float speck = textureLod(uNoise, cloth * 24.0, 0.0).b - 0.5;
     w.tone = 1.0 + speck * 0.5;
     w.rough = speck * 0.4;
+  } else if (vWeave == PERFORATED) {
+    // Rows of tiny air holes, every second row shifted by half a step.
+    vec2 rows = cloth / vec2(0.0046, 0.0040);
+    rows.x += mod(floor(rows.y), 2.0) * 0.5;
+    float away = length((fract(rows) - 0.5) * vec2(0.0046, 0.0040));
+    float skin = smoothstep(0.0007, 0.0012, away);
+    float high = textureLod(uNoise, cloth * 36.0, 0.0).g;
+    w.tone = mix(0.12, 0.75 + high * 0.5, skin);
+    w.rough = 0.3 * (1.0 - skin) + (0.5 - high) * 0.16;
   }
   // Fades out before it gets too small to draw, or it would shimmer.
   float seen = 1.0 - smoothstep(size * 0.35, size, pixel);
