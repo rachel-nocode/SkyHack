@@ -5,6 +5,7 @@ import { NEUTRAL_INPUT, Race, type RaceInput } from './race'
 import { EDGE } from './rider'
 import { FIELD_SIZE } from './roster'
 import { GAP, LANES } from './track'
+import { VEHICLE_SHAPES, type Vehicle } from './traffic'
 
 const FRAME = 1 / 60
 
@@ -111,6 +112,68 @@ describe('fighting', () => {
     race.rivalAttacks(rival, 'strike')
     const events = hold(race, {}, 1)
     expect(events.some((event) => event.type === 'hit' && event.victim === 0)).toBe(true)
+  })
+})
+
+describe('takedowns', () => {
+  /** Knocks out the rival beside the player, and stops on the frame it happens. */
+  function takeDown(prepare?: (scene: ReturnType<typeof sparring>) => void) {
+    const scene = sparring()
+    scene.rival.health = 1
+    prepare?.(scene)
+    scene.race.step(FRAME, { ...NEUTRAL_INPUT, strike: true })
+    for (let i = 0; i < 60 && !scene.race.takedown; i += 1) scene.race.step(FRAME, NEUTRAL_INPUT)
+    scene.race.drainEvents()
+    return scene
+  }
+
+  it('start with the knockout, in slow motion, and are over in a moment', () => {
+    const { race, rival } = takeDown()
+    expect(race.takedown).toMatchObject({ rival, side: 1, overEdge: false })
+    hold(race, {}, FRAME)
+    expect(race.pace).toBeLessThan(0.3)
+    hold(race, {}, 1)
+    expect(race.takedown).not.toBeNull()
+    hold(race, {}, 1)
+    expect(race.takedown).toBeNull()
+    expect(race.pace).toBe(1)
+  })
+
+  it('last longer for the leader', () => {
+    const { race } = takeDown(({ rival }) => { rival.profile = { ...rival.profile, style: 'leader' } })
+    hold(race, {}, 2.4)
+    expect(race.takedown).not.toBeNull()
+    hold(race, {}, 0.6)
+    expect(race.takedown).toBeNull()
+  })
+
+  it('keep the player safe until the camera is back, and a moment longer', () => {
+    const { race } = takeDown()
+    const attacker = race.rivals[1]
+    let since = 0
+    while (since < 0.4) {
+      attacker.s = race.player.s
+      attacker.x = race.player.x - 1.8
+      if (!attacker.attack) race.rivalAttacks(attacker, 'strike')
+      race.step(FRAME, NEUTRAL_INPUT)
+      expect(race.drainEvents().some((event) => event.type === 'hit' && event.victim === 0)).toBe(false)
+      if (!race.takedown) since += FRAME
+    }
+  })
+
+  it('steer the bike round traffic while nobody is watching the road', () => {
+    const { race } = takeDown()
+    const { player, traffic } = race
+    const { halfLength, halfWidth, height } = VEHICLE_SHAPES.truck
+    const truck: Vehicle = { id: 1, kind: 'truck', s: player.s + 30, x: player.x, v: 0, halfLength, halfWidth, height, passed: false, paint: 0 }
+    traffic.vehicles.push(truck)
+    while (player.s < truck.s + 10) {
+      race.step(FRAME, NEUTRAL_INPUT)
+      const inside = Math.abs(player.s - truck.s) < halfLength && Math.abs(player.x - truck.x) < halfWidth
+      expect(inside).toBe(false)
+    }
+    expect(player.state).toBe('ride')
+    expect(race.nearMisses).toBe(0)
   })
 })
 

@@ -7,7 +7,7 @@ import { ROAD_HALF_WIDTH } from '../sim/track'
 import { air } from './atmosphere'
 import { EXHAUSTS } from './bike-model'
 import { CAST } from './cast'
-import { ChaseCamera } from './chase-camera'
+import { ChaseCamera, type Scene } from './chase-camera'
 import { Debris } from './debris'
 import { Flames } from './flames'
 import { GlowRibbons } from './glow-ribbons'
@@ -20,6 +20,7 @@ import { RoadGlow } from './road-glow'
 import type { Sculptures } from './sculptures'
 import { Sparks } from './sparks'
 import type { Stage } from './stage'
+import type { Crash } from './takedown-shot'
 import { TrafficView } from './traffic-view'
 import { SwingArc, TailTrail } from './trails'
 import { Weather } from './weather'
@@ -66,6 +67,8 @@ export class Show {
   private whiteout = 0
   private drained = 0
   private rush = 0
+  /** 1 while a takedown has the stage, and everything that could get in its way steps aside. */
+  private watching = 0
   private untilFirework = 0
 
   constructor(stage: Stage, quality: Quality, sculptures: Sculptures, race: Race) {
@@ -89,7 +92,7 @@ export class Show {
     })
     stage.world.scene.add(
       ...this.entries.map(({ racer }) => racer.group), this.traffic.group, this.props.group,
-      this.debris.mesh, this.glow.mesh, this.flames.mesh, this.ribbons.mesh, this.particles.mesh, this.weather.group,
+      this.debris.mesh, this.glow.mesh, this.flames.mesh, this.ribbons.mesh, this.particles.group, this.weather.group,
     )
   }
 
@@ -143,6 +146,7 @@ export class Show {
       }
       case 'respawn':
         player.recover()
+        player.blink(race.player.safe)
         this.entries[PLAYER_ID].trail.clear()
         this.whiteout = 0.5
         this.drained = 0
@@ -187,7 +191,10 @@ export class Show {
       case 'blast':
         sparks.explode({ s: event.s, x: event.x, h: 0.3 }, race.player.v * 0.45)
         camera.shake(event.hitPlayer ? 0.9 : 0.55)
-        if (event.hitPlayer) this.hurt = 0.7
+        if (event.hitPlayer) {
+          this.hurt = 0.7
+          player.blink(race.player.safe)
+        }
         break
       case 'leaderEnraged': {
         const spot = this.racer(race.rivals.length).spot
@@ -235,8 +242,6 @@ export class Show {
     this.sparks.burst(spotOf(rider, 0.8), rider.v, 40)
     this.sparks.shockwave(spotOf(rider, 1), rider.v, new THREE.Color('#ffc58a'), 5)
     this.camera.shake(0.6)
-    const boss = id === race.rivals.length
-    this.camera.watch(racer.spot, boss ? 0.78 : 0.6, boss ? 1.7 : 0.7)
   }
 
   private showScrape(id: number, side: Side, force: number, race: Race): void {
@@ -288,13 +293,14 @@ export class Show {
   update(race: Race, input: RaceInput, dt: number): void {
     const raceDt = dt * race.pace
     this.time += raceDt
+    this.watching = damp(this.watching, race.takedown ? 1 : 0, 9, dt)
     const { player } = race
     this.glow.begin()
     this.flames.begin()
     this.ribbons.begin(this.stage.camera.position)
     for (const entry of this.entries) this.updateEntry(entry, race, input, raceDt)
     this.traffic.update(race.traffic.vehicles, this.glow, this.time)
-    this.props.update(race, player.s, this.time, this.glow)
+    this.props.update(race, player.s, this.time, this.glow, 1 - this.watching)
     this.debris.update(raceDt)
     if (race.phase === 'finished' && race.place <= 3) this.celebrate(raceDt)
 
@@ -372,7 +378,7 @@ export class Show {
     const dark = Math.max(air.uNight.value, air.uStorm.value * 0.6)
     TONE.copy(TAIL_RED).lerp(BOOST_TRAIL, boost)
     // By day a tail lamp is too weak to leave a trail, unless the nitro is burning.
-    const power = dark * 0.5 + boost * 0.6
+    const power = (dark * 0.5 + boost * 0.6) * (1 - 0.8 * this.watching)
     if (power > 0.04) trail.draw(this.ribbons, TONE, power, 0.2 + boost * 0.16)
   }
 
@@ -383,11 +389,20 @@ export class Show {
     if (camera.mode === 'chase' && player.state === 'down') camera.switchTo('wreck', false)
     else if (camera.mode === 'wreck' && player.state !== 'down') camera.switchTo('chase', true)
     camera.update({
-      spot: racer.spot, speed: player.v, drift: player.vx, lean: racer.lean, boost: this.entries[PLAYER_ID].boost,
-    }, this.nearestFight(race), dt)
+      subject: { spot: racer.spot, speed: player.v, drift: player.vx, lean: racer.lean, boost: this.entries[PLAYER_ID].boost },
+      fight: this.nearestFight(race),
+      crash: this.crash(race),
+      vehicles: race.traffic.vehicles,
+    }, dt)
   }
 
-  private nearestFight(race: Race): { x: number; power: number } {
+  private crash({ takedown }: Race): Crash | null {
+    if (!takedown) return null
+    const { spot, wreckSpot } = this.racer(takedown.rival.id)
+    return { takedown, rider: spot, bike: wreckSpot }
+  }
+
+  private nearestFight(race: Race): Scene['fight'] {
     let x = 0
     let power = 0
     for (const rival of race.rivals) {

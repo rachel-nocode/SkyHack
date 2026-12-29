@@ -97,15 +97,20 @@ void main() {
 }
 `
 
+/** Fixed grain that covers every shade within any three by three pixels, so a small blur wipes it out. */
+const GRAIN = /* glsl */ `
+float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+`
+
 const SHAFTS = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D uFrom;
 uniform vec3 uLight;
 uniform float uAspect;
-float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+${GRAIN}
 void main() {
   vec2 ray = (uLight.xy - vUv) * 0.82;
-  float jitter = noise(gl_FragCoord.xy);
+  float jitter = grain(gl_FragCoord.xy);
   vec3 sum = vec3(0.0);
   for (int i = 0; i < 24; i++) {
     float t = (float(i) + jitter) / 24.0;
@@ -117,24 +122,19 @@ void main() {
 }
 `
 
-const COMPOSITE = /* glsl */ `
+const STREAK = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D uScene;
-uniform sampler2D uBloom;
-uniform sampler2D uShafts;
 uniform vec2 uFocus;
-uniform vec3 uTint;
 uniform float uAspect;
-uniform float uExposure;
-uniform float uBloomPower;
 uniform float uRushed;
-uniform float uHurtEdge;
-uniform float uWhite;
-uniform float uSaturation;
 uniform float uClock;
 ${BROKEN}
+${GRAIN}
+/** One exact pixel. A soft look would mix sharp things with the road beside them, and smear them after all. */
 vec4 look(vec2 at) {
-  vec4 c = texture2D(uScene, at);
+  ivec2 size = textureSize(uScene, 0);
+  vec4 c = texelFetch(uScene, clamp(ivec2(at * vec2(size)), ivec2(0), size - 1), 0);
   return broken(c.rgb) ? vec4(0.0) : c;
 }
 /** Fills a broken pixel from the healthy ones above and below it. */
@@ -150,28 +150,16 @@ vec4 mend(vec2 at) {
   }
   return sum / max(healthy, 1.0);
 }
-
-float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-
-vec3 film(vec3 x) {
-  // Filmic curve fitted to the ACES reference look.
-  const mat3 into = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
-  const mat3 back = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
-  x = into * x;
-  x = (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.4329510) + 0.238081);
-  return clamp(back * x, 0.0, 1.0);
-}
-
 void main() {
   vec2 ray = vUv - uFocus;
   float edge = dot(ray * vec2(uAspect, 1.0), ray * vec2(uAspect, 1.0));
   vec4 here = texture2D(uScene, vUv);
   if (broken(here.rgb)) here = mend(vUv);
-  float reach = min(here.a, 0.30) + edge * uRushed * 0.012 * step(0.0001, here.a);
-  float jitter = noise(gl_FragCoord.xy + fract(uClock) * 61.0) - 0.5;
+  float reach = max(0.0, min(here.a, 0.30) + edge * uRushed * 0.012 * step(0.0001, here.a));
   vec3 sum = here.rgb;
   vec3 total = vec3(1.0);
   if (reach > 0.002) {
+    float jitter = grain(gl_FragCoord.xy + fract(uClock) * 61.0) - 0.5;
     for (int i = 0; i < BLUR_STEPS; i++) {
       float t = (float(i) + 0.5 + jitter) / float(BLUR_STEPS) - 0.35;
       vec4 tap = look(vUv - ray * reach * t);
@@ -183,7 +171,50 @@ void main() {
       total += w;
     }
   }
-  vec3 color = sum / total;
+  gl_FragColor = vec4(sum / total, reach);
+}
+`
+
+const COMPOSITE = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D uStreaked;
+uniform sampler2D uBloom;
+uniform sampler2D uShafts;
+uniform vec3 uTint;
+uniform float uAspect;
+uniform float uExposure;
+uniform float uBloomPower;
+uniform float uRushed;
+uniform float uHurtEdge;
+uniform float uWhite;
+uniform float uSaturation;
+uniform float uClock;
+${GRAIN}
+/** Averages the three by three pixels around each streaked one, which wipes out the grain the streaks were made with. */
+vec3 smoothed() {
+  vec4 here = texture2D(uStreaked, vUv);
+  if (here.a <= 0.002) return here.rgb;
+  // Two thirds of a pixel out, four soft taps weigh all nine pixels the same.
+  vec2 texel = 0.6667 / vec2(textureSize(uStreaked, 0));
+  vec4 sum = vec4(here.rgb, 1.0) * 0.001;
+  for (int i = 0; i < 4; i++) {
+    vec4 tap = texture2D(uStreaked, vUv + vec2(i < 2 ? -texel.x : texel.x, i % 2 == 0 ? -texel.y : texel.y));
+    sum += vec4(tap.rgb, 1.0) * smoothstep(0.0, 0.002, tap.a);
+  }
+  return sum.rgb / sum.a;
+}
+
+vec3 film(vec3 x) {
+  // Filmic curve fitted to the ACES reference look.
+  const mat3 into = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+  const mat3 back = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+  x = into * x;
+  x = (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.4329510) + 0.238081);
+  return clamp(back * x, 0.0, 1.0);
+}
+
+void main() {
+  vec3 color = smoothed();
   color += texture2D(uBloom, vUv).rgb * uBloomPower;
   color += texture2D(uShafts, vUv).rgb;
   color *= uExposure * uTint;
@@ -202,7 +233,7 @@ void main() {
   color = mix(color, vec3(0.78, 0.05, 0.03) * (0.35 + luma), clamp(uHurtEdge * smoothstep(0.1, 0.62, corner) * 1.35, 0.0, 0.8));
   color = mix(color, vec3(1.0, 0.97, 0.93), uWhite);
   color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
-  color += (noise(gl_FragCoord.xy + fract(uClock * 7.13) * 113.0) - 0.5) * 0.022;
+  color += (grain(gl_FragCoord.xy + fract(uClock * 7.13) * 113.0) - 0.5) * 0.022;
   gl_FragColor = vec4(color, 1.0);
 }
 `
@@ -212,6 +243,7 @@ export class Post {
   private readonly quality: Quality
   private readonly pass = new FullscreenPass()
   private readonly scene: THREE.WebGLRenderTarget
+  private readonly streaked: THREE.WebGLRenderTarget
   private readonly shafts: THREE.WebGLRenderTarget
   private readonly mips: THREE.WebGLRenderTarget[]
   private readonly down = screenMaterial(DOWNSAMPLE, {
@@ -223,6 +255,7 @@ export class Post {
   private readonly shaft = screenMaterial(SHAFTS, {
     uFrom: { value: null }, uLight: { value: this.lens.light }, uAspect: { value: 1 },
   })
+  private readonly streak: THREE.ShaderMaterial
   private readonly composite: THREE.ShaderMaterial
 
   constructor(quality: Quality) {
@@ -231,25 +264,30 @@ export class Post {
     this.scene = new THREE.WebGLRenderTarget(4, 4, { ...hdr, depthBuffer: true, samples: quality.samples })
     this.mips = Array.from({ length: quality.bloomLevels }, () => new THREE.WebGLRenderTarget(4, 4, hdr))
     this.shafts = new THREE.WebGLRenderTarget(4, 4, hdr)
-    this.composite = screenMaterial(`#define BLUR_STEPS ${quality.blurSteps}\n${COMPOSITE}`, {
+    this.streaked = new THREE.WebGLRenderTarget(4, 4, hdr)
+    const both = { uAspect: { value: 1 }, uRushed: { value: 0 }, uClock: { value: 0 } }
+    this.streak = screenMaterial(`#define BLUR_STEPS ${quality.blurSteps}\n${STREAK}`, {
       uScene: { value: this.scene.texture },
+      uFocus: { value: this.lens.focus },
+      ...both,
+    })
+    this.composite = screenMaterial(COMPOSITE, {
+      uStreaked: { value: this.streaked.texture },
       uBloom: { value: this.mips[0].texture },
       uShafts: { value: this.shafts.texture },
-      uFocus: { value: this.lens.focus },
       uTint: { value: this.lens.tint },
-      uAspect: { value: 1 },
       uExposure: { value: 1 },
       uBloomPower: { value: 1 },
-      uRushed: { value: 0 },
       uHurtEdge: { value: 0 },
       uWhite: { value: 0 },
       uSaturation: { value: 1 },
-      uClock: { value: 0 },
+      ...both,
     })
   }
 
   resize(width: number, height: number): void {
     this.scene.setSize(width, height)
+    this.streaked.setSize(width, height)
     this.mips.forEach((mip, i) => {
       const scale = 2 ** (i + 1)
       mip.setSize(Math.max(2, Math.round(width / scale)), Math.max(2, Math.round(height / scale)))
@@ -275,6 +313,7 @@ export class Post {
     u.uWhite.value = lens.flash
     u.uSaturation.value = lens.saturation
     u.uClock.value = clock
+    this.pass.render(renderer, this.streak, this.streaked)
     this.pass.render(renderer, this.composite, null)
   }
 
@@ -309,8 +348,8 @@ export class Post {
   }
 
   dispose(): void {
-    for (const target of [this.scene, this.shafts, ...this.mips]) target.dispose()
-    for (const material of [this.down, this.up, this.shaft, this.composite]) material.dispose()
+    for (const target of [this.scene, this.streaked, this.shafts, ...this.mips]) target.dispose()
+    for (const material of [this.down, this.up, this.shaft, this.streak, this.composite]) material.dispose()
     this.pass.dispose()
   }
 }

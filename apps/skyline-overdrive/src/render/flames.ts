@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { air } from './atmosphere'
-import { ADD_LIGHT } from './materials'
+import { STEADY_LIGHT } from './materials'
 
 const VERTEX = /* glsl */ `
 attribute vec4 aHeat;
@@ -30,6 +30,7 @@ void main() {
   float bead = 0.5 + 0.5 * cos(along * 34.0 - 0.6);
   float beads = bead * bead * bead * core;
   vec3 color = mix(vHeat.rgb, vec3(1.0, 0.42, 0.1), smoothstep(0.35, 0.95, along)) * shape * 2.4 + vec3(0.75, 0.9, 1.0) * (core * 2.6 + beads * 4.0);
+  if (shape < 0.004) discard;
   gl_FragColor = vec4(color, shape);
 }
 `
@@ -65,7 +66,7 @@ export class Flames {
     this.heat = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage)
     geometry.setAttribute('aHeat', this.heat)
     const material = new THREE.ShaderMaterial({
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, uniforms: { uNoise: air.uNoise, uTime: air.uTime }, ...ADD_LIGHT,
+      vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, uniforms: { uNoise: air.uNoise, uTime: air.uTime }, ...STEADY_LIGHT,
     })
     this.mesh = new THREE.InstancedMesh(geometry, material, capacity)
     this.mesh.frustumCulled = false

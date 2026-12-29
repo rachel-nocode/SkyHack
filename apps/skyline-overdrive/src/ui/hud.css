@@ -17,6 +17,19 @@
   }
 }
 
+/* A takedown gets the screen to itself. The thumb buttons stay in sight, because they still work. */
+.hud > * {
+  transition: opacity 0.25s;
+}
+
+.hud[data-watching] > :not(.callouts) {
+  opacity: 0;
+}
+
+.hud[data-watching] > .touch {
+  opacity: 0.35;
+}
+
 .hud-left {
   position: absolute;
   top: var(--top);
@@ -429,10 +442,9 @@
 /* Big moments */
 .callouts {
   position: absolute;
-  top: 21%;
-  right: 0;
-  left: 0;
+  inset: 21% 0 calc(var(--bottom) + 1vh);
   display: flex;
+  align-items: flex-start;
   justify-content: center;
 }
 
@@ -462,6 +474,10 @@
   margin-top: 6px;
   font-size: clamp(20px, 3.5vmin, 34px);
   line-height: 1.1;
+}
+
+.callout.caption {
+  align-self: flex-end;
 }
 
 .callout.hot strong {
@@ -786,6 +802,12 @@
 
   .callouts {
     top: 25%;
+  }
+
+  /* On a tall screen the bottom belongs to the thumbs, and the sky is empty. */
+  .callout.caption {
+    align-self: flex-start;
+    margin-top: -13vh;
   }
 
   .hud-touch .coach {

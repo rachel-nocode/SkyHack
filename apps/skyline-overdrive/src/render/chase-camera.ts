@@ -1,7 +1,11 @@
 import * as THREE from 'three'
 import { clamp, clamp01, damp, lerp, smoothstep } from '../sim/math'
-import { createFrame, curvatureAt, frameAt, ROAD_HALF_WIDTH, TUNNEL } from '../sim/track'
+import type { Side } from '../sim/rider'
+import { createFrame, curvatureAt, frameAt, TUNNEL } from '../sim/track'
+import type { Vehicle } from '../sim/traffic'
 import { roadPoint, type RoadSpot } from './ribbon'
+import { TakedownShot, type Crash } from './takedown-shot'
+import { createView, heightOver, mixView, Overtaking, WALL } from './view'
 
 /** What the camera needs to know about whoever it is filming. */
 export interface Subject {
@@ -12,18 +16,18 @@ export interface Subject {
   boost: number
 }
 
-export type CameraMode = 'chase' | 'grid' | 'wreck' | 'finish' | 'side' | 'front' | 'sky' | 'kerb'
-
-interface View {
-  eye: RoadSpot
-  look: RoadSpot
-  fov: number
-  roll: number
+/** Everything that decides the shot. */
+export interface Scene {
+  subject: Subject
+  /** How far to the side the nearest rival is, with how much it matters from 0 to 1. */
+  fight: { x: number; power: number }
+  /** A takedown worth leaving the player for. */
+  crash: Crash | null
+  vehicles: readonly Vehicle[]
 }
 
-const createView = (): View => ({ eye: { s: 0, x: 0, h: 2 }, look: { s: 8, x: 0, h: 1 }, fov: 65, roll: 0 })
+export type CameraMode = 'chase' | 'grid' | 'wreck' | 'finish' | 'side' | 'front' | 'sky' | 'kerb'
 
-const WALL = ROAD_HALF_WIDTH - 0.35
 /** Metres of the world above and below the rider that the trackside camera keeps in the picture. */
 const KERB_FRAMING = 2.1
 const frame = createFrame()
@@ -42,8 +46,12 @@ export class ChaseCamera {
   readonly travel = new THREE.Vector3()
 
   private readonly camera: THREE.PerspectiveCamera
-  private readonly view = createView()
+  /** Where the shot wants to be, where it has got to, and what ends up on screen. */
   private readonly goal = createView()
+  private readonly view = createView()
+  private readonly picture = createView()
+  private readonly overtaking = new Overtaking()
+  private readonly takedown = new TakedownShot()
   private readonly before = new THREE.Vector3()
   private trauma = 0
   private kick = 0
@@ -51,8 +59,10 @@ export class ChaseCamera {
   private modeTime = 0
   private cutNext = true
   private lastS = 0
-  private interest: { spot: RoadSpot; power: number; hold: number } | null = null
-  private readonly kerb: RoadSpot = { s: 0, x: 7.6, h: 0.7 }
+  /** Which side of the rider this shot is taken from, and where the trackside camera stands. Picked when a shot starts. */
+  private placed = false
+  private flank: Side = 1
+  private readonly kerb: RoadSpot = { s: 0, x: 0, h: 0.7 }
 
   constructor(camera: THREE.PerspectiveCamera) {
     this.camera = camera
@@ -68,14 +78,9 @@ export class ChaseCamera {
     this.kick = Math.max(this.kick, degrees)
   }
 
-  /** Turns part of the way towards something worth seeing. The spot may keep moving. */
-  watch(spot: RoadSpot, power: number, hold: number): void {
-    this.interest = { spot, power, hold }
-  }
-
   /** How far along the road the camera itself is. */
   get at(): number {
-    return this.view.eye.s
+    return this.picture.eye.s
   }
 
   switchTo(mode: CameraMode, cut: boolean): void {
@@ -83,33 +88,45 @@ export class ChaseCamera {
     this.mode = mode
     this.modeTime = 0
     this.cutNext ||= cut
-    this.kerb.s = -1
+    this.placed = false
   }
 
-  /** `fight` is how far to the side the nearest rival is, with how much it matters from 0 to 1. */
-  update(subject: Subject, fight: { x: number; power: number }, dt: number): void {
+  update({ subject, fight, crash, vehicles }: Scene, dt: number): void {
     this.clock += dt
     this.modeTime += dt
     this.trauma = Math.max(0, this.trauma - dt * 1.5)
     this.kick = damp(this.kick, 0, 3.2, dt)
+    if (!this.placed) this.place(subject)
     this.compose(subject, fight)
-    this.lookAside(dt)
     this.ease(subject, dt)
+    const { picture, mode } = this
+    mixView(picture, this.view, 1)
+    if (mode === 'chase') this.overtaking.pass(picture.eye, subject.spot.x, vehicles)
+    else if (mode !== 'kerb') picture.eye.h = heightOver(picture.eye, vehicles)
+    this.takedown.blend(picture, mode === 'chase' ? crash : null, vehicles, this.camera.aspect)
     this.apply(dt)
+  }
+
+  /** Sets up on the side with the most road, so there is never a wall right behind the camera. */
+  private place({ spot, speed }: Subject): void {
+    this.placed = true
+    this.flank = this.mode !== 'grid' && spot.x > 0 ? -1 : 1
+    this.kerb.s = spot.s + speed * 1.5
+    this.kerb.x = this.flank * 7.6
   }
 
   private get portrait(): number {
     return clamp01((1.15 - this.camera.aspect) / 0.6)
   }
 
-  private compose(subject: Subject, fight: { x: number; power: number }): void {
+  private compose(subject: Subject, fight: Scene['fight']): void {
     const { goal, portrait } = this
     const { spot, speed, drift, lean, boost } = subject
     const rush = clamp01((speed - 28) / 52)
     goal.roll = 0
     const orbit = (angle: number, radius: number, height: number, lookHeight = 0.95) => {
       goal.eye.s = spot.s - Math.cos(angle) * radius
-      goal.eye.x = spot.x + Math.sin(angle) * radius
+      goal.eye.x = spot.x + Math.sin(angle) * radius * this.flank
       goal.eye.h = spot.h + height
       goal.look.s = spot.s
       goal.look.x = spot.x
@@ -161,10 +178,6 @@ export class ChaseCamera {
         goal.fov = 62
         break
       case 'kerb':
-        if (this.kerb.s < 0) {
-          this.kerb.s = spot.s + speed * 1.5
-          this.kerb.x = spot.x > 0 ? -7.6 : 7.6
-        }
         Object.assign(goal.eye, this.kerb)
         Object.assign(goal.look, { s: spot.s, x: spot.x, h: spot.h + 0.8 })
         // A long lens that zooms out as the bike comes closer, like a camera crew at the trackside.
@@ -177,25 +190,6 @@ export class ChaseCamera {
     if (goal.eye.s > TUNNEL.from - 10 && goal.eye.s < TUNNEL.to + 10) goal.eye.h = Math.min(goal.eye.h, 5.6)
   }
 
-  private lookAside(dt: number): void {
-    const { interest, goal } = this
-    if (!interest) return
-    interest.hold -= dt
-    if (interest.hold < -0.5) {
-      this.interest = null
-      return
-    }
-    const power = interest.power * smoothstep(-0.5, 0.05, interest.hold)
-    const { spot } = interest
-    goal.look.s = lerp(goal.look.s, clamp(spot.s, goal.eye.s + 3, goal.look.s + 14), power)
-    goal.look.x = lerp(goal.look.x, clamp(spot.x, -WALL - 5, WALL + 5), power)
-    goal.look.h = lerp(goal.look.h, clamp(spot.h + 0.6, -3, 5), power * 0.7)
-    // Slides away from the crash, so both riders stay in the frame.
-    goal.eye.x = clamp(goal.eye.x - Math.sign(spot.x - goal.eye.x) * power * 1.7, -WALL, WALL)
-    goal.eye.s -= power * 1.8
-    goal.fov += power * 5
-  }
-
   /** Smooths towards the goal. Along the road it stays locked, or speed would drag the camera behind. */
   private ease(subject: Subject, dt: number): void {
     const { view, goal } = this
@@ -204,17 +198,12 @@ export class ChaseCamera {
     this.lastS = subject.spot.s
     if (this.cutNext) {
       this.cutNext = false
-      Object.assign(view.eye, goal.eye)
-      Object.assign(view.look, goal.look)
-      view.fov = goal.fov
-      view.roll = goal.roll
+      mixView(view, goal, 1)
       roadPoint(view.eye.s, view.eye.x, view.eye.h, this.before)
       return
     }
     if (this.mode === 'kerb') {
-      Object.assign(view.eye, goal.eye)
-      Object.assign(view.look, goal.look)
-      view.fov = goal.fov
+      mixView(view, goal, 1)
       return
     }
     if (Math.abs(moved) < 30) {
@@ -235,20 +224,20 @@ export class ChaseCamera {
   }
 
   private apply(dt: number): void {
-    const { camera, view, trauma, clock } = this
-    const { eye, look } = view
+    const { camera, picture, trauma, clock } = this
+    const { eye, look } = picture
     const power = trauma * trauma
     const wave = (speed: number, phase: number) => Math.sin(clock * speed + phase) * 0.6 + Math.sin(clock * speed * 1.73 + phase * 2.1) * 0.4
     roadPoint(eye.s, eye.x + wave(31, 0.4) * power * 0.22, eye.h + wave(37, 1.9) * power * 0.2, camera.position)
     roadPoint(look.s, look.x + wave(27, 3.1) * power * 0.55, look.h + wave(33, 5.2) * power * 0.5, target)
     const { up, right } = frameAt(eye.s, frame)
     // Half of the road's banking, so the horizon still tilts a little in bends.
-    const roll = view.roll + wave(23, 4.4) * power * 0.06
+    const roll = picture.roll + wave(23, 4.4) * power * 0.06
     upward.set(0, 1, 0).lerp(up as THREE.Vector3, 0.6).addScaledVector(right as THREE.Vector3, roll).normalize()
     camera.up.copy(upward)
     camera.lookAt(target)
-    // Tall screens show less to the sides, so they open up the lens instead.
-    const fov = clamp(view.fov * (1 + this.portrait * 0.22), 8, 104)
+    // Tall screens show less to the sides, so they open up the lens instead. A takedown has already allowed for it.
+    const fov = clamp(picture.fov * (1 + this.portrait * 0.22 * (1 - this.takedown.share)), 8, 104)
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov
       camera.updateProjectionMatrix()

@@ -102,6 +102,7 @@ const SIGHT = 330
 const MINES = 8
 
 const spinning = new THREE.Matrix4()
+const SCALE = new THREE.Vector3()
 
 interface PickupView {
   model: THREE.Mesh
@@ -151,20 +152,21 @@ export class Props {
     for (const child of this.group.children) child.matrixAutoUpdate = false
   }
 
-  update(race: Race, s: number, time: number, glow: RoadGlow): void {
+  /** `size` shrinks the pickups, so none of them floats in front of a takedown. */
+  update(race: Race, s: number, time: number, glow: RoadGlow, size: number): void {
     race.pickups.forEach((pickup, i) => {
       const { model, beam } = this.pickups[i]
-      const near = !pickup.taken && pickup.s > s - 12 && pickup.s < s + SIGHT
+      const near = !pickup.taken && pickup.s > s - 12 && pickup.s < s + SIGHT && size > 0.02
       model.visible = near
       beam.visible = near
       if (!near) return
       roadMatrix(pickup.s, pickup.x, 1.12 + Math.sin(time * 2.6 + i) * 0.09, model.matrix)
-      model.matrix.multiply(spinning.makeRotationY(time * 1.9 + i))
-      roadMatrix(pickup.s, pickup.x, 0, beam.matrix)
+      model.matrix.multiply(spinning.makeRotationY(time * 1.9 + i).scale(SCALE.setScalar(size)))
+      roadMatrix(pickup.s, pickup.x, 0, beam.matrix).scale(SCALE)
       model.matrixWorldNeedsUpdate = true
       beam.matrixWorldNeedsUpdate = true
       const pulse = 0.75 + 0.25 * Math.sin(time * 5 + i)
-      glow.light('ring', pickup.s, pickup.x, 2.5, 2.5, this.tones[pickup.kind], 0.85 * pulse)
+      glow.light('ring', pickup.s, pickup.x, 2.5, 2.5, this.tones[pickup.kind], 0.85 * pulse * size)
     })
     const blink = 0.35 + 0.65 * Math.max(0, Math.sin(time * 14))
     this.minePaint.paint.uShine.value = 0.4 + blink * 1.3

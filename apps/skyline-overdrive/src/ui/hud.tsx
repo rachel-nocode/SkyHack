@@ -22,8 +22,11 @@ const POP: Keyframe[] = [{ transform: 'scale(1.28)' }, { transform: 'scale(0.96)
 /** Everything on screen during a race. */
 export function Hud({ game }: Part) {
   const { device, paused } = useGameState(game)
+  const root = useRef<HTMLDivElement>(null)
+  // A takedown gets the screen to itself. Written to an attribute, so React's own class names stay out of the way.
+  useFrame(game, () => root.current?.toggleAttribute('data-watching', game.race.takedown !== null))
   return (
-    <div className={`hud hud-${device}${paused ? ' away' : ''}`}>
+    <div className={`hud hud-${device}${paused ? ' away' : ''}`} ref={root}>
       <Plates game={game} />
       <EdgeWarning game={game} />
       <div className="hud-left">

@@ -13,12 +13,12 @@ interface Clip {
 
 /** The best moments from a few hundred simulated races, cut like a trailer. */
 const CLIPS: readonly Clip[] = [
-  { seed: 104, from: 114, seconds: 8, shots: [[0, 'chase'], [5.4, 'side']] },
-  { seed: 23, from: 2559, seconds: 7.5, shots: [[0, 'front'], [1.5, 'side'], [4, 'chase']] },
-  { seed: 127, from: 896, seconds: 8, shots: [[0, 'kerb'], [1.7, 'chase']] },
-  { seed: 50, from: 3259, seconds: 9, shots: [[0, 'chase'], [6, 'front']] },
-  { seed: 8, from: 1383, seconds: 7, shots: [[0, 'sky'], [2, 'chase']] },
-  { seed: 45, from: 2326, seconds: 8, shots: [[0, 'chase'], [5, 'side']] },
+  { seed: 24, from: 138, seconds: 8, shots: [[0, 'chase'], [6.95, 'side']] },
+  { seed: 179, from: 2544, seconds: 7.6, shots: [[0, 'front'], [1.3, 'chase'], [5.6, 'side']] },
+  { seed: 101, from: 957, seconds: 8, shots: [[0, 'chase'], [6.1, 'front']] },
+  { seed: 173, from: 3255, seconds: 9.4, shots: [[0, 'chase'], [7.5, 'front']] },
+  { seed: 233, from: 1446, seconds: 7, shots: [[0, 'sky'], [1.2, 'chase']] },
+  { seed: 2, from: 2332, seconds: 9, shots: [[0, 'side'], [1.4, 'chase']] },
 ]
 const SKILL = 0.88
 const STEP = 1 / 60

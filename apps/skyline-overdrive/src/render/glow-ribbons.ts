@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { ADD_LIGHT } from './materials'
+import { STEADY_LIGHT } from './materials'
 
 const VERTEX = /* glsl */ `
 attribute vec4 aGlow;
@@ -21,7 +21,9 @@ varying float vEdge;
 void main() {
   float across = max(0.0, 1.0 - abs(vEdge));
   float core = pow(across, 5.0);
-  gl_FragColor = vec4(vGlow.rgb * (across * across * 0.5 + core * 1.6) + vec3(core * 0.35 * max(vGlow.r, max(vGlow.g, vGlow.b))), vGlow.a);
+  vec3 color = vGlow.rgb * (across * across * 0.5 + core * 1.6) + vec3(core * 0.35 * max(vGlow.r, max(vGlow.g, vGlow.b)));
+  if (across * vGlow.a < 0.01) discard;
+  gl_FragColor = vec4(color, vGlow.a);
 }
 `
 
@@ -51,7 +53,7 @@ export class GlowRibbons {
     geometry.setAttribute('aGlow', this.glows)
     geometry.setAttribute('aEdge', new THREE.BufferAttribute(Float32Array.from({ length: capacity * 2 }, (_, i) => (i % 2 ? -1 : 1)), 1))
     geometry.setIndex(this.index)
-    this.mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, ...ADD_LIGHT }))
+    this.mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, ...STEADY_LIGHT }))
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = 19
   }

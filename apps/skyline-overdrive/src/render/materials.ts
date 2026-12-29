@@ -239,3 +239,8 @@ export const ADD_LIGHT = {
 export const COVER = {
   ...ADD_LIGHT, blendDst: THREE.OneMinusSrcAlphaFactor,
 } as const satisfies THREE.ShaderMaterialParameters
+
+/** Light that flies along with the bikes: jets and trails. Nothing it touches streaks, or the rushing road would smear it into dots. */
+export const STEADY_LIGHT = {
+  ...ADD_LIGHT, blendDstAlpha: THREE.ZeroFactor,
+} as const satisfies THREE.ShaderMaterialParameters

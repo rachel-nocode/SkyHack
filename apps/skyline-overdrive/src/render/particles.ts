@@ -80,7 +80,7 @@ void main() {
     across = right * cos(turn) - up * sin(turn);
   }
   // Thin things never get thinner than a pixel or so. They fade instead.
-  float width = max(aPlace.w, dist * 0.0011);
+  float width = max(aPlace.w, dist * 0.0032);
   vTone.rgb *= mix(1.0, aPlace.w / width, step(0.0001, stretch));
   if (vKind == 4) along *= cos(aAge.x * 19.0 + aAge.y * 6.0);
   vec3 world = aPlace.xyz + along * position.y * reach + across * position.x * width;
@@ -149,7 +149,8 @@ void main() {
 
 const frame = createFrame()
 
-export class Particles {
+/** Particles that share one way of blending, drawn in one go. */
+class Pool {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>
   private readonly data: Float32Array
   private readonly capacity: number
@@ -160,7 +161,8 @@ export class Particles {
   private readonly tone: THREE.InstancedBufferAttribute
   private readonly age: THREE.InstancedBufferAttribute
 
-  constructor(capacity: number) {
+  /** `streaks` is how much of the picture's streak amount is left where a particle covers it. */
+  constructor(capacity: number, streaks: THREE.BlendingDstFactor) {
     this.capacity = capacity
     this.data = new Float32Array(capacity * STRIDE)
     const geometry = new THREE.InstancedBufferGeometry()
@@ -178,7 +180,7 @@ export class Particles {
     const material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: air, transparent: true, depthWrite: false, toneMapped: false,
       side: THREE.DoubleSide, blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: streaks,
     })
     this.mesh = new THREE.Mesh(geometry, material)
     this.mesh.frustumCulled = false
@@ -199,7 +201,6 @@ export class Particles {
     ], slot * STRIDE)
   }
 
-  /** `travel` is the camera's own speed, so streaks show how fast things pass the lens. */
   update(dt: number, travel: THREE.Vector3): void {
     const { data } = this
     for (let i = this.live - 1; i >= 0; i -= 1) {
@@ -267,5 +268,42 @@ export class Particles {
   dispose(): void {
     this.mesh.geometry.dispose()
     this.mesh.material.dispose()
+  }
+}
+
+/** These fly along with the bikes and have streaks of their own. The rushing road must not smear them into dots. */
+const STEADY: ReadonlySet<ParticleKind> = new Set(['spark', 'chip'])
+
+export class Particles {
+  readonly group = new THREE.Group()
+  private readonly steady: Pool
+  private readonly drifting: Pool
+
+  constructor(capacity: number) {
+    this.steady = new Pool(Math.round(capacity * 0.7), THREE.ZeroFactor)
+    this.drifting = new Pool(Math.round(capacity * 0.3), THREE.OneMinusSrcAlphaFactor)
+    this.group.add(this.drifting.mesh, this.steady.mesh)
+  }
+
+  private get pools(): readonly Pool[] {
+    return [this.steady, this.drifting]
+  }
+
+  spawn(particle: Particle): void {
+    const pool = STEADY.has(particle.kind) ? this.steady : this.drifting
+    pool.spawn(particle)
+  }
+
+  /** `travel` is the camera's own speed, so streaks show how fast things pass the lens. */
+  update(dt: number, travel: THREE.Vector3): void {
+    for (const pool of this.pools) pool.update(dt, travel)
+  }
+
+  clear(): void {
+    for (const pool of this.pools) pool.clear()
+  }
+
+  dispose(): void {
+    for (const pool of this.pools) pool.dispose()
   }
 }

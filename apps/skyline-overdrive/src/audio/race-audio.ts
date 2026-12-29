@@ -16,6 +16,8 @@ const PICKUP_SOUND: Record<PickupKind, SoundName> = {
 }
 const EARS = 3
 const LOW_HEALTH = 30
+/** Seconds before the end of a takedown that the camera starts to race back. */
+const RUSH_BACK = 0.5
 
 /** Listens to a race and plays what it hears. Like the picture, it never changes the race. */
 export class RaceAudio {
@@ -37,6 +39,7 @@ export class RaceAudio {
   private nextBeep = 0
   private nextHeartbeat = 0
   private bossMet = false
+  private rushing = false
 
   constructor(ctx: BaseAudioContext, bank: Bank, engines: EngineSet) {
     this.bank = bank
@@ -197,6 +200,9 @@ export class RaceAudio {
     this.hearRoad(race, dt)
     const racing = volume > 0.5 && race.phase === 'racing'
     if (racing) this.warn(race)
+    const rushing = race.takedown !== null && race.takedown.left < RUSH_BACK
+    if (racing && rushing && !this.rushing) this.play('rushBack')
+    this.rushing = rushing
     music.update({ fight: racing ? this.fight(race) : 0, boost: racing ? this.boost : 0 })
     if (racing) this.arrange(race)
   }

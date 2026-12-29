@@ -11,6 +11,8 @@ interface Line {
   title: string
   detail?: string
   tone?: 'hot' | 'cool' | 'boss' | 'calm'
+  /** Out of the way of the picture, like the caption on a film. */
+  caption?: boolean
 }
 
 const HOW: Record<KnockoutCause, string> = {
@@ -47,7 +49,7 @@ function headline(event: RaceEvent): Omit<Line, 'id'> | null {
     case 'knockout': {
       const { name, style } = ROSTER[event.rider - 1]
       const how = event.overEdge ? 'Over the edge' : HOW[event.cause]
-      return { title: `${name} is out`, detail: `${how}  +${points(event.score)}`, tone: style === 'leader' ? 'boss' : 'hot' }
+      return { title: `${name} is out`, detail: `${how}  +${points(event.score)}`, tone: style === 'leader' ? 'boss' : 'hot', caption: true }
     }
     case 'stretch':
       return { title: event.name, detail: STRETCH_NOTES[event.id], tone: 'calm' }
@@ -76,8 +78,8 @@ export function Callouts({ game }: { game: Game }) {
   })
   return (
     <div className="callouts" role="status">
-      {lines.map(({ id, title, detail, tone = 'hot' }) => (
-        <p key={id} className={`callout ${tone}`}>
+      {lines.map(({ id, title, detail, tone = 'hot', caption }) => (
+        <p key={id} className={`callout ${tone}${caption ? ' caption' : ''}`}>
           <strong>{title}</strong>
           {detail && <span>{detail}</span>}
         </p>

@@ -88,6 +88,8 @@ export class Racer {
   readonly look: Look
   /** Where the rider's body is on the road. In a crash this leaves the bike behind. */
   readonly spot: RoadSpot = { s: 0, x: 0, h: 0 }
+  /** Where the bike is once the two have come apart. */
+  readonly wreckSpot: RoadSpot = { s: 0, x: 0, h: 0 }
   lean = 0
   crashed = false
   onImpact: (impact: Impact, bike: boolean) => void = () => {}
@@ -120,6 +122,7 @@ export class Racer {
   /** How fast the wheels turn, in metres a second at the tread. */
   private rolling = 0
   private flash = 0
+  private blinking = 0
 
   constructor(look: Look, garage: Garage, canvasSize: number) {
     this.look = look
@@ -194,10 +197,15 @@ export class Racer {
     return { spokes, disc, smear, radius: axle.y }
   }
 
-  /** A white blink when hit. */
+  /** A white flash when hit. */
   hurt(side: Side, power: number): void {
     this.flash = 1
     this.pose.jolt(side, power)
+  }
+
+  /** Flickers for a while, to show that nothing can hurt this rider yet. */
+  blink(seconds: number): void {
+    this.blinking = seconds
   }
 
   land(force: number): void {
@@ -229,13 +237,16 @@ export class Racer {
 
   recover(): void {
     this.crashed = false
+    this.blinking = 0
     this.lean = 0
   }
 
   /** `dt` is race time, so slow motion slows the bodies too. */
   update(rider: Rider, context: RideContext, dt: number): void {
-    this.flash = Math.max(0, this.flash - dt * 9)
-    const blink = rider.safe > 0 && !this.crashed ? 0.1 + 0.1 * Math.sin(context.time * 34) : 0
+    // In real time, or slow motion would leave a rider white for the best part of a second.
+    this.flash = Math.max(0, this.flash - (dt / context.pace) * 9)
+    this.blinking = Math.max(0, this.blinking - dt)
+    const blink = this.blinking > 0 ? 0.1 + 0.1 * Math.sin(context.time * 34) : 0
     this.bikePaint.paint.uHurt.value = this.flash * 0.18 + blink
     this.suitPaint.paint.uHurt.value = this.flash * 0.42 + blink
     if (this.crashed) this.updateCrash(context.pace, dt)
@@ -243,8 +254,12 @@ export class Racer {
     poseBones(this.joints, this.aim, this.bones)
     this.updateWeapon(rider.weapon)
     this.updateStreamers(rider, context.time, dt)
-    if (this.crashed) roadSpot(this.ragdoll.middle(ALONG), this.ragdoll.s, this.spot)
-    else Object.assign(this.spot, { s: rider.s, x: rider.x, h: rider.h })
+    if (this.crashed) {
+      roadSpot(this.ragdoll.middle(ALONG), this.ragdoll.s, this.spot)
+      roadSpot(this.wreck.middle(ALONG), this.wreck.s, this.wreckSpot)
+    } else {
+      Object.assign(this.spot, { s: rider.s, x: rider.x, h: rider.h })
+    }
   }
 
   private updateCrash(pace: number, dt: number): void {

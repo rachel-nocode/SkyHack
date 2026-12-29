@@ -65,6 +65,16 @@ const NITRO_REGEN = 0.035
 const DOWN_SECONDS = 1.5
 const TRAFFIC_DAMAGE = 95
 const MINE_DAMAGE = 22
+/** Slow motion for a takedown: nearly frozen at first, then speeding up as the rival tumbles. */
+const TAKEDOWN = {
+  usual: { scale: 0.14, hold: 0.3, recover: 1.45 },
+  edge: { scale: 0.16, hold: 0.3, recover: 1.75 },
+  last: { scale: 0.1, hold: 0.8, recover: 2 },
+} as const
+/** How long the player stays safe once the camera is back on the road. */
+const TAKEDOWN_GRACE = 0.7
+/** With less open road than this, the bike changes lane by itself during a takedown. */
+const TAKEDOWN_SIGHT = 80
 const INPUT_MEMORY = 0.18
 const COMBO_MEMORY = 0.9
 
@@ -74,6 +84,19 @@ const PICKUPS: ReadonlyArray<readonly [PickupKind, number, number]> = [
   ['chain', 2420, -1.8], ['repair', 2860, 1.8], ['hammer', 3140, -5.4], ['nitro', 3400, -1.8],
   ['chain', 3620, 5.4], ['repair', 3780, -1.8], ['hammer', 4020, 1.8], ['nitro', 4240, -1.8],
 ]
+
+/**
+ * A rival on the way down. The camera leaves the road to watch, so until it is over
+ * nothing can hurt the player and their bike finds its own way round traffic.
+ */
+export interface Takedown {
+  rival: Rival
+  side: Side
+  overEdge: boolean
+  /** Real seconds since it began, and until it ends. */
+  age: number
+  left: number
+}
 
 export class Race {
   readonly player: Rider = createRider(PLAYER_ID, PLAYER_HEALTH, 'pipe')
@@ -98,6 +121,7 @@ export class Race {
   stats: RaceStats | null = null
   /** How fast race time is running against real time. Below 1 in slow motion. */
   pace = 1
+  takedown: Takedown | null = null
 
   private readonly rng: Rng
   private events: RaceEvent[] = []
@@ -129,6 +153,7 @@ export class Race {
     if (input.strike) this.buffered = { kind: 'strike', age: 0 }
     if (input.kick) this.buffered = { kind: 'kick', age: 0 }
     this.pace = this.slow.tick(realDt)
+    this.stepTakedown(realDt)
     let remaining = realDt * this.pace
     while (remaining > 1e-6) {
       const dt = Math.min(remaining, MAX_STEP)
@@ -182,6 +207,15 @@ export class Race {
 
   private emit(event: RaceEvent): void {
     this.events.push(event)
+  }
+
+  private stepTakedown(realDt: number): void {
+    const { takedown, player } = this
+    if (!takedown) return
+    takedown.age += realDt
+    takedown.left -= realDt
+    player.safe = Math.max(player.safe, TAKEDOWN_GRACE)
+    if (takedown.left <= 0) this.takedown = null
   }
 
   private advance(dt: number): void {
@@ -264,6 +298,9 @@ export class Race {
     if (player.attack && player.attack.kind !== 'ram' && focus) {
       const gap = focus.x - player.attack.side * 1.6 - player.x
       drift += clamp(gap * 7, -8, 8) * (1 - Math.abs(input.steer) * 0.6)
+    }
+    if (this.takedown && this.traffic.clearAhead(player.s, player.x, 0.7) < TAKEDOWN_SIGHT) {
+      drift = clamp((this.safestLane(player.s, player.x, 8) - player.x) * 5, -10, 10)
     }
     return { speed, speedRate, drift, driftRate: 9 }
   }
@@ -358,6 +395,7 @@ export class Race {
     player.attack = null
     player.vx = side * 3
     this.boosting = false
+    this.takedown = null
     this.score.reset()
     this.slow.start(0.3, 0.45, 0.4)
     this.emit({ type: 'wreck', cause, side })
@@ -375,7 +413,7 @@ export class Race {
     Object.assign(player, {
       ...createRider(PLAYER_ID, PLAYER_HEALTH, 'pipe'),
       s: player.s,
-      x: this.safestLane(player.s),
+      x: this.safestLane(player.s, 0, 1),
       v: 44,
       safe: 2.2,
     })
@@ -383,9 +421,10 @@ export class Race {
     this.emit({ type: 'respawn' })
   }
 
-  private safestLane(s: number): number {
-    const room = (x: number) => Math.min(this.traffic.clearAhead(s, x, 0.6), 200) - Math.abs(x)
-    return LANES.reduce((best, lane) => (room(lane) > room(best) ? lane : best))
+  /** The lane with the most open road. Every metre away from `x` has to earn `cost` more metres of it. */
+  private safestLane(s: number, x: number, cost: number): number {
+    const worth = (lane: number) => Math.min(this.traffic.clearAhead(s, lane, 0.6), 200) - Math.abs(lane - x) * cost
+    return LANES.reduce((best, lane) => (worth(lane) > worth(best) ? lane : best))
   }
 
   // --- Rivals -------------------------------------------------------------
@@ -499,9 +538,14 @@ export class Race {
     this.knockouts += 1
     this.nitro = clamp01(this.nitro + 0.35)
     this.player.health = Math.min(PLAYER_HEALTH, this.player.health + 25)
-    if (rival.profile.style === 'leader') this.slow.start(0.16, 0.95, 0.6)
-    else this.slow.start(0.24, 0.38, 0.35)
     this.emit({ type: 'knockout', rider: rival.id, cause, side, overEdge, score })
+    if (this.phase === 'racing' && this.player.state !== 'down') this.playTakedown(rival, side, overEdge)
+  }
+
+  private playTakedown(rival: Rival, side: Side, overEdge: boolean): void {
+    const { scale, hold, recover } = TAKEDOWN[rival.profile.style === 'leader' ? 'last' : overEdge ? 'edge' : 'usual']
+    this.slow.start(scale, hold, recover)
+    this.takedown = { rival, side, overEdge, age: 0, left: hold + recover }
   }
 
   // --- World --------------------------------------------------------------
@@ -556,8 +600,10 @@ export class Race {
     const { player } = this
     if (vehicle.passed || vehicle.s > player.s) return
     vehicle.passed = true
+    // In a takedown the bike steers itself, so a close pass earns nothing.
+    const steering = this.phase === 'racing' && player.state === 'ride' && !this.takedown
     const space = Math.abs(vehicle.x - player.x) - vehicle.halfWidth
-    if (this.phase !== 'racing' || player.state !== 'ride' || space > 1.35 || player.v - vehicle.v < 12) return
+    if (!steering || space > 1.35 || player.v - vehicle.v < 12) return
     this.nearMisses += 1
     this.nitro = clamp01(this.nitro + 0.13)
     this.emit({ type: 'nearMiss', score: this.score.style(POINTS.nearMiss) })
@@ -677,6 +723,7 @@ export class Race {
     const { player, score, place, time } = this
     this.phase = 'finished'
     this.boosting = false
+    this.takedown = null
     score.finish(place, time)
     if (player.state === 'down') Object.assign(player, { state: 'ride', health: PLAYER_HEALTH })
     this.stats = {

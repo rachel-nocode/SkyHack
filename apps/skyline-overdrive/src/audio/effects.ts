@@ -182,6 +182,14 @@ const RECIPES = {
       kit.noise({ color: 'brown', attack: 0.05, decay: 1.1, gain: 0.7, filter: { type: 'lowpass', from: 900, to: 70 } })
     },
   },
+  /** The camera racing back to the road after a takedown. Builds until time runs at full speed again. */
+  rushBack: {
+    seconds: 0.8, peak: 0.4,
+    build(kit) {
+      kit.noise({ color: 'pink', attack: 0.44, decay: 0.22, gain: 0.9, filter: { type: 'bandpass', from: 220, to: 3200, q: 0.9 } })
+      kit.tone({ from: 44, to: 112, glide: 0.44, attack: 0.38, decay: 0.24, gain: 0.55 })
+    },
+  },
   respawn: {
     seconds: 1, peak: 0.42,
     build(kit) {
