@@ -2,9 +2,14 @@
 
 **[Play it now](https://skyline-overdrive.vercel.app)**
 
-Motorcycle combat on a highway above the clouds. Eight riders, one road, about 80 seconds. Knock the other seven off it.
+Motorcycle combat on a highway above the clouds. You carry a heart in a glowing box, and it has to reach the hospital before the battery runs out. The gang wants it back.
 
-![Two riders trade blows on a night highway, with a neon bridge ahead](public/preview.jpg)
+![A truck with longhorns and a plough chases the rider over a bridge at sunrise](public/preview.jpg)
+
+There are two ways to play:
+
+- **Ride** is the story, in five areas. Each has its own place, its own enemies and a gate that slams shut behind you. The whole way takes about seven minutes.
+- **Quick race** is eight riders and one road, over in about 80 seconds. It keeps a queue moving at an event.
 
 Made for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 3: Event Mini Game. It runs in a web browser, on computers and phones, with nothing to install.
 
@@ -30,27 +35,32 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 
 ## How to win
 
-- **Let the road do the work.** Kick a rival into the barrier, over the edge or into traffic. A crash hurts them far more than a hit.
+- **Keep the heart charged.** Its battery always runs down. Every knockout charges it, so running away is never the answer.
+- **Let the road do the work.** Kick a rider into the barrier, over the edge or into traffic. A crash hurts them far more than a hit.
 - **Strike while they wind up.** That is a counter, and it does double damage.
+- **Let cars hurt themselves.** When a car's lights flash, brake or boost. It swings past you, into the barrier or into one of its own.
+- **Send barrels back.** Swing at them as they roll towards you.
 - **Grab better weapons.** Ride through the sledges and chains on the road.
-- **Stay stylish.** Near misses, jumps and hits build a chain, and the chain multiplies your points.
-- **Nobody gets thrown out.** A crash costs time and places, never the ride.
 
-The road runs from a golden sunset, through a glass tower, down into a thunderstorm, and out into a neon night. The leader waits at the end.
+If the battery runs out, only that area starts again, and a little kinder each time.
+
+## The way to the hospital
 
 | | |
 |---|---|
-| ![The rider jumps past a bridge at sunset](src/ui/backdrops/golden.webp) | ![Boosting through a bright glass tower](src/ui/backdrops/atrium.webp) |
-| ![Leaping a broken bridge in a storm, with lightning behind](src/ui/backdrops/thunderhead.webp) | ![Chasing the leader under the moon](src/ui/backdrops/afterdark.webp) |
+| ![The rider jumps past a white bridge at sunset](src/ui/backdrops/golden.webp) **1. Golden Mile.** Sunset, and the gang has only just noticed. | ![Leaping a broken bridge in a storm, with lightning behind](src/ui/backdrops/thunderhead.webp) **2. Thunderhead.** A storm, the first car, and a bridge with no middle. |
+| ![Racing past chimneys that shoot flames](src/ui/backdrops/rustworks.webp) **3. Rustworks.** The steel mill where the gang builds its trucks. | ![A street of neon shops, with a moth made of light over the bridge](src/ui/backdrops/neon.webp) **4. Neon Quarter.** Riders drop in from the rooftops. |
+| ![A giant white bridge between snowy mountains at sunrise](src/ui/backdrops/dawn.webp) **5. First Light.** Sunrise, one last bridge, and the boss in his truck. | ![Boosting through a bright glass tower](src/ui/backdrops/atrium.webp) **Quick race.** Sunset, storm and night in 80 seconds. |
 
 ## At a booth
 
+- **Quick race** is the one for a queue. Everyone gets a full ride: a crash costs time and places, never the ride.
 - **Crowd screen.** Press **Crowd screen** on the start page, or add `#crowd` to the address. Put that window on a second monitor. It shows who is riding and today's best scores. The view behind them follows the ride.
 - **No internet needed.** Scores and the crowd screen live on that one computer.
 - **One file.** `npm run build:single` folds the whole game into `dist-single/index.html`. Copy it to a USB stick and double-click it.
 - **Runs itself.** With nobody there, it plays a reel of its best moments. The results make way for the next rider by themselves.
 - **Staff panel.** Press Shift+O on the crowd screen to download the scores or clear the day.
-- **Something to take home.** Every finish makes a poster with the rider's photo, tag, place and time.
+- **Something to take home.** Every quick race makes a poster with the rider's photo, tag, place and time.
 
 If a machine struggles, add `?quality=low` to the address. The game also lowers its own picture quality when it has to.
 
@@ -60,15 +70,15 @@ React draws the menus. Three.js draws the world. Everything else is written for 
 
 | Folder | What lives there |
 |---|---|
-| `src/sim` | The rules: road, riders, rivals, traffic, scoring. No graphics, so the tests ride 90 whole races in a few seconds |
-| `src/render` | The picture: sky, city, road, bikes, weather, cameras, effects |
+| `src/sim` | The rules: roads, riders, cars, trucks, traffic, scoring. No graphics, so the tests ride 150 whole rides in a few seconds. Every area is one file in `src/sim/areas` |
+| `src/render` | The picture: sky, roads, bikes, weather, cameras, effects. Every place is one file in `src/render/places` |
 | `src/audio` | The sound: engines, impacts and music, all made from scratch in the browser |
-| `src/play` | One arcade machine: controls, sessions, scores, the link to the crowd screen |
+| `src/play` | One arcade machine: controls, sessions, the story, scores, the link to the crowd screen |
 | `src/ui` | Menus, the race display, touch controls, the poster |
-| `art` | Python scripts that sculpt the bikes and riders with Blender, and paint the skies |
+| `art` | Python scripts that sculpt the bikes, riders, car and trucks with Blender, and paint the skies |
 | `dev` | Pages for looking at any spot on the road, hearing any sound, and checking for glitches on phones. Never part of the built game |
 
-Every bike, rider, building, sound and song is original. No stock models, pictures or samples.
+Every bike, truck, rider, building, sound and song is original. No stock models, pictures or samples.
 
 | Command | What it does |
 |---|---|
@@ -85,7 +95,7 @@ Phones draw black dots and white glare where a computer hides the same mistake. 
 
 1. Run `npm run dev`.
 2. Open `/dev/phone-check.html` on the address it prints. A computer works, because the page makes it as strict as an iPhone. A real phone on the same Wi-Fi is better still.
-3. Wait while it rides the whole road twice. It counts broken pixels, shows where they are, times the pictures and tries the sound.
+3. Wait while it rides every road and the last scene. It counts broken pixels, shows where they are, times the pictures and tries the sound. In a hurry, add `?rides=2,5` to the address to pick a few.
 
 ## Changing the models and skies
 

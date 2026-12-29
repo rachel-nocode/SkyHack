@@ -4,14 +4,14 @@ Read [README.md](README.md) for the layout and [GAME_PLAN.md](GAME_PLAN.md) for 
 
 ## Where code goes
 
-- `src/sim` holds the rules. It never touches the screen, the clock or `Math.random`: the same seed must always give the same race.
-- `src/render` and `src/audio` show what the rules say. They never change a race.
-- `src/play` runs the session. `src/ui` draws menus and only ever imports types from code that loads Three.js, so the menu appears before the world has loaded.
+- `src/sim` holds the rules. It never touches the screen, the clock or `Math.random`: the same seed must always give the same race. An area of the story is one file in `src/sim/areas`: a road, its waves and who is in them.
+- `src/render` and `src/audio` show what the rules say. They never change a race. A place along a road is one file in `src/render/places`.
+- `src/play` runs the session. Every word of the story is in `src/play/story.ts`. `src/ui` draws menus and only ever imports types from code that loads Three.js, so the menu appears before the world has loaded.
 - Use what exists before adding more. No repeated code, no new packages without a reason.
 
 ## Tests
 
-- Any change to the rules needs a test in `src/sim`. `race.test.ts` rides 90 races with an autopilot, from beginner to expert, so balance problems show up there.
+- Any change to the rules needs a test in `src/sim`. An autopilot takes whole rides there, from beginner to expert, so balance problems show up: 90 quick races in `race.test.ts`, and every area of the story in `delivery.test.ts`.
 - `npm run check` must pass.
 
 ## The look
@@ -23,7 +23,7 @@ Read [README.md](README.md) for the layout and [GAME_PLAN.md](GAME_PLAN.md) for 
 
 ## What test computers hide
 
-After changing the picture or the sound, run `npm run dev` and open `/dev/phone-check.html`. It must say "No broken pixels", and that the sound works.
+After changing the picture or the sound, run `npm run dev` and open `/dev/phone-check.html`. It must say "No broken pixels", and that the sound works. It rides every road: a new place or scene belongs in its list.
 
 **Sound.** Devices play at different rates: test browsers at 44,100 samples a second, many phones and computers at 48,000. Echoes only work when they are made at `ctx.sampleRate`.
 
