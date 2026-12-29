@@ -4,7 +4,7 @@ import { Autopilot } from '../sim/autopilot'
 import { SKYLINE, trackFor } from '../sim/courses'
 import { Race } from '../sim/race'
 import { createFrame, ROAD_HALF_WIDTH } from '../sim/track'
-import { ChaseCamera } from './chase-camera'
+import { ChaseCamera, type Scene } from './chase-camera'
 import { roadPoint, type RoadSpot } from './ribbon'
 
 const FRAME = 1 / 60
@@ -27,6 +27,11 @@ function expectInPicture(camera: THREE.Camera, spot: RoadSpot): void {
   expect(Math.abs(x)).toBeLessThan(0.9)
   expect(Math.abs(y)).toBeLessThan(0.9)
 }
+
+/** Somebody riding along with nobody near them. */
+const alone = (spot: RoadSpot, speed: number): Scene => ({
+  subject: { spot, speed, drift: 0, lean: 0, boost: 0 }, fight: { x: 0, power: 0 }, crash: null, solids: [],
+})
 
 /** Plays a race through the camera, and calls `look` for every frame of it. */
 function film(seed: number, aspect: number, look: (race: Race, chase: ChaseCamera, camera: THREE.PerspectiveCamera) => void): void {
@@ -84,7 +89,7 @@ describe.each(Object.entries(SHAPES))('on a %s screen', (_, aspect) => {
       const ride = (seconds: number) => {
         for (let time = 0; time < seconds; time += FRAME) {
           spot.s += speed * FRAME
-          chase.update({ subject: { spot, speed, drift: 0, lean: 0, boost: 0 }, fight: { x: 0, power: 0 }, crash: null, solids: [] }, FRAME)
+          chase.update(alone(spot, speed), FRAME)
           expectInPicture(camera, spot)
         }
       }
@@ -93,6 +98,17 @@ describe.each(Object.entries(SHAPES))('on a %s screen', (_, aspect) => {
       chase.switchTo('finish', false)
       ride(3.5)
       expect(chase.at).toBeGreaterThan(spot.s + 3)
+    }
+  })
+
+  it('cuts to a rider who turns up somewhere else on the road, instead of flying there', () => {
+    const camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 5000)
+    const chase = new ChaseCamera(camera)
+    for (const s of [200, 2600, 900]) {
+      const spot = { s, x: 1.8, h: 0 }
+      chase.update(alone(spot, 50), FRAME)
+      expect(Math.abs(chase.at - s)).toBeLessThan(8)
+      expectInPicture(camera, spot)
     }
   })
 })

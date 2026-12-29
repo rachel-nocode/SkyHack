@@ -35,6 +35,8 @@ const SWEEPS: Partial<Record<CameraMode, readonly [from: number, to: number]>> =
 const KERB_FRAMING = 2.1
 /** As high as the camera may fly under a roof. */
 const INDOORS = 5.6
+/** Nobody rides this many metres between two pictures. Whoever does is on another ride, so the camera cuts there instead of flying. */
+const ELSEWHERE = 30
 const frame = createFrame()
 const target = new THREE.Vector3()
 const upward = new THREE.Vector3()
@@ -235,7 +237,7 @@ export class ChaseCamera {
     // Distances along the road are kept relative to the rider before smoothing.
     const moved = subject.spot.s - this.lastS
     this.lastS = subject.spot.s
-    if (this.cutNext) {
+    if (this.cutNext || Math.abs(moved) > ELSEWHERE) {
       this.cutNext = false
       mixView(view, goal, 1)
       roadPoint(view.eye.s, view.eye.x, view.eye.h, this.before)
@@ -245,10 +247,8 @@ export class ChaseCamera {
       mixView(view, goal, 1)
       return
     }
-    if (Math.abs(moved) < 30) {
-      view.eye.s += moved
-      view.look.s += moved
-    }
+    view.eye.s += moved
+    view.look.s += moved
     // The finish starts from the riding position by itself, so it needs no extra smoothing.
     const settle = this.mode === 'chase' || this.mode === 'finish' ? 7.5 : 3.6
     view.eye.s = damp(view.eye.s, goal.eye.s, settle, dt)

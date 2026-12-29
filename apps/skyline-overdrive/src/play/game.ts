@@ -272,7 +272,11 @@ export class Game {
 
   private stepFilm(dt: number): void {
     const { film, show } = this
-    if (film.over) void this.play(film)
+    if (film.over) {
+      // The next ride is on the road by the next frame. Until then its first camera angle has to wait.
+      void this.play(film)
+      return
+    }
     const angle = film.cue(dt)
     if (angle) show.camera.switchTo(angle, true)
     const input = film.drive(dt)
