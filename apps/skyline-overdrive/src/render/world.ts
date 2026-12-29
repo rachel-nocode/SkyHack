@@ -1,14 +1,16 @@
 import * as THREE from 'three'
-import { air, CLOUD_TOP, keyDirection, MOODS, moodAt, setMood, type LightState, type MoodId } from './atmosphere'
+import { clamp01, smoothstep } from '../sim/math'
+import { TUNNEL } from '../sim/track'
+import { air, CLOUD_TOP, keyDirection, LAMP_TONES, MOODS, moodAt, setMood, type LightState, type MoodId } from './atmosphere'
 import { bakeTextures, type BakedTextures } from './bake'
 import { createAirships, type Airships } from './airships'
-import { createAtrium, type Atrium } from './atrium'
+import { createAtrium, RING_GAP, RING_HEIGHT, type Atrium } from './atrium'
 import { createCity, facadeMaterial, type City } from './city'
 import { CloudSea } from './cloud-sea'
 import { createStructureMaterial, type PaintMaterial } from './materials'
 import type { Quality } from './quality'
 import { roadPoint } from './ribbon'
-import { createRoad, FIRST_LAMP, LAMP_GAP, STRUCTURE_COLORS, type Road } from './road'
+import { createRoad, FIRST_LAMP, LAMP_GAP, NIGHT_BRIDGE, STRUCTURE_COLORS, type Road } from './road'
 import { createRoadside, lampStands, type Roadside } from './roadside'
 import { SignFaces, signMaterial } from './signs'
 import type { SkySheets } from './skies'
@@ -19,6 +21,10 @@ const SHADOW_REACH = 30
 const UP = new THREE.Vector3(0, 1, 0)
 const ACROSS = new THREE.Vector3()
 const ABOVE = new THREE.Vector3()
+
+/** 1 inside a stretch of road, 0 outside it, with `fade` metres of change on both sides of each end. */
+const within = ({ from, to }: { from: number; to: number }, s: number, fade: number) =>
+  smoothstep(from - fade, from + fade + 0.01, s) * smoothstep(to + fade, to - fade - 0.01, s)
 
 /** Everything that is part of the place rather than part of the race. */
 export class World {
@@ -100,13 +106,26 @@ export class World {
 
   /** Hands the four lamps around the player to every material, fading each in and out with distance. */
   private placeLamps(s: number): void {
+    const { uLamps, uLampTone, uRoof, uNight, uStorm } = air
+    const roof = within(TUNNEL, s, 6)
+    const bridge = within(NIGHT_BRIDGE, s, 20)
+    const dark = Math.max(uNight.value, uStorm.value)
+    uRoof.value = roof
+    uLampTone.value.copy(LAMP_TONES.street).lerp(LAMP_TONES.cables, bridge).lerp(LAMP_TONES.hall, roof)
+    const place = (lamp: THREE.Vector4, at: number, x: number, h: number, gap: number, power: number) => {
+      const point = roadPoint(at, x, h, this.scratch)
+      lamp.set(point.x, point.y, point.z, power * clamp01(4 - (Math.abs(at - s) / gap) * 4))
+    }
+    if (roof > 0) {
+      const first = Math.floor((s - TUNNEL.from) / RING_GAP) - 1
+      uLamps.value.forEach((lamp, i) => place(lamp, TUNNEL.from + (first + i) * RING_GAP, 0, RING_HEIGHT, RING_GAP * 2, 420 * roof))
+      return
+    }
     const first = Math.floor((s - FIRST_LAMP) / LAMP_GAP)
-    const power = 260 * Math.max(air.uNight.value, air.uStorm.value)
-    air.uLamps.value.forEach((lamp, i) => {
+    uLamps.value.forEach((lamp, i) => {
       const at = FIRST_LAMP + (first + Math.floor(i / 2)) * LAMP_GAP
-      const point = roadPoint(at, i % 2 ? 5.6 : -5.6, 9.3, this.scratch)
-      const near = Math.max(0, 1 - Math.abs(at - s) / LAMP_GAP)
-      lamp.set(point.x, point.y, point.z, lampStands(at) ? power * Math.min(1, near * 4) : 0)
+      const lit = lampStands(at) || within(NIGHT_BRIDGE, at, 0) > 0
+      place(lamp, at, i % 2 ? 5.6 : -5.6, 9.3, LAMP_GAP, lit ? 300 * dark : 0)
     })
   }
 

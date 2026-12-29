@@ -32,6 +32,10 @@ void main() {
   } else if (vShape == 3) {
     // Light smeared towards the viewer on wet tarmac.
     power = exp(-vUv.x * vUv.x * 5.0) * smoothstep(-1.0, 0.7, vUv.y) * smoothstep(1.0, 0.7, vUv.y);
+  } else if (vShape == 4) {
+    // The dark under something that touches the road along its whole length.
+    vec2 off = abs(vUv);
+    power = smoothstep(1.0, 0.15, off.x) * smoothstep(1.0, 0.62, off.y);
   } else {
     power = pow(max(0.0, 1.0 - r), 1.5);
   }
@@ -40,8 +44,8 @@ void main() {
 }
 `
 
-export type GlowShape = 'soft' | 'ring' | 'beam' | 'smear'
-const SHAPES: readonly GlowShape[] = ['soft', 'ring', 'beam', 'smear']
+export type GlowShape = 'soft' | 'ring' | 'beam' | 'smear' | 'contact'
+const SHAPES: readonly GlowShape[] = ['soft', 'ring', 'beam', 'smear', 'contact']
 
 const matrix = new THREE.Matrix4()
 const size = new THREE.Matrix4()
@@ -80,7 +84,7 @@ export class RoadGlow {
   }
 
   shade(s: number, x: number, width: number, length: number, darkness: number): void {
-    if (darkness > 0.01) this.add('soft', s, x, width, length, 0, 0, 0, darkness)
+    if (darkness > 0.01) this.add('contact', s, x, width, length, 0, 0, 0, darkness)
   }
 
   private add(shape: GlowShape, s: number, x: number, width: number, length: number, r: number, g: number, b: number, cover: number): void {

@@ -69,7 +69,8 @@ void main() {
   vec3 airColor = airAlong(view);
   float haze = 1.0 - exp(-pow(dist * uFog * 0.9, 1.35));
   c = mix(c, airColor, haze);
-  c = mix(c, airColor, smoothstep(1700.0, 3300.0, dist));
+  // Melts into the haze at the far edge, and all over while the road dives through it into the storm.
+  c = mix(c, airColor, max(smoothstep(1700.0, 3300.0, dist), smoothstep(0.3, 0.95, uStorm)));
   gl_FragColor = vec4(c + uFlash * 0.2, streak(vWorld, cameraPosition));
 }
 `

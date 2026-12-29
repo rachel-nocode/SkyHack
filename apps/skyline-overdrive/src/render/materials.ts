@@ -16,7 +16,7 @@ export interface PaintUniforms {
   uSlots: { value: THREE.Color[] }
   /** Scales everything that glows. */
   uShine: { value: number }
-  /** Whitens the model for a blink when it gets hit. */
+  /** Lights the model up for a blink when it gets hit. Needs `fill`. */
   uHurt: { value: number }
   uDecal: { value: THREE.Texture | null }
 }
@@ -181,7 +181,7 @@ export function createPaintMaterial(colors: readonly string[], options: PaintOpt
       `)
       .replace('#include <normal_fragment_maps>', sculpted ? 'normal = tip(normal, weave.slope, grainX, grainY, -dFdx(vViewPosition), -dFdy(vViewPosition));' : '')
       .replace('#include <emissivemap_fragment>', /* glsl */ `
-        totalEmissiveRadiance += vPaint * vFinish.z * uShine + vec3(1.0, 0.85, 0.7) * uHurt;
+        totalEmissiveRadiance += vPaint * vFinish.z * uShine;
         ${fill > 0 ? FILL.replace('FILL', fill.toFixed(2)) : ''}
       `)
     if (sculpted) shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', BAKED_SHADE)
@@ -205,9 +205,12 @@ export function createPaintMaterial(colors: readonly string[], options: PaintOpt
 /** Soft light from the camera's side, and a bright edge where the sun or moon wraps around from behind. */
 const FILL = /* glsl */ `
   float squareOn = max(dot(normal, normalize(vViewPosition)), 0.0);
-  totalEmissiveRadiance += diffuseColor.rgb * (uHorizon * 0.75 + 0.12) * vFinish.w * FILL * pow(squareOn, 1.5);
-  float wrapped = clamp(dot(inverseTransformDirection(normal, viewMatrix), uKeyDir) * 0.6 + 0.4, 0.0, 1.0);
-  totalEmissiveRadiance += uKeyColor * (diffuseColor.rgb * 0.5 + 0.035) * pow(1.0 - squareOn, 3.0) * wrapped * vFinish.w * RIM;
+  totalEmissiveRadiance += diffuseColor.rgb * (uHorizon * 0.75 + 0.12 + uNight * 0.1) * vFinish.w * FILL * pow(squareOn, 1.5);
+  float wrapped = clamp(dot(inverseTransformDirection(normal, viewMatrix), uKeyDir) * 0.6 + 0.4, 0.0, 1.0) * (1.0 - uRoof);
+  float rim = pow(1.0 - squareOn, 3.0);
+  totalEmissiveRadiance += uKeyColor * (diffuseColor.rgb * 0.5 + 0.035) * rim * wrapped * vFinish.w * RIM;
+  // A blow is like a camera going off: the paint flares up and the outline burns, but the shape stays.
+  totalEmissiveRadiance += vec3(1.0, 0.85, 0.7) * uHurt * (diffuseColor.rgb * 1.6 + 0.05 + rim * 1.4);
 `.replace('RIM', '0.55')
 
 /** Smooth paint sits under clear lacquer: a dull metallic colour with a sharp mirror on top. */

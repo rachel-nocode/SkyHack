@@ -6,7 +6,7 @@ import { PLAYER_ID, type Race, type RaceInput } from '../sim/race'
 import { createRider, isWindingUp, type Rider, type Side } from '../sim/rider'
 import { ROAD_HALF_WIDTH, TRACK_LENGTH } from '../sim/track'
 import { air } from './atmosphere'
-import { EXHAUSTS } from './bike-model'
+import { EXHAUSTS, LAMP } from './bike-model'
 import { CAST } from './cast'
 import { ChaseCamera, type Scene } from './chase-camera'
 import { Debris } from './debris'
@@ -320,6 +320,7 @@ export class Show {
     this.flames.begin()
     this.ribbons.begin(this.stage.camera.position)
     for (const entry of this.entries) this.updateEntry(entry, race, input, raceDt)
+    this.aimHeadlight()
     this.traffic.update(race.traffic.vehicles, this.glow, this.time)
     this.props.update(race, player.s, this.time, this.glow, 1 - this.watching)
     this.debris.update(raceDt)
@@ -382,11 +383,20 @@ export class Show {
     const { s, x, h } = rider
     const near = clamp01(1 - h / 3)
     const dark = Math.max(air.uNight.value, air.uStorm.value * 0.8)
-    glow.shade(s, x + racer.lean * 0.25, 0.95, 2.6, 0.62 * near)
+    glow.shade(s, x + racer.lean * 0.12, 0.8, 2.3, 0.72 * near * near)
     if (h > 2.4) return
     glow.light('beam', s + 9.5, x, 7, 18, HEADLIGHT, (0.04 + dark * 0.3) * near)
     glow.light('smear', s - 2.1, x, 0.7, 3.4, TAIL_RED, (0.06 + dark * 0.34) * near * (0.4 + air.uWet.value))
     if (boost > 0.05) glow.light('soft', s - 1.7, x, 3.4, 5.5, JET, boost * (0.35 + dark * 0.5) * near)
+  }
+
+  /** The player's headlight lights up whatever is ahead: rivals, trucks, signs. */
+  private aimHeadlight(): void {
+    const { matrix, crashed } = this.player
+    const dark = Math.max(air.uNight.value, air.uStorm.value * 0.8)
+    POINT.copy(LAMP).applyMatrix4(matrix)
+    air.uBeam.value.set(POINT.x, POINT.y, POINT.z, crashed ? 0 : dark * 1100)
+    air.uBeamDir.value.set(0, -0.03, -1).transformDirection(matrix)
   }
 
   private burnNitro(racer: Racer, boost: number): void {

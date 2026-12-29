@@ -20,6 +20,8 @@ export const BAR = new THREE.Vector3(0.12, -0.0126, 0.0422).normalize()
 export const PEG = new THREE.Vector3(0.222, 0.4, 0.34)
 export const PEG_RADIUS = 0.0115
 /** Ends of the two exhausts, where flames come from. */
+/** Where the headlight shines from. */
+export const LAMP = new THREE.Vector3(0, 0.8, -0.9)
 export const EXHAUSTS = [new THREE.Vector3(0.085, 0.8, 1.034), new THREE.Vector3(-0.085, 0.8, 1.034)] as const
 
 /** Palette for a bike: paint and accent change, the rest are the same metals and lights. */

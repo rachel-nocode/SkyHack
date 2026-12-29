@@ -59,6 +59,11 @@ export const CLOUD_TOP = -34
 
 const color = (hex: string) => new THREE.Color(hex)
 
+const tone = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b)
+/** Colours of artificial light: street lamps, the roof lamps of the hall, and the cables of the bridge at night. */
+export const LAMP_TONES = { street: tone(1, 0.68, 0.36), hall: tone(1, 0.82, 0.6), cables: tone(0.42, 0.82, 1) } as const
+const vec3 = ({ r, g, b }: THREE.Color) => `vec3(${[r, g, b].map((part) => part.toFixed(3)).join()})`
+
 export const air = {
   uTime: { value: 0 },
   uKeyDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -84,8 +89,14 @@ export const air = {
   uClouds: { value: null as THREE.Texture | null },
   uCloudsNext: { value: null as THREE.Texture | null },
   uCloudTurn: { value: 0 },
-  /** Street lamps around the player: world position, and brightness in w. */
+  /** The lamps around the player, along the street or under the roof of the hall: world position, and brightness in w. */
   uLamps: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) },
+  uLampTone: { value: new THREE.Color() },
+  /** The player's headlight in the same way, and where it points. */
+  uBeam: { value: new THREE.Vector4() },
+  uBeamDir: { value: new THREE.Vector3(0, 0, -1) },
+  /** 1 while the player is under the roof of the hall. */
+  uRoof: { value: 0 },
 }
 
 export const AIR_UNIFORMS = /* glsl */ `
@@ -108,7 +119,12 @@ uniform vec3 uStrike;
 uniform float uRush;
 uniform sampler2D uNoise;
 uniform vec4 uLamps[4];
-#define LAMP_COLOR vec3(1.0, 0.68, 0.36)
+uniform vec3 uLampTone;
+uniform vec4 uBeam;
+uniform vec3 uBeamDir;
+uniform float uRoof;
+#define LAMP_COLOR ${vec3(LAMP_TONES.street)}
+#define CABLE_COLOR ${vec3(LAMP_TONES.cables)}
 #define CLOUD_TOP ${CLOUD_TOP.toFixed(1)}
 `
 
@@ -142,6 +158,11 @@ vec3 skyGradient(vec3 dir) {
 vec3 airAlong(vec3 dir) {
   float toKey = max(dot(dir, uKeyDir), 0.0);
   vec3 c = skyGradient(vec3(dir.x, abs(dir.y) * 0.35, dir.z));
+  // Rain hangs in curtains, some of them thicker than others.
+  float curtain = textureLod(uNoise, normalize(dir.xz + vec2(1e-5)) * 0.34 + vec2(uTime * 0.0016, dir.y * 0.1), 0.0).a;
+  c *= 1.0 + (curtain - 0.55) * 0.75 * uStorm;
+  // Under the storm the light comes in low from the side, and towers vanish upwards into the dark.
+  c = mix(c, uCloudShade * (0.35 + curtain * 0.8), smoothstep(0.03, 0.26, dir.y) * uStorm);
   return c + uKeyColor * pow(toKey, 10.0) * 0.05;
 }
 /** Haze lies in a layer: thick by the clouds, thin up where the towers end. This is the average between two heights. */
@@ -151,11 +172,13 @@ float thickness(float from, float to) {
   float span = b - a;
   return abs(span) < 0.02 ? exp(-a) : (exp(-a) - exp(-b)) / span;
 }
+/** How much haze lies between the eye and a point. */
+float hazeTo(vec3 world, vec3 eye, float dist) { return pow(dist * uFog * mix(thickness(eye.y, world.y), 1.0, uStorm), 1.25); }
 vec3 throughAir(vec3 surface, vec3 world, vec3 eye) {
   vec3 ray = world - eye;
   float dist = length(ray);
   vec3 dir = ray / max(dist, 0.001);
-  float haze = 1.0 - exp(-pow(dist * uFog * mix(thickness(eye.y, world.y), 1.0, uStorm), 1.25));
+  float haze = 1.0 - exp(-hazeTo(world, eye, dist));
   // Everything sinks softly into the cloud deck.
   float wisps = texture2D(uNoise, world.xz * 0.006 + uTime * 0.002).a;
   float sink = smoothstep(CLOUD_TOP + 5.0 + wisps * 18.0, CLOUD_TOP - 7.0, world.y);
@@ -165,10 +188,10 @@ vec3 throughAir(vec3 surface, vec3 world, vec3 eye) {
 }
 `
 
-/** Light from the street lamps on anything that is not the road itself. */
+/** Light from the lamps and from the player's headlight on anything that is not the road itself. */
 const LAMP_LIGHT = /* glsl */ `
 #include <lights_fragment_end>
-if (uNight + uStorm > 0.02) {
+if (uLamps[0].w + uLamps[1].w + uLamps[2].w + uLamps[3].w + uBeam.w > 0.0) {
   vec3 worldNormal = inverseTransformDirection(normal, viewMatrix);
   vec3 toEye = normalize(cameraPosition - vWorld);
   for (int i = 0; i < 4; i++) {
@@ -176,11 +199,17 @@ if (uNight + uStorm > 0.02) {
     float reach = dot(toLamp, toLamp);
     toLamp /= sqrt(reach);
     float cone = pow(clamp(toLamp.y, 0.0, 1.0), 2.5);
-    vec3 beam = LAMP_COLOR * uLamps[i].w * cone / (reach + 6.0);
+    vec3 beam = uLampTone * uLamps[i].w * cone / (reach + 6.0);
     float shine = pow(max(dot(worldNormal, normalize(toLamp + toEye)), 0.0), mix(160.0, 6.0, material.roughness));
     reflectedLight.directDiffuse += beam * max(dot(worldNormal, toLamp) * 0.85 + 0.15, 0.0) * material.diffuseColor * RECIPROCAL_PI;
     reflectedLight.directSpecular += beam * shine * mix(1.4, 0.05, material.roughness) * material.specularColor;
   }
+  vec3 toBeam = uBeam.xyz - vWorld;
+  float away = max(length(toBeam), 0.01);
+  toBeam /= away;
+  // Nothing this close to the lamp: that would be the rider's own arm.
+  float lit = smoothstep(0.84, 0.985, dot(-toBeam, uBeamDir)) * smoothstep(2.5, 7.0, away);
+  reflectedLight.directDiffuse += vec3(1.0, 0.94, 0.84) * uBeam.w * lit / (away * away + 60.0) * max(dot(worldNormal, toBeam), 0.0) * material.diffuseColor * RECIPROCAL_PI;
 }
 `
 

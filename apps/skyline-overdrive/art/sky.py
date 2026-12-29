@@ -31,10 +31,10 @@ AHEAD, ZOOM = 0.26, 2.3
 # Angle above the horizon of the bottom edge, and how much more room low angles get than high ones.
 LOWEST, CURVE = -0.004, 1.5
 # The most sunlight a picture can hold. Thin edges near the sun are far brighter, so light eases off on its way there.
-BRIGHTEST = 2.4
+BRIGHTEST = 1.7
 
 SKIES = {
-    'golden': Weather(floor=-60, ceiling=5600, cover=0.5, towers=0.7, seed=7, nearest=3600, lane=(0.62, 0.12), veil=0.85),
+    'golden': Weather(floor=-60, ceiling=5600, cover=0.5, towers=0.7, seed=7, nearest=3600, lane=(0.62, 0.12), veil=0.6),
     'storm': Front(toward=0.7, distance=3500, lip=620, roof=1700, seed=3),
     'night': Weather(floor=-60, ceiling=5200, cover=0.4, towers=0.6, seed=12, nearest=4200, lane=(0.98, 0.2), veil=0.5),
 }

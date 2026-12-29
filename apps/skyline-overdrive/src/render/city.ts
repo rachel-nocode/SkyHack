@@ -144,7 +144,13 @@ export function facadeMaterial(): THREE.Material {
       `)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacade = facade;\nvWall = uv;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${CLOUDS}\n${FACADE}`)
+      .replace('#include <common>', `#include <common>\n${CLOUDS}\n${FACADE}\nvec3 windows = vec3(0.0);`)
+      // Lights carry much further through haze than walls do.
+      .replace('#include <fog_fragment>', /* glsl */ `
+        #include <fog_fragment>
+        float haze = hazeTo(vWorld, cameraPosition, length(vWorld - cameraPosition));
+        gl_FragColor.rgb += windows * (exp(-haze * 0.28) - exp(-haze));
+      `)
       .replace('#include <map_fragment>', /* glsl */ `
         int style = int(vFacade.x + 0.5);
         // Window size, frame thickness and frame colour for four kinds of building, and for shops.
@@ -191,7 +197,8 @@ export function facadeMaterial(): THREE.Material {
           vec2 at = vec2(fract(cell.x / wide), local.y) * size;
           float inside = roomBehind(at, size, vec3(dot(-toEye, side), -toEye.y, dot(toEye, out_)), mood);
           float lit = mix(shop ? 0.45 : 0.33, roomLit * inside, detail);
-          totalEmissiveRadiance += lampTone * lit * glassMask * dusk * (0.7 + 0.8 * mood) * (1.0 - pow(1.0 - square, 3.0));
+          windows = lampTone * lit * glassMask * dusk * (0.7 + 0.8 * mood) * (1.0 - pow(1.0 - square, 3.0));
+          totalEmissiveRadiance += windows;
         }
       `.replaceAll('SHOPS', String(SHOPS)))
   } })

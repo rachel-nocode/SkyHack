@@ -115,6 +115,8 @@ void main() {
     shape = line * (0.35 + 0.65 * smoothstep(-1.0, 1.0, vUv.y)) * min(1.0, left * 2.5);
     // Sparks cool from white through orange to red.
     light *= mix(vec3(1.0, 0.32, 0.08), vec3(1.0), smoothstep(0.15, 0.9, left));
+    // The bright part hides the rushing road, so the lens cannot smear the two together into dots.
+    cover = min(1.0, max(light.r, max(light.g, light.b)) * shape * 1.6);
   } else if (vKind == 1) {
     vec2 turn = vUv * 0.34 + vAge.y * 7.0;
     float billow = texture2D(uNoise, turn + vAge.x * 0.05).g * 0.7 + texture2D(uNoise, turn * 2.3).r * 0.3;
@@ -142,8 +144,8 @@ void main() {
   cover *= clear;
   if (shape <= 0.002) discard;
   vec3 color = throughAir(light, vWorld, cameraPosition);
-  // Glowing things add light, smoke covers what is behind it. Both fit one kind of blending.
-  gl_FragColor = vec4(cover > 0.0 ? color * cover : light * shape, cover);
+  // Glowing things add light, smoke and chips cover what is behind them. Both fit one kind of blending.
+  gl_FragColor = vec4(vKind == 1 || vKind == 4 ? color * cover : light * shape, cover);
 }
 `
 
@@ -161,8 +163,7 @@ class Pool {
   private readonly tone: THREE.InstancedBufferAttribute
   private readonly age: THREE.InstancedBufferAttribute
 
-  /** `streaks` is how much of the picture's streak amount is left where a particle covers it. */
-  constructor(capacity: number, streaks: THREE.BlendingDstFactor) {
+  constructor(capacity: number) {
     this.capacity = capacity
     this.data = new Float32Array(capacity * STRIDE)
     const geometry = new THREE.InstancedBufferGeometry()
@@ -180,7 +181,7 @@ class Pool {
     const material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: air, transparent: true, depthWrite: false, toneMapped: false,
       side: THREE.DoubleSide, blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: streaks,
+      blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     })
     this.mesh = new THREE.Mesh(geometry, material)
     this.mesh.frustumCulled = false
@@ -271,26 +272,26 @@ class Pool {
   }
 }
 
-/** These fly along with the bikes and have streaks of their own. The rushing road must not smear them into dots. */
-const STEADY: ReadonlySet<ParticleKind> = new Set(['spark', 'chip'])
+/** Drawn on top of all the smoke. */
+const CRISP: ReadonlySet<ParticleKind> = new Set(['spark', 'chip'])
 
 export class Particles {
   readonly group = new THREE.Group()
-  private readonly steady: Pool
-  private readonly drifting: Pool
+  private readonly crisp: Pool
+  private readonly soft: Pool
 
   constructor(capacity: number) {
-    this.steady = new Pool(Math.round(capacity * 0.7), THREE.ZeroFactor)
-    this.drifting = new Pool(Math.round(capacity * 0.3), THREE.OneMinusSrcAlphaFactor)
-    this.group.add(this.drifting.mesh, this.steady.mesh)
+    this.crisp = new Pool(Math.round(capacity * 0.7))
+    this.soft = new Pool(Math.round(capacity * 0.3))
+    this.group.add(this.soft.mesh, this.crisp.mesh)
   }
 
   private get pools(): readonly Pool[] {
-    return [this.steady, this.drifting]
+    return [this.crisp, this.soft]
   }
 
   spawn(particle: Particle): void {
-    const pool = STEADY.has(particle.kind) ? this.steady : this.drifting
+    const pool = CRISP.has(particle.kind) ? this.crisp : this.soft
     pool.spawn(particle)
   }
 

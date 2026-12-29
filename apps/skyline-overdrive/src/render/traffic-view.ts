@@ -22,7 +22,7 @@ const warm = new THREE.Color('#ffe8c4')
 /** Draws the ordinary traffic. */
 export class TrafficView {
   readonly group = new THREE.Group()
-  private readonly material = createPaintMaterial(TRAFFIC_COLORS, { grime: 0.8, motion: 0.4 })
+  private readonly material = createPaintMaterial(TRAFFIC_COLORS, { grime: 0.8, motion: 0.4, fill: 0.5, glossy: true })
   private readonly fleets: Record<VehicleKind, Fleet>
 
   constructor() {
@@ -63,7 +63,7 @@ export class TrafficView {
   }
 
   private lightRoad({ kind, s, x, halfLength, halfWidth }: Vehicle, glow: RoadGlow, dark: number): void {
-    glow.shade(s, x, halfWidth * 3.3, halfLength * 2.7, 0.85)
+    glow.shade(s, x, halfWidth * 2.9, halfLength * 2.35, 0.88)
     if (dark < 0.05) return
     const [apart, , back] = TAIL_LIGHTS[kind]
     const shine = dark * (0.35 + air.uWet.value * 0.6)

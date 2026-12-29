@@ -182,6 +182,7 @@ uniform sampler2D uStreaked;
 uniform sampler2D uBloom;
 uniform sampler2D uShafts;
 uniform vec3 uTint;
+uniform vec3 uLight;
 uniform float uAspect;
 uniform float uExposure;
 uniform float uBloomPower;
@@ -190,11 +191,20 @@ uniform float uHurtEdge;
 uniform float uWhite;
 uniform float uSaturation;
 uniform float uClock;
-${GRAIN}
+/** Film grain with no pattern in it. */
+float speck(vec2 p) {
+  uvec2 q = uvec2(p) * uvec2(1597334673u, 3812015801u);
+  return float((q.x ^ q.y) * 1597334673u) / 4294967295.0;
+}
+vec3 squash(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
+vec3 unsquash(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.002); }
+float disc(vec2 p, float radius) { float d = length(p) / radius; return smoothstep(1.0, 0.86, d) * (0.45 + 0.55 * d * d); }
+vec3 crisp(vec3 here);
+
 /** Averages the three by three pixels around each streaked one, which wipes out the grain the streaks were made with. */
 vec3 smoothed() {
   vec4 here = texture2D(uStreaked, vUv);
-  if (here.a <= 0.002) return here.rgb;
+  if (here.a <= 0.002) return crisp(here.rgb);
   // Two thirds of a pixel out, four soft taps weigh all nine pixels the same.
   vec2 texel = 0.6667 / vec2(textureSize(uStreaked, 0));
   vec4 sum = vec4(here.rgb, 1.0) * 0.001;
@@ -203,6 +213,33 @@ vec3 smoothed() {
     sum += vec4(tap.rgb, 1.0) * smoothstep(0.0, 0.002, tap.a);
   }
   return sum.rgb / sum.a;
+}
+
+/**
+ * Puts back the bite that a picture loses when a phone stretches it to fill the screen. Only for things that are
+ * not streaking. Soft detail gains the most, and hard edges are left alone, or they would turn jagged.
+ */
+vec3 crisp(vec3 here) {
+  vec2 texel = 1.0 / vec2(textureSize(uStreaked, 0));
+  vec3 a = squash(texture2D(uStreaked, vUv + vec2(texel.x, 0.0)).rgb), b = squash(texture2D(uStreaked, vUv - vec2(texel.x, 0.0)).rgb);
+  vec3 c = squash(texture2D(uStreaked, vUv + vec2(0.0, texel.y)).rgb), d = squash(texture2D(uStreaked, vUv - vec2(0.0, texel.y)).rgb);
+  vec3 me = squash(here);
+  vec3 low = min(me, min(min(a, b), min(c, d))), high = max(me, max(max(a, b), max(c, d)));
+  vec3 pull = sqrt(clamp(min(low, 1.0 - high) / max(high, 1e-4), 0.0, 1.0)) * -0.13;
+  return unsquash(clamp((me + (a + b + c + d) * pull) / (1.0 + 4.0 * pull), 0.0, 1.0));
+}
+
+/** Faint discs of light between the sun and the middle of the lens, while the sun is in the open. */
+vec3 flare() {
+  if (uLight.z <= 0.001) return vec3(0.0);
+  vec3 seen = min(textureLod(uBloom, uLight.xy, 0.0).rgb, vec3(4.0));
+  vec2 shape = vec2(uAspect, 1.0);
+  vec2 p = (vUv - 0.5) * shape, axis = (uLight.xy - 0.5) * shape;
+  float off = length(axis);
+  float power = max(seen.r, max(seen.g, seen.b)) * uLight.z * smoothstep(0.02, 0.22, off);
+  vec3 sum = vec3(1.0, 0.45, 0.2) * disc(p + axis * 0.45, 0.055) + vec3(0.35, 0.7, 1.0) * disc(p + axis * 0.8, 0.1) * 0.6;
+  sum += vec3(0.45, 1.0, 0.6) * disc(p - axis * 0.38, 0.03) + vec3(1.0, 0.6, 0.85) * disc(p + axis * 1.35, 0.17) * 0.45;
+  return sum * power * 0.02;
 }
 
 vec3 film(vec3 x) {
@@ -217,7 +254,7 @@ vec3 film(vec3 x) {
 void main() {
   vec3 color = smoothed();
   color += texture2D(uBloom, vUv).rgb * uBloomPower;
-  color += texture2D(uShafts, vUv).rgb;
+  color += texture2D(uShafts, vUv).rgb + flare();
   color *= uExposure * uTint;
 
   vec2 frame = (vUv - 0.5) * vec2(mix(1.0, uAspect, 0.35), 1.0);
@@ -234,7 +271,7 @@ void main() {
   color = mix(color, vec3(0.78, 0.05, 0.03) * (0.35 + luma), clamp(uHurtEdge * smoothstep(0.1, 0.62, corner) * 1.35, 0.0, 0.8));
   color = mix(color, vec3(1.0, 0.97, 0.93), uWhite);
   color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
-  color += (grain(gl_FragCoord.xy + fract(uClock * 7.13) * 113.0) - 0.5) * 0.022;
+  color += (speck(gl_FragCoord.xy + floor(fract(uClock * 7.13) * 977.0)) - 0.5) * 0.02;
   gl_FragColor = vec4(color, 1.0);
 }
 `
@@ -290,6 +327,7 @@ export class Post {
       uBloom: { value: this.mips[0].texture },
       uShafts: { value: this.shafts.texture },
       uTint: { value: this.lens.tint },
+      uLight: { value: this.lens.light },
       uExposure: { value: 1 },
       uBloomPower: { value: 1 },
       uHurtEdge: { value: 0 },

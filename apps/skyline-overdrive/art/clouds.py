@@ -226,7 +226,7 @@ def scatter(depth: float, turn: float) -> float:
     """Sunlight reaching the eye from inside a cloud. Light that bounced many times goes deeper but forgets its direction."""
     total, share, reach, sharp = 0.0, 1.0, 1.0, 1.0
     for _ in range(4):
-        bounce = 0.72 * glint(turn, 0.82 * sharp) + 0.28 * glint(turn, -0.28 * sharp)
+        bounce = 0.72 * glint(turn, 0.76 * sharp) + 0.28 * glint(turn, -0.28 * sharp)
         total += share * np.exp(-depth * reach) * bounce
         share *= 0.52
         reach *= 0.32
@@ -331,8 +331,8 @@ def veil(dx: float, dy: float, dz: float, light: np.ndarray, w: np.ndarray, out:
     x, z = dx * t, dz * t
     seed = int(w[4]) + 60
     bend = hills(x, z, 19_000.0, 3, seed) - 0.5
-    along, across = x * 0.82 + z * 0.57, z * 0.82 - x * 0.57 + bend * 9_000.0
-    combed = hills(along * 0.16, across, 2_600.0, 6, seed + 7)
+    along, across = x * 0.82 + z * 0.57, z * 0.82 - x * 0.57 + bend * 4_200.0
+    combed = hills(along * 0.2, across, 3_400.0, 6, seed + 7)
     patchy = stretch(hills(x, z, 13_000.0, 3, seed + 19), 0.36, 0.8)
     thick = stretch(combed, 0.42, 1.05) ** 1.4 * patchy * w[7]
     thick *= np.exp(-(t / 105_000.0) ** 1.5)
