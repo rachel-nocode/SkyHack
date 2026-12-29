@@ -16,7 +16,8 @@ dist-single
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/workspace.xml
+.idea/shelf/
 .DS_Store
 *.suo
 *.ntvs*

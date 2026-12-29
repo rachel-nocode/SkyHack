@@ -31,12 +31,17 @@ function oneFile(): Plugin {
   }
 }
 
+// Link previews need the site's full address, which Vercel only knows while it builds.
+const site = process.env.VERCEL_PROJECT_PRODUCTION_URL
+process.env.VITE_SITE ??= site ? `https://${site}` : ''
+
 export default defineConfig(({ mode }) => {
   const single = mode === 'single'
   return {
     plugins: [react(), single && oneFile()],
     // Relative paths, so the built game runs from any folder on any host.
     base: './',
+    publicDir: !single && 'public',
     server: { host: true, port: 5173 },
     preview: { host: true, port: 4173 },
     build: single
