@@ -326,9 +326,9 @@ export async function loadGame(canvas: HTMLCanvasElement, progress: (share: numb
   const game = new Game(canvas, chooseQuality(), art, sound)
   progress(0.8)
   await breathe()
-  // The first frame builds every shader. Better behind the loading screen than in the first corner.
+  // Better behind the loading screen than in the first corner.
   game.step(1 / 60)
-  game.stage.render()
+  await game.stage.rehearse()
   progress(1)
   await breathe()
   game.run()

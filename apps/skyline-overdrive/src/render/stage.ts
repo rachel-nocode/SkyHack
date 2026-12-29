@@ -63,6 +63,25 @@ export class Stage {
     this.shoot(this.camera, null)
   }
 
+  /**
+   * Builds and draws everything once, hidden or out of sight. Graphics cards need a moment to get ready for
+   * anything new, so without this the first boost, knockout and storm would each stutter.
+   */
+  async rehearse(): Promise<void> {
+    const { renderer, post, world: { scene }, camera } = this
+    // All together first, because many graphics cards can build several at the same time.
+    renderer.setRenderTarget(post.scene)
+    await renderer.compileAsync(scene, camera)
+    const before: Array<[THREE.Object3D, Pick<THREE.Object3D, 'visible' | 'frustumCulled'>]> = []
+    scene.traverse((thing) => {
+      const { visible, frustumCulled } = thing
+      before.push([thing, { visible, frustumCulled }])
+      Object.assign(thing, { visible: true, frustumCulled: false })
+    })
+    this.render()
+    for (const [thing, was] of before) Object.assign(thing, was)
+  }
+
   /** Takes a still without touching what is on screen. The world has to be posed for it already. */
   photograph(camera: THREE.PerspectiveCamera, rider: THREE.Object3D): Photo {
     const { renderer, post } = this
