@@ -1,17 +1,19 @@
 import * as THREE from 'three'
 import type { Side } from '../../sim/rider'
-import type { Rng } from '../../sim/rng'
+import { Rng } from '../../sim/rng'
 import { roadMatrix } from '../ribbon'
 import { outline, type Architect, type Reserved } from './city'
 import { BASE } from './facade'
 import { buildFoundry, FOUNDRY_LIGHT } from './foundry'
 import { Mill } from './mill'
 import { ladleCrane, millPiece, ovens, pipeBridge, pipeRun, vents } from './mill-road'
-import { MILL, WARM_LAMP } from './paint'
+import { MILL } from './paint'
 import type { Scenery } from './scenery'
 import { billboards, gantry } from './signposts'
 import type { Site } from './site'
+import { slagHill } from './slag'
 import { areaGates } from './toll-gates'
+import { trussBridge } from './truss'
 
 /** Sheds with burning windows, bins, tanks and chimneys, as far as the smoke lets you see. */
 const MILL_TOWN: Architect = {
@@ -63,11 +65,13 @@ const LANDMARKS: readonly Landmark[] = [
   { s: 4060, x: -86, radius: 66, draw: (mill) => mill.furnace() },
 ]
 
+const SLAG_HILL = { from: 1430, to: 1600, side: 1 } as const
+
 type Run = readonly [from: number, to: number, side: Side]
 /** The ovens burn right beside the road, so nothing may stand in front of them. */
 const OVENS: readonly Run[] = [[330, 486, 1], [2960, 3216, -1]]
 const PIPES: readonly Run[] = [
-  [-190, 1150, -1], [-190, 316, 1], [500, 1150, 1], [1440, 1880, 1], [2270, 2946, -1], [3230, 4100, -1], [2270, 4100, 1],
+  [-190, 1150, -1], [-190, 316, 1], [500, 1150, 1], [1620, 1880, 1], [2270, 2946, -1], [3230, 4100, -1], [2270, 4100, 1],
 ]
 
 function furnish(site: Site): void {
@@ -83,6 +87,7 @@ function furnish(site: Site): void {
     [1800, -1], [1800, 1], [1840, -1], [1840, 1], [1880, -1], [1880, 1], [2270, -1], [2270, 1], [2440, 1], [2640, 1], [2780, -1], [2780, 1], [3340, -1], [3340, 1], [3520, 1],
     [3700, -1], [3840, -1], [3840, 1], [3880, -1], [3880, 1],
   ])
+  slagHill(site, SLAG_HILL.from, SLAG_HILL.to, SLAG_HILL.side, new Rng(1480))
   buildFoundry(site)
   areaGates(site, 'tollThunderhead', 'tollNeon')
   gantry(site, 95, [{ id: 'rustworks', x: -2.6, width: 9 }, { id: 'route', x: 5.4, width: 2.5 }], 0.7)
@@ -96,15 +101,15 @@ export const rustworks: Scenery = {
   moods: [{ s: 0, mood: 'forge' }],
   lights: {
     street: [0.62, 0.95, 1.1],
-    cables: [1, 0.5, 0.18],
-    cablePaint: [WARM_LAMP],
+    bridge: [0.62, 0.95, 1.1],
     strips: { day: [1, 0.2, 0.05], storm: [1, 0.24, 0.06], dark: [1, 0.24, 0.06], late: [1, 0.24, 0.06], turn: [0, 1] },
   },
   hall: FOUNDRY_LIGHT,
+  bridges: [trussBridge],
   city: {
     seed: 1887,
     architect: MILL_TOWN,
-    reserved: LANDMARKS,
+    reserved: [...LANDMARKS, { s: (SLAG_HILL.from + SLAG_HILL.to) / 2, x: SLAG_HILL.side * 56, radius: 96 }],
     districts: [{ until: Infinity, chance: 0.5, low: 0, high: 60 }],
     setback: 44,
     depth: 260,

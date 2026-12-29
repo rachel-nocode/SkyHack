@@ -20,7 +20,7 @@ type Profile = Array<[radius: number, height: number]>
  */
 export class Mill {
   private readonly site: Site
-  private readonly m: Modeler
+  readonly m: Modeler
 
   constructor(site: Site, m: Modeler) {
     this.site = site

@@ -13,7 +13,7 @@ import type { Site } from './site'
 /** The hall where the gang melts down what it steals. The road runs between two rivers of steel. */
 
 /** Light from both sides and from below, off everything that glows. */
-export const FOUNDRY_LIGHT: HallLight = { gap: 28, height: 9, aside: 11, power: 1100, tone: [1, 0.5, 0.17], glow: [1, 0.4, 0.13], lift: -0.22 }
+export const FOUNDRY_LIGHT: HallLight = { gap: 28, height: 9, aside: 11, power: 1100, tone: [1, 0.5, 0.17], glow: [0.6, 0.23, 0.075], lift: -0.3 }
 
 const EDGE = ROAD_HALF_WIDTH
 const FLOOR = -1.6
@@ -41,9 +41,9 @@ const SHELL: SweepPart[] = [
     { surface: [MILL.soot, 0.7, 0, 0], outline: [[EDGE + 0.6, FLOOR], [RIVER.from - 0.6, FLOOR]] },
     { surface: [MILL.soot, 0.7, 0, 0], outline: [[RIVER.to + 0.6, FLOOR], [WALL, FLOOR]] },
     { surface: [MILL.rust, 0.85, 0, 0], outline: [[WALL, FLOOR], [WALL, EAVES]] },
-    // Brick banks on both sides of the river.
-    { surface: [MILL.oxide, 0.95, 0, 0], outline: [[RIVER.from - 0.6, FLOOR], [RIVER.from - 0.6, RIVER.high + 0.35], [RIVER.from, RIVER.high + 0.35], [RIVER.from, RIVER.high]] },
-    { surface: [MILL.oxide, 0.95, 0, 0], outline: [[RIVER.to, RIVER.high], [RIVER.to, RIVER.high + 0.35], [RIVER.to + 0.6, RIVER.high + 0.35], [RIVER.to + 0.6, FLOOR]] },
+    // Brick banks on both sides of the river. The one behind it is higher, and catches the glow.
+    { surface: [MILL.iron, 0.95, 0, 0], outline: [[RIVER.from - 0.6, FLOOR], [RIVER.from - 0.6, RIVER.high + 0.1], [RIVER.from, RIVER.high + 0.1], [RIVER.from, RIVER.high - 0.1]] },
+    { surface: [MILL.rust, 0.95, 0, 0], outline: [[RIVER.to, RIVER.high - 0.1], [RIVER.to, RIVER.high + 1.5], [RIVER.to + 0.6, RIVER.high + 1.5], [RIVER.to + 0.6, FLOOR]] },
     // The rail that the cranes run on.
     { surface: [MILL.hazard, 0.6, 0.2, 0], outline: [[COLUMN - 1.5, 16.6], [COLUMN - 1.5, 15.2], [COLUMN - 0.2, 15.2]].reverse() as Array<[number, number]> },
   ] satisfies SweepPart[]).flatMap(mirrored),
@@ -107,8 +107,8 @@ function converter(site: Site, s: number, side: 1 | -1, rng: Rng): void {
   site.sparks.spray(spot(landing, RIVER.high + 0.2), v(0, 7.5, 0), 4.2, 56, rng)
   site.sparks.spray(spot(lip.x, lip.h), v(0, 4, 0), 2.6, 16, rng)
   site.fire.rise(spot(lip.x + 0.4, lip.h + 0.6), { width: 3.4, height: 12, spread: 1.5, drift: 0 })
-  site.halos.shine(spot(lip.x, lip.h), 14, [0.9, 0.34, 0.08], 1)
-  site.halos.shine(spot(landing, RIVER.high + 1), 10, [0.9, 0.36, 0.09], 1)
+  site.halos.shine(spot(lip.x, lip.h), 9, [0.5, 0.18, 0.04], 1)
+  site.halos.shine(spot(landing, RIVER.high + 1), 8, [0.5, 0.19, 0.045], 1)
 }
 
 /** Fresh ingots in rows, white hot at one end of the stack and nearly dark at the other. */
@@ -185,7 +185,6 @@ export function buildFoundry(site: Site): void {
 
   const bank = (x: number) => Array.from({ length: Math.ceil(length / 6) + 1 }, (_, i) => roadPoint(Math.min(hall.from + i * 6, hall.to), x, RIVER.high))
   for (const side of [-1, 1]) site.molten.river(bank(side * RIVER.from), bank(side * RIVER.to), -5)
-  for (let d = 14; d < length; d += 28) for (const side of [-1, 1]) site.halos.shine(roadPoint(hall.from + d, side * 12.7, 1.6), 12, [0.42, 0.14, 0.03], 0.6)
 
   // Something burns between all of the ribs: converters, ingots, and doors into bigger fires.
   for (let i = 0; i * 24 + 24 < length; i += 1) {
@@ -199,7 +198,7 @@ export function buildFoundry(site: Site): void {
         m.paint(MILL.hot, 0.5, 0, 3.6).move(at * (WALL - 1.25), 3.6, 0, () => m.box(0.12, 9, 6.4))
       }
     }), foundry)
-    site.halos.shine(roadPoint(s, -side * 20, 3), 13, [0.5, 0.17, 0.035], 0.3)
+    site.halos.shine(roadPoint(s, -side * 20, 3), 9, [0.2, 0.065, 0.013], 0.3)
   }
   for (const [d, x] of [[72, 0], [170, -5.5], [262, 5]]) crane(site, hall.from + d, x)
 

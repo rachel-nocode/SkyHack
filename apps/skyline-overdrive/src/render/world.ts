@@ -119,7 +119,7 @@ export class World {
     const roof = presence(halls, s, 6)
     const dark = darkness()
     uRoof.value = roof
-    uLampTone.value.setRGB(...lights.street).lerp(TONE.setRGB(...lights.cables), presence(bridges, s, 20))
+    uLampTone.value.setRGB(...lights.street).lerp(TONE.setRGB(...lights.bridge), presence(bridges, s, 20))
     const place = (lamp: THREE.Vector4, at: number, x: number, h: number, gap: number, power: number) => {
       const point = roadPoint(at, x, h, this.scratch)
       lamp.set(point.x, point.y, point.z, power * clamp01(4 - (Math.abs(at - s) / gap) * 4))

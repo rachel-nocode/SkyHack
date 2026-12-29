@@ -1,3 +1,4 @@
+import { cableBridge } from './bridges'
 import { COOL_LAMP, WARM_LAMP } from './paint'
 import type { Scenery } from './scenery'
 import { billboards, gantry } from './signposts'
@@ -8,10 +9,10 @@ export const dawn: Scenery = {
   moods: [{ s: 0, mood: 'night' }, { s: 1300, mood: 'night' }, { s: 3600, mood: 'golden' }],
   lights: {
     street: [0.72, 0.84, 1],
-    cables: [1, 0.8, 0.52],
-    cablePaint: [COOL_LAMP, COOL_LAMP, WARM_LAMP, WARM_LAMP],
+    bridge: [1, 0.8, 0.52],
     strips: { day: [1, 0.66, 0.3], storm: [1, 0.66, 0.3], dark: [0.24, 0.62, 1], late: [1, 0.6, 0.34], turn: [1800, 3200] },
   },
+  bridges: [cableBridge(COOL_LAMP), cableBridge(COOL_LAMP), cableBridge(WARM_LAMP), cableBridge(WARM_LAMP)],
   city: {
     seed: 612,
     districts: [{ until: 1100, chance: 0.5, low: -20, high: 60 }, { until: Infinity, chance: 0.14, low: -24, high: 20 }],

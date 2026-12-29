@@ -20,9 +20,9 @@ export const MOST_BRIDGES = 4
 export const ground = {
   /** From where to where the road runs through a building. */
   uHall: { value: new THREE.Vector2() },
-  uCabled: { value: Array.from({ length: MOST_BRIDGES }, () => new THREE.Vector2()) },
+  uBridges: { value: Array.from({ length: MOST_BRIDGES }, () => new THREE.Vector2()) },
   uStreet: { value: new THREE.Color() },
-  uCableTone: { value: new THREE.Color() },
+  uBridge: { value: new THREE.Color() },
   /** The light strips by day, in a storm, in the dark, and what they turn into along the last part of the road. */
   uStripDay: { value: new THREE.Color() },
   uStripStorm: { value: new THREE.Color() },
@@ -101,15 +101,15 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         vec3 alongRoad;
 
         uniform vec2 uHall;
-        uniform vec2 uCabled[BRIDGES];
+        uniform vec2 uBridges[BRIDGES];
         uniform vec3 uStreet;
-        uniform vec3 uCableTone;
+        uniform vec3 uBridge;
         /** 1 under the roof of the hall, 0 under the sky. */
         float roofed(float s) { return smoothstep(uHall.x - 2.0, uHall.x + 10.0, s) * smoothstep(uHall.y + 2.0, uHall.y - 10.0, s); }
         /** 1 on a bridge, where glowing cables take over from the street lamps. */
-        float cabled(float s) {
+        float bridged(float s) {
           float on = 0.0;
-          for (int i = 0; i < BRIDGES; i++) on = max(on, smoothstep(uCabled[i].x - 10.0, uCabled[i].x + 30.0, s) * smoothstep(uCabled[i].y + 10.0, uCabled[i].y - 30.0, s));
+          for (int i = 0; i < BRIDGES; i++) on = max(on, smoothstep(uBridges[i].x - 10.0, uBridges[i].x + 30.0, s) * smoothstep(uBridges[i].y + 10.0, uBridges[i].y - 30.0, s));
           return on;
         }
 
@@ -148,7 +148,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
               light += gloss * min(alpha2 / (3.1416 * d * d), 60.0) * 1.7 * smoothstep(0.03, 0.3, toLamp.y) / (1.0 + reach * 0.004);
             }
           }
-          light *= mix(uStreet, uCableTone, cabled(vRoad.y));
+          light *= mix(uStreet, uBridge, bridged(vRoad.y));
           vec3 bounce = reflect(-toEye, n);
           for (int side = -1; side <= 1; side += 2) {
             float wall = float(side) * STRIP_X;
@@ -242,7 +242,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
           vec3 toEye = normalize(cameraPosition - vWorld);
           vec3 eye = vec3(dot(toEye, acrossRoad), dot(toEye, deckUp), dot(toEye, alongRoad));
           if (indoors > 0.0) totalEmissiveRadiance += hallLights(eye, diffuseColor.rgb) * indoors;
-          else totalEmissiveRadiance += roadLights(eye, diffuseColor.rgb, roughnessFactor);
+          if (indoors < 1.0) totalEmissiveRadiance += roadLights(eye, diffuseColor.rgb, roughnessFactor) * (1.0 - indoors);
         }
       `)
       .replace('#include <aomap_fragment>', /* glsl */ `

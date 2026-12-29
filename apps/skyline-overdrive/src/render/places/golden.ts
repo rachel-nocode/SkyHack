@@ -1,4 +1,5 @@
 import { ATRIUM_LIGHT, buildAtrium } from './atrium'
+import { cableBridge } from './bridges'
 import { WARM_LAMP } from './paint'
 import type { Scenery } from './scenery'
 import { billboards, gantry } from './signposts'
@@ -9,10 +10,10 @@ export const golden: Scenery = {
   moods: [{ s: 0, mood: 'golden' }],
   lights: {
     street: [1, 0.68, 0.36],
-    cables: [1, 0.72, 0.4],
-    cablePaint: [WARM_LAMP],
+    bridge: [1, 0.72, 0.4],
     strips: { day: [1, 0.46, 0.14], storm: [1, 0.62, 0.2], dark: [1, 0.46, 0.14], late: [1, 0.46, 0.14], turn: [0, 1] },
   },
+  bridges: [cableBridge(WARM_LAMP)],
   hall: ATRIUM_LIGHT,
   city: {
     seed: 4711,

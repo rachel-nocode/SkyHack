@@ -1,5 +1,6 @@
 import type { MoodStop } from '../atmosphere'
 import type { AirshipRoute } from './airships'
+import type { BridgeStyle } from './bridges'
 import type { CityPlan } from './city'
 import type { Site } from './site'
 
@@ -9,9 +10,8 @@ export type Tone = readonly [red: number, green: number, blue: number]
 /** How a road lights itself. */
 export interface RoadLights {
   street: Tone
-  /** Bridges have no street lamps. This is what their glowing cables throw on the road, and the paint each bridge has on them. */
-  cables: Tone
-  cablePaint: readonly number[]
+  /** Bridges have no street lamps. This is what they throw on the road themselves. */
+  bridge: Tone
   /** The light strips on the barriers, by day, in a storm and in the dark. The last one takes over further along. */
   strips: { day: Tone; storm: Tone; dark: Tone; late: Tone; turn: readonly [from: number, to: number] }
 }
@@ -37,6 +37,8 @@ export interface Scenery {
   moods: readonly MoodStop[]
   lights: RoadLights
   hall?: HallLight
+  /** What its bridges look like. A road with more bridges than this starts over. */
+  bridges: readonly BridgeStyle[]
   city: CityPlan
   airships: readonly AirshipRoute[]
   /** Puts up everything that only this road has. */

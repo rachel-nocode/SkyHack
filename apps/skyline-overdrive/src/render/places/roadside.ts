@@ -5,9 +5,10 @@ import { air, AIR_UNIFORMS } from '../atmosphere'
 import { ADD_LIGHT } from '../materials'
 import { Modeler } from '../modeling'
 import { roadMatrix, roadPoint, type Placement } from '../ribbon'
-import { AMBER, CONCRETE, DARK_STEEL, RED, STEEL, WARM_LAMP, WHITE } from './paint'
+import { AMBER, CONCRETE, DARK_STEEL, RED, STEEL, TINTED, WHITE } from './paint'
 import { RAIL } from './road'
 import { FIRST_LAMP, ground, LAMP_GAP } from './road-surfaces'
+import type { Tone } from './scenery'
 import type { Site } from './site'
 
 /** What every road has standing beside it: lamps, piers, arrows on the bends, ramps, and the ends of a broken bridge. */
@@ -26,7 +27,7 @@ function lampModel(): THREE.BufferGeometry {
   const mast = [v(0, 0, 0), v(0, 3, 0), v(-0.05, 6, 0), v(-0.4, 7.7, 0), v(-1.2, 8.6, 0), v(-2.5, 8.95, 0), v(-3.9, 9, 0)]
   m.paint(STEEL, 0.45, 0.35).tube(mast, [0.11, 0.1, 0.09, 0.08, 0.07, 0.06, 0.05], 8)
   m.paint(STEEL, 0.35, 0.9).move(-3.2, 8.97, 0, () => m.box(2.4, 0.09, 0.36))
-  m.paint(WARM_LAMP, 0.4, 0, 7).move(-3.2, 8.9, 0, () => m.box(2.2, 0.05, 0.26))
+  m.paint(TINTED, 0.4, 0, 7).move(-3.2, 8.9, 0, () => m.box(2.2, 0.05, 0.26))
   return m.build()
 }
 
@@ -66,14 +67,15 @@ export function lampConeMaterial(): THREE.Material {
   })
 }
 
-/** Both rows of street lamps. */
-function lamps(site: Site): void {
+/** Both rows of street lamps. The lamps themselves are a paler shade of the light they give. */
+function lamps(site: Site, street: Tone): void {
   const { track, surfaces: { structure, lampCone } } = site
   const placements: Placement[] = []
+  const tint = new THREE.Color(...street).lerp(new THREE.Color(1, 1, 1), 0.5)
   for (let s = FIRST_LAMP; s < track.end - 100; s += LAMP_GAP) {
     if (!lampStands(site, s)) continue
-    placements.push({ s, matrix: roadMatrix(s, EDGE + 0.42, 0.5) })
-    placements.push({ s, matrix: roadMatrix(s, -EDGE - 0.42, 0.5).multiply(FLIP) })
+    placements.push({ s, tint, matrix: roadMatrix(s, EDGE + 0.42, 0.5) })
+    placements.push({ s, tint, matrix: roadMatrix(s, -EDGE - 0.42, 0.5).multiply(FLIP) })
   }
   const shape = new THREE.ConeGeometry(4.6, 8.8, 20, 1, true).translate(-3.2, 4.4, 0)
   // The cone's own coordinates run from 0 at the ground to 1 at the tip. Flip so 0 is the lamp.
@@ -187,9 +189,9 @@ function brokenEdge(m: Modeler, s: number, away: 1 | -1, lift: number, rng: Rng)
   })
 }
 
-export function buildRoadside(site: Site): void {
+export function buildRoadside(site: Site, street: Tone): void {
   const { gaps, ramps } = site.track.course
-  lamps(site)
+  lamps(site, street)
   railPosts(site)
   piers(site)
   chevrons(site)

@@ -5,10 +5,13 @@ import { roadMatrix, roadPoint } from '../ribbon'
 import { COOL_LAMP, RED, WHITE } from './paint'
 import type { Site } from './site'
 
-/** Cable-stayed bridges, wherever the course has one. */
+/** Bridges that hang from tall towers by glowing cables. */
 
 const EDGE = ROAD_HALF_WIDTH
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
+/** Puts up everything that carries one bridge. The road itself is already there. */
+export type BridgeStyle = (site: Site, bridge: Span) => void
+
 /** Metres from the end of a bridge to its nearest tower. */
 const PYLON_GAP = 62
 
@@ -54,10 +57,8 @@ function cables(m: Modeler, { from, to }: Span, step: number, lamp: number): voi
   }
 }
 
-/** `lamps` says which paint the cables of each bridge glow with. */
-export function buildBridges(site: Site, lamps: readonly number[]): void {
-  site.track.course.bridges.forEach((bridge, i) => {
-    site.piece((m) => pylons(m, bridge), { cast: true })
-    site.piece((m) => cables(m, bridge, site.quality.cableStep, lamps[i % lamps.length]), { receive: false })
-  })
+/** `lamp` is the paint that the cables glow with. */
+export const cableBridge = (lamp: number): BridgeStyle => (site, bridge) => {
+  site.piece((m) => pylons(m, bridge), { cast: true })
+  site.piece((m) => cables(m, bridge, site.quality.cableStep, lamp), { receive: false })
 }

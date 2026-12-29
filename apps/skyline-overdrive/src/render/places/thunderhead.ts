@@ -1,3 +1,4 @@
+import { cableBridge } from './bridges'
 import { COOL_LAMP } from './paint'
 import type { Scenery } from './scenery'
 import { billboards, gantry } from './signposts'
@@ -8,10 +9,10 @@ export const thunderhead: Scenery = {
   moods: [{ s: 0, mood: 'storm' }],
   lights: {
     street: [1, 0.68, 0.36],
-    cables: [0.42, 0.82, 1],
-    cablePaint: [COOL_LAMP],
+    bridge: [0.42, 0.82, 1],
     strips: { day: [1, 0.62, 0.2], storm: [1, 0.62, 0.2], dark: [1, 0.62, 0.2], late: [1, 0.62, 0.2], turn: [0, 1] },
   },
+  bridges: [cableBridge(COOL_LAMP)],
   city: {
     seed: 909,
     districts: [{ until: 1500, chance: 0.55, low: 0, high: 90 }, { until: 2500, chance: 0.25, low: 0, high: 60 }, { until: Infinity, chance: 0.6, low: 0, high: 90 }],

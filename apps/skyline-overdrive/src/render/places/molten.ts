@@ -40,6 +40,9 @@ void main() {
 export const moltenMaterial = (): THREE.Material =>
   new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: air, side: THREE.DoubleSide, toneMapped: false })
 
+/** How much slower the pattern changes along a stream than along a river. */
+const THREAD = 0.3
+
 export class Molten {
   private readonly positions: number[] = []
   private readonly spots: number[] = []
@@ -63,15 +66,16 @@ export class Molten {
       const r = radius(i / (path.length - 1))
       return point.clone().add(new THREE.Vector3(Math.cos(angle) * r, 0, Math.sin(angle) * r))
     }))
-    this.sheet(rows, () => 0, speed, radius(0))
+    // Falling metal has no banks to cool on, and is drawn out into long threads.
+    this.sheet(rows, (t) => Math.abs(t - 0.5) * 0.8, speed * THREAD, 9, THREAD)
   }
 
-  private sheet(rows: THREE.Vector3[][], across: (t: number) => number, speed: number, reach: number): void {
+  private sheet(rows: THREE.Vector3[][], across: (t: number) => number, speed: number, reach: number, stretch = 1): void {
     const width = rows[0].length
     const base = this.positions.length / 3
     let along = base * 0.37
     rows.forEach((row, i) => {
-      if (i > 0) along += row[0].distanceTo(rows[i - 1][0])
+      if (i > 0) along += row[0].distanceTo(rows[i - 1][0]) * stretch
       row.forEach((point, j) => {
         this.positions.push(point.x, point.y, point.z)
         this.spots.push(across(j / (width - 1)), along)

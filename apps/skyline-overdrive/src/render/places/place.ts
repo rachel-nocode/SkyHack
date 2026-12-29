@@ -3,7 +3,6 @@ import type { Track } from '../../sim/track'
 import { air } from '../atmosphere'
 import type { Quality } from '../quality'
 import { launchAirships } from './airships'
-import { buildBridges } from './bridges'
 import { buildCity } from './city'
 import { buildRoad } from './road'
 import { ground, MOST_BRIDGES } from './road-surfaces'
@@ -16,17 +15,17 @@ import type { Surfaces } from './surfaces'
 const NOWHERE = { from: 1e6, to: 1e6 + 100 }
 
 /** Tells the road surface where its lamps are, and which colours they have. */
-function lightRoad({ course }: Track, { lights: { street, cables, strips }, hall: lamps }: Scenery): void {
+function lightRoad({ course }: Track, { lights: { street, bridge, strips }, hall: lamps }: Scenery): void {
   const [hall = NOWHERE] = course.halls
   ground.uHall.value.set(hall.from, hall.to)
   if (lamps) air.uRoofGlow.value.set(...lamps.glow, lamps.lift)
-  ground.uCabled.value.forEach((span, i) => {
+  ground.uBridges.value.forEach((span, i) => {
     const { from, to } = course.bridges[i] ?? NOWHERE
     span.set(from, to)
   })
   const paint = (target: { value: THREE.Color }, tone: Tone) => target.value.fromArray([...tone])
   paint(ground.uStreet, street)
-  paint(ground.uCableTone, cables)
+  paint(ground.uBridge, bridge)
   paint(ground.uStripDay, strips.day)
   paint(ground.uStripStorm, strips.storm)
   paint(ground.uStripDark, strips.dark)
@@ -48,8 +47,8 @@ export class Place {
     lightRoad(track, scenery)
     buildRoad(site)
     buildCity(site, scenery.city)
-    buildRoadside(site)
-    buildBridges(site, scenery.lights.cablePaint)
+    buildRoadside(site, scenery.lights.street)
+    track.course.bridges.forEach((bridge, i) => scenery.bridges[i % scenery.bridges.length](site, bridge))
     scenery.furnish(site)
     launchAirships(site, scenery.airships)
     site.finish()

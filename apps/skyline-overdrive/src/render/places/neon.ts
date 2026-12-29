@@ -1,3 +1,4 @@
+import { cableBridge } from './bridges'
 import { COOL_LAMP } from './paint'
 import type { Scenery } from './scenery'
 import { billboards, gantry } from './signposts'
@@ -8,10 +9,10 @@ export const neon: Scenery = {
   moods: [{ s: 0, mood: 'night' }],
   lights: {
     street: [1, 0.42, 0.72],
-    cables: [0.42, 0.82, 1],
-    cablePaint: [COOL_LAMP],
+    bridge: [0.42, 0.82, 1],
     strips: { day: [1, 0.14, 0.5], storm: [1, 0.14, 0.5], dark: [1, 0.12, 0.52], late: [0.1, 0.66, 1], turn: [1800, 2300] },
   },
+  bridges: [cableBridge(COOL_LAMP)],
   city: {
     seed: 80,
     districts: [{ until: 1780, chance: 1, low: 30, high: 120 }, { until: 1960, chance: 0.2, low: 0, high: 40 }, { until: Infinity, chance: 1, low: 30, high: 140 }],
