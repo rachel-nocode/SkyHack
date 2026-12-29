@@ -9,7 +9,6 @@ export const POINTS = {
   hit: 60,
   heavy: 120,
   counter: 300,
-  barrierBonus: 500,
   trafficBonus: 700,
   edgeBonus: 400,
   nearMiss: 150,
