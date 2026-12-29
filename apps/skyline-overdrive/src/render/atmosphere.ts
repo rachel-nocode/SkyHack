@@ -39,7 +39,7 @@ export interface Mood {
 
 /** The painted skies. More than one mood can share the same clouds, lit in another way. */
 export type CloudSheet = 'golden' | 'storm' | 'night'
-export type MoodId = 'golden' | 'storm' | 'night' | 'forge' | 'neon'
+export type MoodId = 'golden' | 'storm' | 'night' | 'forge' | 'neon' | 'early' | 'dawn'
 
 /** Nothing is ever drawn further away than this, in metres. */
 export const FURTHEST = 4200
@@ -76,6 +76,20 @@ export const MOODS: Record<MoodId, Mood> = {
     zenith: '#080614', mid: '#1f1440', horizon: '#48205f', glow: '#b53d8c', glowPower: 1,
     cloudLit: '#7a5cb0', cloudShade: '#1a1236', cloudBase: '#b03579', fog: 0.0036, sight: 1400, ambient: 0.9, exposure: 1.15,
     storm: 0, night: 1, wet: 0.74, veil: 0.6, clouds: 'night',
+  },
+  /** The hour before sunrise. The first light is a thin line under the stars. */
+  early: {
+    azimuth: 0.98, elevation: 0.4, key: '#a9bcff', keyPower: 1.7,
+    zenith: '#071133', mid: '#22336f', horizon: '#6c5a8e', glow: '#ff9d62', glowPower: 1.15,
+    cloudLit: '#8f9bd6', cloudShade: '#222c5c', cloudBase: '#8a4f72', fog: 0.00085, sight: FURTHEST, ambient: 0.95, exposure: 1.2,
+    storm: 0, night: 0.9, wet: 0.4, veil: 0.35, clouds: 'night',
+  },
+  /** Sunrise over the clouds: pink and gold down low, clear blue already overhead. */
+  dawn: {
+    azimuth: 0.62, elevation: 0.17, key: '#ffc48a', keyPower: 6,
+    zenith: '#2f69bd', mid: '#b995c8', horizon: '#ee8f86', glow: '#ffc476', glowPower: 1.25,
+    cloudLit: '#ffd2ae', cloudShade: '#7488c8', cloudBase: '#d97f7c', fog: 0.0005, sight: FURTHEST, ambient: 1.6, exposure: 0.98,
+    storm: 0, night: 0, wet: 0.2, veil: 0, clouds: 'golden',
   },
 }
 

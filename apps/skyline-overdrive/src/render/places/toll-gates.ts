@@ -17,9 +17,9 @@ export const DOOR = { width: EDGE * 2 + 1.6, height: 7.8, thick: 1.1, lift: 9.4 
 const TOWER = { x: EDGE + 2.6, wide: 3, deep: 4.2, high: 19.5 } as const
 const HEADER = { low: 8, high: 10.8 } as const
 
-function tower(m: Modeler): void {
+function tower(m: Modeler, body: number): void {
   const { x, wide, deep, high } = TOWER
-  m.paint(DARK_STEEL, 0.55, 0.5).move(x, high / 2 - 4, 0, () => m.box(wide, high + 8, deep))
+  m.paint(body, 0.55, 0.3).move(x, high / 2 - 4, 0, () => m.box(wide, high + 8, deep))
   // Heavy buttresses make it read as something that was built to stop trucks.
   m.paint(CONCRETE, 0.85, 0).move(x + 0.5, 0.2, 0, () => m.box(wide + 1.6, 5.4, deep + 1.8))
   m.paint(STEEL, 0.45, 0.7)
@@ -33,13 +33,13 @@ function tower(m: Modeler): void {
   m.paint(RED, 0.4, 0, 7).move(x, high + 0.7, 0, () => m.ball(0.5, 8, 12))
 }
 
-function frame(m: Modeler): void {
-  m.mirror(() => tower(m))
+function frame(m: Modeler, body: number): void {
+  m.mirror(() => tower(m, body))
   const reach = TOWER.x * 2 - TOWER.wide
   const middle = (HEADER.low + HEADER.high) / 2
   // The door slides between two beams, so there is one on each side of it.
   for (const side of [-1, 1]) {
-    m.paint(DARK_STEEL, 0.5, 0.6).move(0, middle, side * 1.5, () => m.box(reach, HEADER.high - HEADER.low, 0.9))
+    m.paint(body, 0.5, 0.3).move(0, middle, side * 1.5, () => m.box(reach, HEADER.high - HEADER.low, 0.9))
     m.paint(WARM_LAMP, 0.4, 0, 3.4)
     for (const x of [-6, -2, 2, 6]) m.move(x, HEADER.low - 0.08, side * 1.5, () => m.box(2.2, 0.1, 0.5))
   }
@@ -48,10 +48,10 @@ function frame(m: Modeler): void {
   for (const x of [-5, 5]) m.place([x, TOWER.high + 1, 0], [0, 0, 0], () => m.spin([[0.001, -0.9], [0.95, -0.9], [0.95, 0.9], [0.001, 0.9]], 20))
 }
 
-/** `ahead` is what riders read on their way in, and `behind` what can be read from the other side. */
-export function tollGate(site: Site, s: number, ahead: SignId, behind?: SignId): void {
+/** `ahead` is what riders read on their way in, and `behind` what can be read from the other side. `body` is the paint. */
+export function tollGate(site: Site, s: number, ahead: SignId, behind?: SignId, body = DARK_STEEL): void {
   const matrix = roadMatrix(s, 0, 0, undefined, true)
-  site.piece((m) => m.at(matrix, () => frame(m)), { cast: true })
+  site.piece((m) => m.at(matrix, () => frame(m, body)), { cast: true })
   const face = (id: SignId, turn: number) => site.signs.add(
     id, matrix.clone().multiply(new THREE.Matrix4().makeRotationY(turn)).multiply(new THREE.Matrix4().makeTranslation(0, 9.45, 2)), 16.4, 1.2,
   )
@@ -60,7 +60,7 @@ export function tollGate(site: Site, s: number, ahead: SignId, behind?: SignId):
 }
 
 /** The gate the player came through, and the one that ends the area. */
-export function areaGates(site: Site, before: SignId, after: SignId): void {
+export function areaGates(site: Site, before: SignId, after: SignId, last?: number): void {
   tollGate(site, ENTRY, before, before)
-  tollGate(site, site.track.course.length, after)
+  tollGate(site, site.track.course.length, after, undefined, last)
 }

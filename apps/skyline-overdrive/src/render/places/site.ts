@@ -3,6 +3,7 @@ import type { Span, Track } from '../../sim/track'
 import { Modeler } from '../modeling'
 import type { Quality } from '../quality'
 import { RoadCopies, type Placement } from '../ribbon'
+import { Birds } from './birds'
 import { Plumes } from './fumes'
 import { Halos } from './halos'
 import { Molten } from './molten'
@@ -34,6 +35,7 @@ export class Site {
   readonly molten = new Molten()
   readonly sparks = new SparkShowers()
   readonly tubes = new NeonTubes()
+  readonly birds = new Birds()
   /** What the road mirrors. */
   readonly glow: RoadsideGlow
   private readonly geometries = new Set<THREE.BufferGeometry>()
@@ -81,12 +83,13 @@ export class Site {
     this.add(m.build(), material, { cast, receive })
   }
 
-  /** Puts up what was collected along the way: signs, smoke, fire, glow, molten metal, sparks and neon. Comes last. */
+  /** Puts up what was collected along the way: signs, birds, smoke, fire, glow, molten metal, sparks and neon. Comes last. */
   finish(): void {
-    const { signs, smoke, fire, halos, molten, sparks, tubes, glow, surfaces } = this
+    const { signs, birds, smoke, fire, halos, molten, sparks, tubes, glow, surfaces } = this
     glow.finish()
     this.add(signs.build(), surfaces.sign, { receive: true })
     if (molten.count > 0) this.add(molten.build(), surfaces.molten)
+    if (birds.count > 0) this.add(birds.build(), surfaces.bird).frustumCulled = false
     // The furthest back comes first, so whatever is nearer goes over it.
     const floating = [[tubes, surfaces.tube], [smoke, surfaces.smoke], [halos, surfaces.halo], [fire, surfaces.fire], [sparks, surfaces.spark]] as const
     floating.forEach(([cards, material], i) => {

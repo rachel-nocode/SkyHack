@@ -127,6 +127,15 @@ const nameplate = (text: string): Painter => (ctx, w, h) => {
   write(ctx, text, w / 2, h * 0.54, h * 0.9, '#ffe2b0', { align: 'center' })
 }
 
+/** Letters full of light. */
+const beacon = (text: string, tone: string): Painter => (ctx, w, h) => {
+  ctx.fillStyle = '#1a0a0c'
+  ctx.fillRect(0, 0, w, h)
+  ctx.shadowColor = tone
+  ctx.shadowBlur = h * 0.14
+  write(ctx, text, w / 2, h * 0.54, h * 0.82, tone, { align: 'center', maxWidth: w * 0.94 })
+}
+
 const route: Painter = (ctx, w, h) => {
   ctx.fillStyle = CORAL
   ctx.fillRect(0, 0, w, h)
@@ -160,6 +169,7 @@ export const SIGNS = {
   tollNeon: { size: [1800, 220], paint: tollgate('NEON QUARTER') },
   tollDawn: { size: [1800, 220], paint: tollgate('FIRST LIGHT') },
   hospital: { size: [1800, 220], paint: nameplate('FIRST LIGHT HOSPITAL') },
+  emergency: { size: [900, 160], paint: beacon('EMERGENCY', '#ff4a4a') },
   atriumName: { size: [900, 120], paint: nameplate('THE ATRIUM') },
   foundryName: { size: [1100, 120], paint: nameplate('THE FOUNDRY') },
   boardGravity: { size: [668, 254], paint: board(['#0f4c5c', '#1b9aaa'], 'GRAVITY', 'INSURANCE. We cover falls over 1,000 ft') },

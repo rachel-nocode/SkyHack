@@ -109,7 +109,7 @@ export class World {
     place.update(s)
     this.placeLamps(place, s)
     // Street lights and signs come up as the daylight goes.
-    for (const { paint } of [this.surfaces.structure, this.surfaces.mill]) paint.uShine.value = 0.45 + darkness() * 0.75
+    for (const { paint } of [this.surfaces.structure, this.surfaces.mill, this.surfaces.street]) paint.uShine.value = 0.45 + darkness() * 0.75
   }
 
   /** Hands the four lamps around the player to every material, fading each in and out with distance. */

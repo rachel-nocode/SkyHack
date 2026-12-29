@@ -66,7 +66,7 @@ export const cableBridge = (lamp: number): BridgeStyle => (site, bridge) => {
 }
 
 /** Two steel bows, one on each side of the road, with a line of light racing along them. Nothing stands in the way of the sky. */
-export const bowBridge = (hue: NeonHue): BridgeStyle => (site, { from, to }) => {
+export const bowBridge = (hue: NeonHue, lamp = COOL_LAMP): BridgeStyle => (site, { from, to }) => {
   const RISE = 25
   const STEPS = 30
   /** `t` runs from one end of the bow to the other, and `off` is how far to the side of its middle. */
@@ -76,17 +76,16 @@ export const bowBridge = (hue: NeonHue): BridgeStyle => (site, { from, to }) => 
   }
   const along = (side: number, off?: number, up?: number) => Array.from({ length: STEPS + 1 }, (_, i) => bow(side, i / STEPS, off, up))
   site.piece((m) => {
-    for (const side of [-1, 1]) {
-      m.paint(WHITE, 0.5, 0.1).tube(along(side), 0.75, 6)
-      for (const t of Array.from({ length: 13 }, (_, i) => 0.14 + i * 0.06)) {
-        const top = bow(side, t)
-        const foot = roadPoint(lerp(from - 6, to + 6, t), side * (EDGE + 0.62), 0.5)
-        m.paint(COOL_LAMP, 0.5, 0, 1.3).tube([foot, top], 0.06, 5, false)
-      }
-    }
-    m.paint(WHITE, 0.6, 0)
+    m.paint(WHITE, 0.5, 0.1)
+    for (const side of [-1, 1]) m.tube(along(side), 0.75, 6)
     for (const t of [0.38, 0.5, 0.62]) m.tube([bow(-1, t), bow(1, t)], 0.42, 6)
   }, { cast: true })
+  site.piece((m) => {
+    m.paint(lamp, 0.5, 0, 1.3)
+    for (const side of [-1, 1]) {
+      for (let t = 0.14; t < 0.87; t += 0.06) m.tube([roadPoint(lerp(from - 6, to + 6, t), side * (EDGE + 0.62), 0.5), bow(side, t)], 0.06, 5, false)
+    }
+  }, { receive: false })
   for (const side of [-1, 1]) {
     site.tubes.bend(along(side, -0.85), NEON[hue], { radius: 0.14, chase: 1.2 })
     site.tubes.bend(along(side, 0, 0.9), NEON[hue], { radius: 0.12, power: 0.8 })

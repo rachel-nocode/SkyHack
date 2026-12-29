@@ -2,12 +2,15 @@ import type * as THREE from 'three'
 import type { BakedTextures } from '../bake'
 import { createStructureMaterial, type PaintMaterial } from '../materials'
 import { ATRIUM_COLORS } from './atrium'
+import { birdMaterial } from './birds'
 import { facadeMaterial } from './facade'
 import { fireMaterial, smokeMaterial } from './fumes'
 import { haloMaterial } from './halos'
+import { heartMaterial } from './hospital'
 import { hologramMaterial, paintedWing } from './hologram'
 import { millWallMaterial } from './mill-walls'
 import { moltenMaterial } from './molten'
+import { rockMaterial } from './mountains'
 import { tubeMaterial } from './neon-tubes'
 import { MILL_COLORS, STREET_COLORS, STRUCTURE_COLORS } from './paint'
 import type { Painted } from './painted'
@@ -35,12 +38,15 @@ export interface Surfaces extends RoadSurfaces {
   millWalls: THREE.Material
   streetWalls: THREE.Material
   molten: THREE.Material
+  rock: THREE.Material
   smoke: THREE.Material
   fire: THREE.Material
   halo: THREE.Material
   spark: THREE.Material
   tube: THREE.Material
   hologram: THREE.Material
+  bird: THREE.Material
+  heart: THREE.Material
   lampCone: THREE.Material
   sign: THREE.Material
   atlas: SignAtlas
@@ -66,12 +72,15 @@ export function createSurfaces(textures: BakedTextures, anisotropy: number): Sur
     millWalls: millWallMaterial(),
     streetWalls: streetWallMaterial(rooms),
     molten: moltenMaterial(),
+    rock: rockMaterial(textures.concrete),
     smoke: smokeMaterial(),
     fire: fireMaterial(),
     halo: haloMaterial(),
     spark: showerMaterial(),
     tube: tubeMaterial(),
     hologram: hologramMaterial(wing),
+    heart: heartMaterial(),
+    bird: birdMaterial(),
     lampCone: lampConeMaterial(),
     sign: signMaterial(atlas),
     atlas,

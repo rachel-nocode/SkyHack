@@ -12,6 +12,8 @@ export type Facade = readonly [style: number, seed: number, tint: number]
 type Corners = readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
 /** Shop windows inside the hall the road runs through. */
 export const SHOPS = 4
+/** White bands with windows between them, in a building where nearly everyone is awake. */
+export const WARDS = 5
 
 /** Level direction square to the wall between two points, pointing away from `middle`. */
 function facingAway(a: THREE.Vector3, b: THREE.Vector3, middle: THREE.Vector3): THREE.Vector3 {
@@ -142,11 +144,14 @@ export function facadeMaterial(): THREE.Material {
       `)
       .replace('#include <map_fragment>', /* glsl */ `
         int style = int(vFacade.x + 0.5);
+        bool awake = style == WARDS;
+        if (awake) style = 1;
         // Window size, frame thickness and frame colour for four kinds of building, and for shops.
         vec2 bay = style == 0 ? vec2(1.5, 3.3) : style == 1 ? vec2(5.0, 3.3) : style == 2 ? vec2(1.1, 6.6) : style == 3 ? vec2(2.2, 3.3) : vec2(3.3333, 5.2);
         vec2 frameSize = style == 0 ? vec2(0.045, 0.10) : style == 1 ? vec2(0.012, 0.27) : style == 2 ? vec2(0.24, 0.05) : style == 3 ? vec2(0.2, 0.2) : vec2(0.02, 0.06);
         vec3 frameTone = style == 0 ? vec3(0.16, 0.18, 0.21) : style == 1 ? vec3(0.52, 0.48, 0.44) : style == 2 ? vec3(0.30, 0.25, 0.22) : style == 3 ? vec3(0.56, 0.50, 0.45) : vec3(0.12, 0.085, 0.05);
         frameTone *= 0.75 + vFacade.z * 0.5;
+        if (awake) frameTone = vec3(0.78, 0.74, 0.74);
         vec2 cell = vWall / bay;
         vec2 id = floor(cell);
         vec2 local = fract(cell);
@@ -157,7 +162,7 @@ export function facadeMaterial(): THREE.Material {
         float glassMask = mix(average, exact, detail);
         float grime = texture2D(uNoise, vWall * vec2(0.021, 0.006)).a;
         diffuseColor.rgb = frameTone * (0.7 + grime * 0.6) * (1.0 - glassMask);
-      `)
+      `.replaceAll('WARDS', String(WARDS)))
       .replace('#include <emissivemap_fragment>', /* glsl */ `
         {
           vec3 toEye = normalize(cameraPosition - vWorld);
@@ -178,8 +183,8 @@ export function facadeMaterial(): THREE.Material {
           vec2 room = vec2(floor(id.x / wide), id.y);
           float chance = pick(room), mood = pick(room + 5.0);
           float floorLit = step(0.62, pick(vec2(7.0, id.y)));
-          float roomLit = shop ? step(0.08, chance) * 0.95 : step(mix(0.88, 0.46, floorLit), chance) * (0.55 + 0.45 * step(0.12, pick(id + 2.0)));
-          float dusk = shop ? 1.0 : mix(0.22, 1.0, max(uNight, uStorm * 0.8));
+          float roomLit = shop ? step(0.08, chance) * 0.95 : step(awake ? 0.34 : mix(0.88, 0.46, floorLit), chance) * (0.55 + 0.45 * step(0.12, pick(id + 2.0)));
+          float dusk = shop ? 1.0 : mix(awake ? 0.75 : 0.22, 1.0, max(uNight, uStorm * 0.8));
           vec3 lampTone = mix(vec3(1.0, 0.62, 0.30), vec3(0.72, 0.86, 1.0), step(0.78, pick(room.yx + 11.0)));
           if (shop) lampTone = mix(lampTone, chance < 0.3 ? vec3(1.0, 0.42, 0.34) : vec3(0.42, 0.88, 0.86), step(0.62, mood) * 0.55);
           vec2 size = bay * vec2(wide, 1.0);
