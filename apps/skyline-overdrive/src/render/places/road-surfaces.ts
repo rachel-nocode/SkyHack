@@ -32,17 +32,19 @@ export const ground = {
   uStripTurn: { value: new THREE.Vector2() },
 }
 
-/** Colour of the light strip on the barriers, by distance along the road. */
+/** Colour of the light strip on the barriers, by distance along the road. Its pulses have hard ends, so the road needs them blurred over a few metres. */
 const STRIP_LIGHT = /* glsl */ `
 uniform vec3 uStripDay;
 uniform vec3 uStripStorm;
 uniform vec3 uStripDark;
 uniform vec3 uStripLate;
 uniform vec2 uStripTurn;
-vec3 stripLight(float s) {
+vec3 stripLight(float s, float blur) {
   vec3 dark = mix(uStripDark, uStripLate, smoothstep(uStripTurn.x, uStripTurn.y, s));
   vec3 hue = mix(mix(uStripDay, uStripStorm, uStorm), dark, smoothstep(0.6, 1.0, uNight));
-  float chase = smoothstep(0.55, 1.0, fract(s / 26.0 - uTime * 1.6));
+  float along = fract(s / 26.0 - uTime * 1.6);
+  float soft = clamp(blur / 26.0, 0.01, 0.4);
+  float chase = smoothstep(0.55, 1.0 - soft, along) * smoothstep(0.0, soft, 1.0 - along);
   return hue * mix(0.8, 3.4, max(uNight, uStorm * 0.9)) * (0.55 + chase * 1.1);
 }
 `
@@ -179,9 +181,9 @@ function deckMaterial(textures: BakedTextures, glow: RoadsideGlow): THREE.Materi
             if (t < 0.0 || t > 60.0) continue;
             float h = t * bounce.y - 0.55;
             float spread = 0.07 + t * alpha * 1.3;
-            light += stripLight(vRoad.y + t * bounce.z) * exp(-h * h / (spread * spread)) * gloss * 5.0 * 0.07 / spread;
+            light += stripLight(vRoad.y + t * bounce.z, 1.0 + t * alpha * 9.0) * exp(-h * h / (spread * spread)) * gloss * 5.0 * 0.07 / spread;
             float away = abs(wall - vRoad.x);
-            light += stripLight(vRoad.y) * albedo * 0.10 / (0.35 + away * away);
+            light += stripLight(vRoad.y, 2.0 + away * 2.0) * albedo * 0.10 / (0.35 + away * away);
           }
           return light;
         }
@@ -312,7 +314,7 @@ function stripMaterial(): THREE.ShaderMaterial {
       ${AIR_FUNCTIONS}
       ${STRIP_LIGHT}
       void main() {
-        gl_FragColor = vec4(throughAir(stripLight(vRoad.y), vWorld, cameraPosition), streak(vWorld, cameraPosition));
+        gl_FragColor = vec4(throughAir(stripLight(vRoad.y, 0.0), vWorld, cameraPosition), streak(vWorld, cameraPosition));
       }
     `,
   })

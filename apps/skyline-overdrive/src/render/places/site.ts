@@ -6,6 +6,8 @@ import { RoadCopies, type Placement } from '../ribbon'
 import { Plumes } from './fumes'
 import { Halos } from './halos'
 import { Molten } from './molten'
+import { NeonTubes } from './neon-tubes'
+import type { RoadsideGlow } from './roadside-glow'
 import { SignFaces } from './signs'
 import { SparkShowers } from './spark-showers'
 import type { Surfaces } from './surfaces'
@@ -31,6 +33,9 @@ export class Site {
   readonly halos = new Halos()
   readonly molten = new Molten()
   readonly sparks = new SparkShowers()
+  readonly tubes = new NeonTubes()
+  /** What the road mirrors. */
+  readonly glow: RoadsideGlow
   private readonly geometries = new Set<THREE.BufferGeometry>()
   private readonly updates: Array<(s: number) => void> = []
 
@@ -39,6 +44,7 @@ export class Site {
     this.surfaces = surfaces
     this.quality = quality
     this.signs = new SignFaces(surfaces.atlas)
+    this.glow = surfaces.glow
     this.group.add(this.flying)
   }
 
@@ -75,14 +81,14 @@ export class Site {
     this.add(m.build(), material, { cast, receive })
   }
 
-  /** Puts up what was collected along the way: signs, smoke, fire, glow, molten metal and sparks. Comes last. */
+  /** Puts up what was collected along the way: signs, smoke, fire, glow, molten metal, sparks and neon. Comes last. */
   finish(): void {
-    const { signs, smoke, fire, halos, molten, sparks, surfaces } = this
-    surfaces.glow.finish()
+    const { signs, smoke, fire, halos, molten, sparks, tubes, glow, surfaces } = this
+    glow.finish()
     this.add(signs.build(), surfaces.sign, { receive: true })
     if (molten.count > 0) this.add(molten.build(), surfaces.molten)
     // The furthest back comes first, so whatever is nearer goes over it.
-    const floating = [[smoke, surfaces.smoke], [halos, surfaces.halo], [fire, surfaces.fire], [sparks, surfaces.spark]] as const
+    const floating = [[tubes, surfaces.tube], [smoke, surfaces.smoke], [halos, surfaces.halo], [fire, surfaces.fire], [sparks, surfaces.spark]] as const
     floating.forEach(([cards, material], i) => {
       if (cards.count === 0) return
       const mesh = this.add(cards.build(), material)

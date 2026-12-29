@@ -50,7 +50,7 @@ export function slagHill(site: Site, from: number, to: number, side: Side, rng: 
     stream(site, s, side, tips ? rng.range(1.1, 1.7) : rng.range(0.4, 0.8), rng)
     const top = roadPoint(s, side * (RAILS.x - 5.4), RAILS.h + 0.4)
     millPiece(site, (mill, m) => m.at(roadMatrix(s, side * RAILS.x, RAILS.h, undefined, true).multiply(new THREE.Matrix4().makeRotationY(side === 1 ? 0 : Math.PI)), () => car(mill, tips)))
-    site.surfaces.glow.shine(s, side, tips ? [5, 1.8, 0.4] : [2, 0.7, 0.14], 2.4)
+    site.glow.shine(s, side, tips ? [5, 1.8, 0.4] : [2, 0.7, 0.14], 2.4)
     if (!tips) continue
     const lip = roadPoint(s, side * (RAILS.x - 2.9), RAILS.h + 4.3)
     const path = Array.from({ length: 7 }, (_, i) => lip.clone().lerp(top, i / 6).setY(lip.y + (top.y - lip.y) * (i / 6) ** 2))

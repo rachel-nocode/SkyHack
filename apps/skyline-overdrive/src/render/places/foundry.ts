@@ -104,7 +104,7 @@ function converter(site: Site, s: number, side: 1 | -1, rng: Rng): void {
     return spot(lip.x + (landing - lip.x) * t, lip.h + (RIVER.high - lip.h) * t * t)
   })
   site.molten.pour(path, (t) => 0.62 - t * 0.24, 13)
-  site.surfaces.glow.shine(s, side, [9, 3.6, 0.9], 0.9)
+  site.glow.shine(s, side, [9, 3.6, 0.9], 0.9)
   site.sparks.spray(spot(landing, RIVER.high + 0.2), v(0, 7.5, 0), 4.2, 56, rng)
   site.sparks.spray(spot(lip.x, lip.h), v(0, 4, 0), 2.6, 16, rng)
   site.fire.rise(spot(lip.x + 0.4, lip.h + 0.6), { width: 3.4, height: 12, spread: 1.5, drift: 0 })
@@ -187,7 +187,7 @@ export function buildFoundry(site: Site): void {
   const bank = (x: number) => Array.from({ length: Math.ceil(length / 6) + 1 }, (_, i) => roadPoint(Math.min(hall.from + i * 6, hall.to), x, RIVER.high))
   for (const side of [-1, 1] as const) {
     site.molten.river(bank(side * RIVER.from), bank(side * RIVER.to), -5)
-    for (let d = 0; d < length; d += 5) site.surfaces.glow.shine(hall.from + d, side, [0.9, 0.3, 0.06], 4)
+    for (let d = 0; d < length; d += 5) site.glow.shine(hall.from + d, side, [0.9, 0.3, 0.06], 4)
   }
 
   // Something burns between all of the ribs: converters, ingots, and doors into bigger fires.

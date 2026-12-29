@@ -39,7 +39,7 @@ export interface Mood {
 
 /** The painted skies. More than one mood can share the same clouds, lit in another way. */
 export type CloudSheet = 'golden' | 'storm' | 'night'
-export type MoodId = 'golden' | 'storm' | 'night' | 'forge'
+export type MoodId = 'golden' | 'storm' | 'night' | 'forge' | 'neon'
 
 /** Nothing is ever drawn further away than this, in metres. */
 export const FURTHEST = 4200
@@ -69,6 +69,13 @@ export const MOODS: Record<MoodId, Mood> = {
     zenith: '#120d0f', mid: '#3b1f1c', horizon: '#8a3b22', glow: '#ff8a3c', glowPower: 1.2,
     cloudLit: '#7d5548', cloudShade: '#2b2226', cloudBase: '#ff6d2c', fog: 0.0024, sight: 2600, ambient: 1.1, exposure: 1.12,
     storm: 0, night: 0.9, wet: 0.34, veil: 1, clouds: 'storm',
+  },
+  /** Mist between the houses, in the colours of the signs. It has only just stopped raining. */
+  neon: {
+    azimuth: 0.98, elevation: 0.5, key: '#a99bff', keyPower: 1.5,
+    zenith: '#080614', mid: '#1f1440', horizon: '#48205f', glow: '#b53d8c', glowPower: 1,
+    cloudLit: '#7a5cb0', cloudShade: '#1a1236', cloudBase: '#b03579', fog: 0.0036, sight: 1400, ambient: 0.9, exposure: 1.15,
+    storm: 0, night: 1, wet: 0.74, veil: 0.6, clouds: 'night',
   },
 }
 

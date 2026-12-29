@@ -75,11 +75,35 @@ export class WallBuilder {
   }
 }
 
+/** What every wall with rooms behind it needs: dice that each building rolls for itself, and the rooms. */
+export const WINDOW_KIT = /* glsl */ `
+float pick(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + vFacade.y * 41.7) * 43758.5453); }
+
+/** Where a look through a window ends, in metres from the lower left corner of the room, and in \`w\` on what: 0 the ceiling or floor, 1 a side, 2 the back. */
+vec4 lookInside(vec2 at, vec3 room, vec3 ray) {
+  vec3 way = vec3(abs(ray.x) < 1e-3 ? 1e-3 : ray.x, abs(ray.y) < 1e-3 ? 1e-3 : ray.y, max(ray.z, 1e-3));
+  vec3 far = (step(vec3(0.0), way) * room - vec3(at, 0.0)) / way;
+  float reach = min(far.x, min(far.y, far.z));
+  return vec4(vec3(at, 0.0) + way * reach, reach == far.y ? 0.0 : reach == far.x ? 1.0 : 2.0);
+}
+
+/** A room with a lamp in its ceiling, seen through one spot on its window. Sizes are metres, and z points in. */
+float roomBehind(vec2 at, vec2 size, vec3 ray, float dice) {
+  vec3 room = vec3(size, 5.0 + dice * 3.0);
+  vec4 hit = lookInside(at, room, ray);
+  if (hit.w < 0.5) return hit.y > size.y * 0.5 ? 0.75 + 3.2 * smoothstep(0.18, 0.1, abs(hit.z / room.z - 0.45)) : 0.16;
+  // Shelves and desks stand against the walls.
+  bool back = hit.w > 1.5;
+  float stuff = step(hit.y, 0.5 + 1.5 * fract(sin(floor((back ? hit.x : hit.z) * 1.3) * 37.7 + dice * 91.0) * 4375.5));
+  return mix(0.8 - 0.25 * hit.y / size.y, 0.2, stuff * 0.8) * (back ? 0.9 : 0.6);
+}
+`
+
 /** Glass walls. Each pane leans its own way by a hair, so the sky they mirror breaks up from one to the next. */
 const FACADE = /* glsl */ `
 flat varying vec3 vFacade;
 varying vec2 vWall;
-float pick(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + vFacade.y * 41.7) * 43758.5453); }
+${WINDOW_KIT}
 float pane(float x, float gap, float soft) {
   return smoothstep(gap - soft, gap + soft, x) * smoothstep(gap - soft, gap + soft, 1.0 - x);
 }
@@ -95,21 +119,6 @@ vec3 mirrored(vec3 dir) {
   float skyline = smoothstep(0.36, 0.72, mass) * 0.42;
   vec3 tower = airAlong(vec3(dir.x, 0.0, dir.z)) * 0.42;
   return mix(c, tower, smoothstep(0.015, -0.015, dir.y - skyline) * 0.85);
-}
-
-/** A room with a lamp in its ceiling, seen through one spot on its window. Sizes are metres, and z points in. */
-float roomBehind(vec2 at, vec2 size, vec3 ray, float dice) {
-  vec3 room = vec3(size, 5.0 + dice * 3.0);
-  vec3 way = vec3(abs(ray.x) < 1e-3 ? 1e-3 : ray.x, abs(ray.y) < 1e-3 ? 1e-3 : ray.y, max(ray.z, 1e-3));
-  vec3 far = (step(vec3(0.0), way) * room - vec3(at, 0.0)) / way;
-  float reach = min(far.x, min(far.y, far.z));
-  vec3 hit = vec3(at, 0.0) + way * reach;
-  float deep = hit.z / room.z;
-  if (reach == far.y) return way.y > 0.0 ? 0.75 + 3.2 * smoothstep(0.18, 0.1, abs(deep - 0.45)) : 0.16;
-  // Shelves and desks stand against the walls.
-  float along = reach == far.z ? hit.x : hit.z;
-  float stuff = step(hit.y, 0.5 + 1.5 * fract(sin(floor(along * 1.3) * 37.7 + dice * 91.0) * 4375.5));
-  return mix(0.8 - 0.25 * hit.y / size.y, 0.2, stuff * 0.8) * (reach == far.z ? 0.9 : 0.6);
 }
 `
 

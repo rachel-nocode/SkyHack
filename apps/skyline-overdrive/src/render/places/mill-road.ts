@@ -166,7 +166,7 @@ export function vents(site: Site, spots: ReadonlyArray<readonly [s: number, side
     const at = roadPoint(s, side * (EDGE + 2.2), 2.9)
     site.fire.rise(at, { width: 1.5, height: 6.5, spread: 1.7, drift: 0.8 })
     site.halos.shine(at.clone().add(v(0, 1.6, 0)), 9, [0.55, 0.19, 0.045], 1)
-    site.surfaces.glow.shine(s, side, [9, 3.4, 0.8], 1)
+    site.glow.shine(s, side, [9, 3.4, 0.8], 1)
     return { s, matrix: roadMatrix(s, side * (EDGE + 2.2), 0, undefined, true) }
   }), 500, 20)
 }
@@ -197,7 +197,7 @@ export function ovens(site: Site, from: number, to: number, side: Side, x = 21):
     const matrix = roadMatrix(s, side * x, 0, undefined, true).multiply(new THREE.Matrix4().makeRotationY(side === 1 ? 0 : Math.PI))
     const wideOpen = count % 6 === 2
     ;(wideOpen ? open : closed).push({ s, matrix })
-    site.surfaces.glow.shine(s, side, wideOpen ? [9, 3.2, 0.6] : [1.3, 0.45, 0.08], 1.3)
+    site.glow.shine(s, side, wideOpen ? [9, 3.2, 0.6] : [1.3, 0.45, 0.08], 1.3)
     if (wideOpen) site.halos.shine(roadPoint(s, side * (x - 1.5), 1), 11, FIRELIGHT, 0.8)
     if (count % 5 === 0) site.fire.rise(roadPoint(s, side * (x + 3), 10.3), { width: 1.6, height: 7, spread: 1.6, drift: 1.4 })
     if (count % 9 === 4) site.smoke.rise(roadPoint(s, side * (x + 4), 7), { width: 5, height: 42, spread: 4, drift: 22, power: 0.55 })

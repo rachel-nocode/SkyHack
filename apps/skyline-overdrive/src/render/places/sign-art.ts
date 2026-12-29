@@ -1,4 +1,5 @@
 import { FONT } from '../../font'
+import { NEON_SIGNS } from './neon-art'
 
 /** What is painted on the signs. Lettering uses the same highway typeface as the rest of the interface. */
 
@@ -138,6 +139,7 @@ const route: Painter = (ctx, w, h) => {
 }
 
 export const SIGNS = {
+  ...NEON_SIGNS,
   route: { size: [188, 188], paint: route },
   golden: { size: [660, 188], paint: guide('GOLDEN MILE', 'All lanes. No limits.') },
   atrium: { size: [660, 188], paint: guide('THE ATRIUM', 'Through the building') },

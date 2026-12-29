@@ -5,14 +5,19 @@ import { ATRIUM_COLORS } from './atrium'
 import { facadeMaterial } from './facade'
 import { fireMaterial, smokeMaterial } from './fumes'
 import { haloMaterial } from './halos'
+import { hologramMaterial, paintedWing } from './hologram'
 import { millWallMaterial } from './mill-walls'
 import { moltenMaterial } from './molten'
-import { MILL_COLORS, STRUCTURE_COLORS } from './paint'
+import { tubeMaterial } from './neon-tubes'
+import { MILL_COLORS, STREET_COLORS, STRUCTURE_COLORS } from './paint'
+import type { Painted } from './painted'
 import { createRoadSurfaces, type RoadSurfaces } from './road-surfaces'
+import { paintedRooms } from './room-art'
 import { RoadsideGlow } from './roadside-glow'
 import { lampConeMaterial } from './roadside'
 import { SignAtlas, signMaterial } from './signs'
 import { showerMaterial } from './spark-showers'
+import { streetWallMaterial } from './street-walls'
 
 /**
  * The materials that every place is built from. They are made once and kept, so riding on
@@ -25,21 +30,30 @@ export interface Surfaces extends RoadSurfaces {
   /** Rusty steel, out in the open and inside the foundry. */
   mill: PaintMaterial
   foundry: PaintMaterial
+  street: PaintMaterial
   facade: THREE.Material
   millWalls: THREE.Material
+  streetWalls: THREE.Material
   molten: THREE.Material
   smoke: THREE.Material
   fire: THREE.Material
   halo: THREE.Material
   spark: THREE.Material
+  tube: THREE.Material
+  hologram: THREE.Material
   lampCone: THREE.Material
   sign: THREE.Material
   atlas: SignAtlas
+  /** Pictures for the windows and screens of the narrow streets, and for the moth that hangs over them. */
+  rooms: Painted
+  wing: Painted
   glow: RoadsideGlow
 }
 
 export function createSurfaces(textures: BakedTextures, anisotropy: number): Surfaces {
   const atlas = new SignAtlas(anisotropy)
+  const rooms = paintedRooms()
+  const wing = paintedWing()
   const glow = new RoadsideGlow()
   return {
     ...createRoadSurfaces(textures, glow),
@@ -47,16 +61,22 @@ export function createSurfaces(textures: BakedTextures, anisotropy: number): Sur
     atrium: createStructureMaterial(ATRIUM_COLORS, textures.concrete, { indoors: true }),
     mill: createStructureMaterial(MILL_COLORS, textures.concrete, { rusty: true }),
     foundry: createStructureMaterial(MILL_COLORS, textures.concrete, { indoors: true, rusty: true }),
+    street: createStructureMaterial(STREET_COLORS, textures.concrete),
     facade: facadeMaterial(),
     millWalls: millWallMaterial(),
+    streetWalls: streetWallMaterial(rooms),
     molten: moltenMaterial(),
     smoke: smokeMaterial(),
     fire: fireMaterial(),
     halo: haloMaterial(),
     spark: showerMaterial(),
+    tube: tubeMaterial(),
+    hologram: hologramMaterial(wing),
     lampCone: lampConeMaterial(),
     sign: signMaterial(atlas),
     atlas,
+    rooms,
+    wing,
     glow,
   }
 }
