@@ -12,8 +12,10 @@ export type Facade = readonly [style: number, seed: number, tint: number]
 type Corners = readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
 /** Shop windows inside the hall the road runs through. */
 export const SHOPS = 4
-/** White bands with windows between them, in a building where nearly everyone is awake. */
+/** Tall windows between white fins, in a building where nearly everyone is awake. */
 export const WARDS = 5
+/** From one fin to the next, in metres. */
+export const WARD_BAY = 2.8
 
 /** Level direction square to the wall between two points, pointing away from `middle`. */
 function facingAway(a: THREE.Vector3, b: THREE.Vector3, middle: THREE.Vector3): THREE.Vector3 {
@@ -28,15 +30,15 @@ export class WallBuilder {
   private readonly facades: number[] = []
   private readonly index: number[] = []
 
-  /** Walls between two matching outlines. Corners stay sharp unless `smooth`. */
-  storey(lower: THREE.Vector3[], upper: THREE.Vector3[], facade: Facade, smooth: boolean): void {
+  /** Walls between two matching outlines. Corners stay sharp unless `smooth`. Windows are counted out along `grid`: share it, and they line up from one storey to the next. */
+  storey(lower: THREE.Vector3[], upper: THREE.Vector3[], facade: Facade, smooth: boolean, grid = lower): void {
     const count = lower.length
     let u = 0
     const middle = lower.reduce((sum, p) => sum.add(p), new THREE.Vector3()).multiplyScalar(1 / count)
     const out = (point: THREE.Vector3) => point.clone().sub(middle).setY(0).normalize()
     for (let i = 0; i < count; i += 1) {
       const j = (i + 1) % count
-      const width = lower[i].distanceTo(lower[j])
+      const width = grid[i].distanceTo(grid[j])
       const flat = facingAway(lower[i], lower[j], middle)
       this.panel(
         [lower[i], lower[j], upper[j], upper[i]], smooth ? [out(lower[i]), out(lower[j])] : [flat, flat],
@@ -145,13 +147,11 @@ export function facadeMaterial(): THREE.Material {
       .replace('#include <map_fragment>', /* glsl */ `
         int style = int(vFacade.x + 0.5);
         bool awake = style == WARDS;
-        if (awake) style = 1;
-        // Window size, frame thickness and frame colour for four kinds of building, and for shops.
-        vec2 bay = style == 0 ? vec2(1.5, 3.3) : style == 1 ? vec2(5.0, 3.3) : style == 2 ? vec2(1.1, 6.6) : style == 3 ? vec2(2.2, 3.3) : vec2(3.3333, 5.2);
-        vec2 frameSize = style == 0 ? vec2(0.045, 0.10) : style == 1 ? vec2(0.012, 0.27) : style == 2 ? vec2(0.24, 0.05) : style == 3 ? vec2(0.2, 0.2) : vec2(0.02, 0.06);
+        // Window size, frame thickness and frame colour for four kinds of building, for shops and for the hospital.
+        vec2 bay = awake ? vec2(WARD_BAY, 6.6) : style == 0 ? vec2(1.5, 3.3) : style == 1 ? vec2(5.0, 3.3) : style == 2 ? vec2(1.1, 6.6) : style == 3 ? vec2(2.2, 3.3) : vec2(3.3333, 5.2);
+        vec2 frameSize = awake ? vec2(0.19, 0.03) : style == 0 ? vec2(0.045, 0.10) : style == 1 ? vec2(0.012, 0.27) : style == 2 ? vec2(0.24, 0.05) : style == 3 ? vec2(0.2, 0.2) : vec2(0.02, 0.06);
         vec3 frameTone = style == 0 ? vec3(0.16, 0.18, 0.21) : style == 1 ? vec3(0.52, 0.48, 0.44) : style == 2 ? vec3(0.30, 0.25, 0.22) : style == 3 ? vec3(0.56, 0.50, 0.45) : vec3(0.12, 0.085, 0.05);
-        frameTone *= 0.75 + vFacade.z * 0.5;
-        if (awake) frameTone = vec3(0.78, 0.74, 0.74);
+        frameTone = awake ? vec3(0.78, 0.74, 0.74) : frameTone * (0.75 + vFacade.z * 0.5);
         vec2 cell = vWall / bay;
         vec2 id = floor(cell);
         vec2 local = fract(cell);
@@ -162,7 +162,7 @@ export function facadeMaterial(): THREE.Material {
         float glassMask = mix(average, exact, detail);
         float grime = texture2D(uNoise, vWall * vec2(0.021, 0.006)).a;
         diffuseColor.rgb = frameTone * (0.7 + grime * 0.6) * (1.0 - glassMask);
-      `.replaceAll('WARDS', String(WARDS)))
+      `.replaceAll('WARDS', String(WARDS)).replaceAll('WARD_BAY', String(WARD_BAY)))
       .replace('#include <emissivemap_fragment>', /* glsl */ `
         {
           vec3 toEye = normalize(cameraPosition - vWorld);
@@ -179,11 +179,11 @@ export function facadeMaterial(): THREE.Material {
           totalEmissiveRadiance += seen * (clean + (1.0 - clean) * pow(1.0 - square, 5.0)) * glassMask;
 
           // Rooms are a few windows wide. Whole floors tend to be lit together, with odd rooms on or off.
-          float wide = style == 1 ? 1.0 : 3.0;
+          float wide = awake ? 2.0 : style == 1 ? 1.0 : 3.0;
           vec2 room = vec2(floor(id.x / wide), id.y);
           float chance = pick(room), mood = pick(room + 5.0);
           float floorLit = step(0.62, pick(vec2(7.0, id.y)));
-          float roomLit = shop ? step(0.08, chance) * 0.95 : step(awake ? 0.34 : mix(0.88, 0.46, floorLit), chance) * (0.55 + 0.45 * step(0.12, pick(id + 2.0)));
+          float roomLit = shop ? step(0.08, chance) * 0.95 : awake ? 0.7 + 0.3 * chance : step(mix(0.88, 0.46, floorLit), chance) * (0.55 + 0.45 * step(0.12, pick(id + 2.0)));
           float dusk = shop ? 1.0 : mix(awake ? 0.75 : 0.22, 1.0, max(uNight, uStorm * 0.8));
           vec3 lampTone = mix(vec3(1.0, 0.62, 0.30), vec3(0.72, 0.86, 1.0), step(0.78, pick(room.yx + 11.0)));
           if (shop) lampTone = mix(lampTone, chance < 0.3 ? vec3(1.0, 0.42, 0.34) : vec3(0.42, 0.88, 0.86), step(0.62, mood) * 0.55);
@@ -191,7 +191,8 @@ export function facadeMaterial(): THREE.Material {
           vec2 at = vec2(fract(cell.x / wide), local.y) * size;
           float inside = roomBehind(at, size, vec3(dot(-toEye, side), -toEye.y, dot(toEye, out_)), mood);
           float lit = mix(shop ? 0.45 : 0.33, roomLit * inside, detail);
-          windows = lampTone * lit * glassMask * dusk * (0.7 + 0.8 * mood) * (1.0 - pow(1.0 - square, 3.0));
+          float strength = awake ? 0.95 + 0.3 * mood : 0.7 + 0.8 * mood;
+          windows = lampTone * lit * glassMask * dusk * strength * (1.0 - pow(1.0 - square, 3.0));
           totalEmissiveRadiance += windows;
         }
       `.replaceAll('SHOPS', String(SHOPS)))

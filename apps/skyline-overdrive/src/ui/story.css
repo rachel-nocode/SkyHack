@@ -224,8 +224,11 @@
   font-size: calc(15 * var(--px));
 }
 
+/* May run past the numbers above it, so three buttons only break into two lines on narrow phones. */
 .report .menu-list {
   flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100vw - var(--left) - var(--right) - var(--inset));
 }
 
 /* Keeps its height while it is empty, so nothing moves when the buttons turn up. */

@@ -7,7 +7,7 @@ import { heartCard } from '../heart-light'
 import { Modeler } from '../modeling'
 import { roadMatrix, sweep, type SweepPart } from '../ribbon'
 import { outline, type TowerPlan } from './city'
-import { BASE, WallBuilder, WARDS, type Facade } from './facade'
+import { BASE, WallBuilder, WARD_BAY, WARDS, type Facade } from './facade'
 import { nightShift } from './night-shift'
 import { CONCRETE, COOL_LAMP, RED, STEEL, WARM_LAMP, WHITE } from './paint'
 import type { HallLight } from './scenery'
@@ -30,8 +30,8 @@ const FLOOR = 3.3
 /** The tower over the hall. */
 const TOWER = { width: 54, depth: 40, foot: 19, top: 19 + FLOOR * 62, taper: 0.24 } as const
 const LOOK: Facade = [WARDS, 0.43, 1]
-/** The two arms curve round the road. They get lower towards the ends. */
-const ARM = { radius: 196, deep: 26, from: 0.135, to: 0.93, pieces: 14, floors: [27, 27, 25, 25, 22, 22, 19, 19, 15, 15, 11, 11, 8, 8] } as const
+/** The two arms curve round the road, and get lower towards the ends. Every piece is a few windows wide. */
+const ARM = { radius: 196, deep: 26, from: 0.135, to: 0.93, pieces: 14, windows: 4, floors: [27, 27, 25, 25, 22, 22, 19, 19, 15, 15, 11, 11, 8, 8] } as const
 /** The heart on the tower: metres from side to side, how high up it is, and its beats a second. */
 export const HOSPITAL_HEART = 50
 const HEART_HIGH = 178
@@ -67,6 +67,7 @@ const onArm = (turn: number, out: number, y: number) => v(Math.sin(turn) * (ARM.
 function arms(walls: WallBuilder, m: Modeler, matrix: THREE.Matrix4, ground: number): void {
   const place = (point: THREE.Vector3) => point.applyMatrix4(matrix)
   const turn = (i: number) => lerp(ARM.from, ARM.to, i / ARM.pieces)
+  const foot = BASE - ground
   for (const side of [-1, 1]) {
     ARM.floors.forEach((floors, i) => {
       const top = floors * FLOOR
@@ -75,14 +76,14 @@ function arms(walls: WallBuilder, m: Modeler, matrix: THREE.Matrix4, ground: num
       const wide = ((turn(1) - turn(0)) * ARM.radius)
       const wall = (from: number, to: number, outs: [number, number], ways: [THREE.Vector3, THREE.Vector3], across: [number, number], low: number) => walls.panel(
         [place(onArm(from, outs[0], low)), place(onArm(to, outs[1], low)), place(onArm(to, outs[1], top)), place(onArm(from, outs[0], top))],
-        ways, across, [low - BASE + ground, top - BASE + ground], LOOK,
+        ways, across, [low - foot, top - foot], LOOK,
       )
-      wall(a, b, [0, 0], [facing(a), facing(b)], [i * wide, (i + 1) * wide], BASE - ground)
+      wall(a, b, [0, 0], [facing(a), facing(b)], [i * ARM.windows * WARD_BAY, (i + 1) * ARM.windows * WARD_BAY], foot)
       // Where the next piece is lower, the end shows.
       const after = (ARM.floors[i + 1] ?? 0) * FLOOR
       if (after < top) {
         const along = v(Math.cos(b) * side, 0, Math.sin(b) * side).transformDirection(matrix)
-        wall(b, b, [0, ARM.deep], [along, along], [0, ARM.deep], after === 0 ? BASE - ground : after)
+        wall(b, b, [0, ARM.deep], [along, along], [0, ARM.deep], after === 0 ? foot : after)
       }
       const slab = (y: number, thick: number, reach: number) => {
         const middle = onArm((a + b) / 2, ARM.deep / 2 - reach / 2, y)
@@ -90,7 +91,12 @@ function arms(walls: WallBuilder, m: Modeler, matrix: THREE.Matrix4, ground: num
       }
       m.paint(WHITE, 0.7, 0)
       slab(top + 0.5, 1.6, 2.4)
-      for (let floor = 1; floor < floors; floor += 1) slab(floor * FLOOR, 0.5, 1.5)
+      // Tall fins catch the sun, like the pipes of an organ.
+      for (let window = 0; window < ARM.windows; window += 2) {
+        const at = lerp(a, b, window / ARM.windows)
+        const middle = onArm(at, -0.6, (foot + top) / 2)
+        m.place([middle.x, middle.y, middle.z], [0, -at, 0], () => m.box(0.7, top - foot, 1.8))
+      }
       if (after < top) return
       m.paint(CONCRETE, 0.85, 0)
       slab(top + 2.6, 3, -11)
@@ -146,7 +152,7 @@ export function buildHospital(site: Site): void {
   const levels = 10
   const scale = (t: number) => 1 - TOWER.taper * t * t
   const ring = (t: number) => outline(plan, 32, 4.5, scale(t), 0, ground + lerp(TOWER.foot, TOWER.top, t))
-  for (let i = 0; i < levels; i += 1) walls.storey(ring(i / levels), ring((i + 1) / levels), LOOK, true)
+  for (let i = 0; i < levels; i += 1) walls.storey(ring(i / levels), ring((i + 1) / levels), LOOK, true, ring(0))
 
   site.piece((m) => {
     m.at(matrix, () => {
