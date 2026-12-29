@@ -362,7 +362,8 @@ export class Racer {
       this.chain.visible = id === 'chain'
     }
     const { joints, pose, matrix, weaponGrip, weaponTip } = this
-    weaponGrip.copy(pose.hand === 1 ? joints.handR : joints.handL)
+    // Nobody passes a weapon across in the middle of a crash.
+    weaponGrip.lerpVectors(joints.handL, joints.handR, ((this.crashed ? pose.hand : pose.carry) + 1) / 2)
     if (this.crashed) ALONG.subVectors(weaponGrip, pose.hand === 1 ? joints.elbowR : joints.elbowL).normalize()
     else ALONG.copy(pose.weapon).transformDirection(matrix)
     if (id === 'chain') {

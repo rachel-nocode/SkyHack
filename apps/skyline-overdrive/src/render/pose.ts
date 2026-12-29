@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { clamp, clamp01, damp, lerp, smoothstep } from '../sim/math'
+import { approach, clamp, clamp01, damp, lerp, smoothstep } from '../sim/math'
 import type { WeaponId } from '../sim/moves'
 import type { AttackKind, Side } from '../sim/rider'
 import { BAR, GRIP, PEG, PEG_RADIUS } from './bike-model'
@@ -50,6 +50,24 @@ const SMASH: Swing = {
 }
 const COMBO = [FOREHAND, BACKHAND, SMASH] as const
 
+/** How far each side of the body is into something, from 0 to 1. Kept apart, so a blow to the right can still fade out while one to the left begins. */
+class BothSides {
+  1 = 0
+  '-1' = 0
+  /** Which way the body goes along with it: above zero is right. A body is heavier than an arm, so it trails behind a little. */
+  pull = 0
+
+  get most(): number {
+    return Math.max(this[1], this[-1])
+  }
+
+  /** Brings the side in use to `goal`, and lets the other one go. The rates are for easing in and out. */
+  step(using: Side | null, goal: number, quick: number, slow: number, dt: number): void {
+    for (const side of [1, -1] as const) this[side] = side === using ? damp(this[side], goal, quick, dt) : damp(this[side], 0, slow, dt)
+    this.pull = damp(this.pull, this[1] - this[-1], 26, dt)
+  }
+}
+
 export interface PoseInput {
   speed: number
   /** Roll of the bike in radians, positive to the right. */
@@ -73,6 +91,8 @@ export class RiderPose {
   readonly aim: Aim = createAim()
   /** The hand holding the weapon. Swings to the left pass it across. */
   hand: Side = 1
+  /** Where the weapon is on its way between the hands: -1 is the left one, 1 the right one. */
+  carry = 1
   /** Direction the weapon points, in bike space. */
   readonly weapon = v(0, 0, 1)
   /** Turn of an overhead chain, in radians. */
@@ -82,9 +102,9 @@ export class RiderPose {
   private readonly from: Key = key([GRIP.x, GRIP.y + 0.02, GRIP.z], [0.4, -0.1, 0.9], 0, 0)
   private readonly now: Key = key([GRIP.x, GRIP.y + 0.02, GRIP.z], [0.4, -0.1, 0.9], 0, 0)
   private lastPhase: string | null = null
-  private armed = 0
-  private kick = 0
-  private kickSide: Side = 1
+  private readonly armed = new BothSides()
+  private readonly kick = new BothSides()
+  private parked = 0
   private air = 0
   private tuck = 0
   private hang = 0
@@ -95,7 +115,7 @@ export class RiderPose {
 
   /** 0 at rest, 1 in the middle of a swing. */
   get swinging(): number {
-    return this.armed
+    return this.armed.most
   }
 
   /** Knocks the upper body sideways. */
@@ -115,6 +135,8 @@ export class RiderPose {
     this.tuck = damp(this.tuck, input.boosting ? 1 : input.braking ? -0.75 : 0.12, 5, dt)
     this.hang = damp(this.hang, clamp(input.lean * 1.4, -1, 1), 8, dt)
     this.look = damp(this.look, input.steer, 7, dt)
+    // The foot is down as soon as the bike stands still, and comes back up gently.
+    this.parked = Math.max(input.parked, damp(this.parked, 0, 9, dt))
     this.stepShock(dt)
     this.stepAttack(input, dt)
     this.solve(input)
@@ -130,17 +152,18 @@ export class RiderPose {
   private stepAttack({ attack, weapon, guarding }: PoseInput, dt: number): void {
     const { now, from } = this
     const swinging = attack !== null && attack.kind === 'strike'
+    const kicking = attack !== null && attack.kind === 'kick'
     if (swinging) this.hand = attack.side
+    this.carry = approach(this.carry, this.hand, dt * 24)
     const phase = attack ? `${attack.kind}${attack.step}${attack.phase}` : null
     if (phase !== this.lastPhase) {
       this.lastPhase = phase
       copyKey(from, now)
     }
-    this.armed = damp(this.armed, swinging || guarding > 0.5 ? 1 : 0, swinging ? 40 : 9, dt)
-    const kicking = attack?.kind === 'kick'
-    if (kicking) this.kickSide = attack.side
     const kickGoal = !kicking ? 0 : attack.phase === 'windup' ? 0.35 * attack.t : attack.phase === 'active' ? 1 : 1 - attack.t
-    this.kick = kicking ? damp(this.kick, kickGoal, 34, dt) : damp(this.kick, 0, 12, dt)
+    // An arm that has just passed the weapon on gets out of the way sooner than one coming to rest.
+    this.armed.step(swinging || guarding > 0.5 ? this.hand : null, 1, swinging ? 40 : 9, swinging ? 20 : 9, dt)
+    this.kick.step(kicking ? attack.side : null, kickGoal, 34, 12, dt)
 
     if (swinging) {
       const swing = attack.heavy || weapon === 'hammer' ? SMASH : COMBO[attack.step % 2]
@@ -156,18 +179,18 @@ export class RiderPose {
   }
 
   private solve(input: PoseInput): void {
-    const { joints: j, now, armed, hand, hang, tuck, air, kick, kickSide, shock, time } = this
+    const { joints: j, now, armed, hang, tuck, air, kick, shock, time } = this
     const wind = clamp01(input.speed / 60)
     const buzz = Math.sin(time * 41) * 0.0022 * wind + Math.sin(time * 7.3) * 0.006 * wind
-    const out = now.out * armed * hand - kick * kickSide * 0.2
-    const rise = now.rise * armed + air * 0.13 - tuck * 0.012 + input.cheer * 0.2
+    const out = now.out * armed.pull - kick.pull * 0.2
+    const rise = now.rise * armed.most + air * 0.13 - tuck * 0.012 + input.cheer * 0.2
 
     // Hips slide off the seat towards the inside of the bend.
     j.pelvis.set(hang * 0.13 + out * 0.4 + shock.x * 0.2, 0.968 + rise + buzz, 0.325 - tuck * 0.015 + air * 0.05 - input.cheer * 0.06)
-    const forward = lerp(0.97, 0.52, clamp01(armed * 0.6 + kick * 0.7 + input.cheer)) + tuck * 0.2 - air * 0.12 + shock.y * 0.8
+    const forward = lerp(0.97, 0.52, clamp01(armed.most * 0.6 + kick.most * 0.7 + input.cheer)) + tuck * 0.2 - air * 0.12 + shock.y * 0.8
     const sway = hang * 0.17 + out * 0.95 + shock.x * 1.5
     const spine = SPINE.set(sway, 0.78 - Math.max(0, tuck) * 0.24, -forward).normalize()
-    const twist = now.twist * armed * hand - kick * kickSide * 0.3 + shock.x * 0.8 - this.look * 0.08
+    const twist = now.twist * armed.pull - kick.pull * 0.3 + shock.x * 0.8 - this.look * 0.08
 
     j.waist.copy(j.pelvis).addScaledVector(HIP_LINE.copy(spine).lerp(UP, 0.42).normalize(), LIMBS.hips)
     j.neck.copy(j.waist).addScaledVector(spine, LIMBS.spine)
@@ -180,21 +203,22 @@ export class RiderPose {
 
     this.solveHead(input, spine)
     this.solveArms(input, wind)
-    this.solveLegs(input)
+    this.solveLegs()
   }
 
   private solveHead(input: PoseInput, spine: THREE.Vector3): void {
-    const { joints: j, aim, now, armed, hand, kick, kickSide, shock } = this
-    const glance = this.look * 0.3 + armed * hand * 0.55 + kick * kickSide * 0.6 - (armed * hand * now.twist) * 0.1
+    const { joints: j, aim, now, armed, kick, shock } = this
+    const glance = this.look * 0.3 + armed.pull * (0.55 - now.twist * 0.1) + kick.pull * 0.6
     aim.face.set(Math.sin(glance) + shock.x * 2.2, 0.02 - shock.y * 1.6 - Math.max(0, this.tuck) * 0.05, -Math.cos(glance)).normalize()
     HEAD_LINE.copy(spine).lerp(UP, 0.5).addScaledVector(SIDEWAYS, -input.lean * 0.18 + shock.x * 1.1).normalize()
     j.head.copy(j.neck).addScaledVector(HEAD_LINE, LIMBS.neck)
   }
 
   private solveArms(input: PoseInput, wind: number): void {
-    const { joints: j, aim, now, armed, hand, time } = this
+    const { joints: j, aim, now, hand, time } = this
     for (const side of [1, -1] as const) {
       const right = side === 1
+      const armed = this.armed[side]
       const [shoulder, elbow, wrist, fist] = right
         ? [j.shoulderR, j.elbowR, j.wristR, j.handR] : [j.shoulderL, j.elbowL, j.wristL, j.handL]
       const grip = right ? aim.fistR : aim.fistL
@@ -206,7 +230,7 @@ export class RiderPose {
         this.weapon.set(side * 0.82, -0.2 + Math.max(0, input.lean * side) * 0.95 + Math.sin(time * 23) * 0.02 * wind, 0.6).normalize()
         grip.copy(this.weapon).negate()
       }
-      if (holding && armed > 0.001) {
+      if (armed > 0.001) {
         onBar.lerp(SWUNG.copy(now.hand).setX(now.hand.x * side), armed)
         grip.lerp(SWUNG.copy(now.weapon).setX(now.weapon.x * side), armed).normalize()
       }
@@ -227,8 +251,8 @@ export class RiderPose {
     }
   }
 
-  private solveLegs(input: PoseInput): void {
-    const { joints: j, kick, kickSide, hang } = this
+  private solveLegs(): void {
+    const { joints: j, parked, hang } = this
     for (const side of [1, -1] as const) {
       const right = side === 1
       const [hip, knee, ankle, toe] = right ? [j.hipR, j.kneeR, j.ankleR, j.toeR] : [j.hipL, j.kneeL, j.ankleL, j.toeL]
@@ -238,11 +262,11 @@ export class RiderPose {
       ankle.set(side * PEG.x, PEG.y, PEG.z).addScaledVector(SOLE, ANKLE_HEIGHT + PEG_RADIUS).addScaledVector(TOE, -BALL)
       TOE.addScaledVector(SOLE, -TOE_DROP)
       // One foot down on the grid.
-      if (side === -1 && input.parked > 0) {
-        ankle.lerp(SWUNG.set(-0.4, 0.09, 0.12), input.parked)
-        TOE.lerp(SWUNG.set(-0.25, -0.12, -0.95), input.parked)
+      if (side === -1 && parked > 0.001) {
+        ankle.lerp(SWUNG.set(-0.4, 0.09, 0.12), parked)
+        TOE.lerp(SWUNG.set(-0.25, -0.12, -0.95), parked)
       }
-      const strike = side === kickSide ? kick : 0
+      const strike = this.kick[side]
       if (strike > 0.001) {
         const reach = smoothstep(0.3, 1, strike)
         ankle.lerp(SWUNG.set(side * lerp(0.42, 1.02, reach), lerp(0.86, 0.92, reach), lerp(-0.1, -0.02, reach)), smoothstep(0, 0.45, strike))
