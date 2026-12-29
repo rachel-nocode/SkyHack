@@ -179,6 +179,8 @@ export interface AirOptions {
   motion?: number
   /** Set false for surfaces that work out their own lamp light. */
   lamps?: boolean
+  /** GLSL that dims the key light in nooks too small for the shadow map. */
+  nook?: string
   /** Patches the shader further. */
   extend?: (shader: THREE.WebGLProgramParametersWithUniforms) => void
 }
@@ -190,7 +192,7 @@ export interface AirOptions {
 const HELD_SHARP = '-4.0'
 
 /** Adds the shared air to a built-in Three.js material. */
-export function withAir<T extends THREE.Material>(material: T, { key = 'air', motion = 1, lamps = true, extend }: AirOptions = {}): T {
+export function withAir<T extends THREE.Material>(material: T, { key = 'air', motion = 1, lamps = true, nook, extend }: AirOptions = {}): T {
   material.onBeforeCompile = (shader) => {
     // Patches go in first, so the shared air ends up declared above them.
     extend?.(shader)
@@ -207,7 +209,7 @@ export function withAir<T extends THREE.Material>(material: T, { key = 'air', mo
       `)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWorld;\n${AIR_UNIFORMS}\n${AIR_FUNCTIONS}`)
-      .replace('#include <lights_fragment_begin>', LIGHTS_WITH_SHADE)
+      .replace('#include <lights_fragment_begin>', nook ? LIGHTS_WITH_SHADE.replaceAll('keyShade(vWorld)', `keyShade(vWorld) * ${nook}`) : LIGHTS_WITH_SHADE)
       .replace('#include <lights_fragment_end>', lamps ? LAMP_LIGHT : '#include <lights_fragment_end>')
       .replace('#include <fog_fragment>', /* glsl */ `
         // A mirror-smooth surface can bounce back more sun than the picture can store, so it is capped.

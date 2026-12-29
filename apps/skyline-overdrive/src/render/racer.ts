@@ -3,13 +3,14 @@ import { clamp, damp, smoothstep } from '../sim/math'
 import { moveLength, type WeaponId } from '../sim/moves'
 import type { Rider, Side } from '../sim/rider'
 import { curvatureAt } from '../sim/track'
-import { buildBike, bikeColors, FRONT_AXLE, REAR_AXLE, STEER_AXIS, STEER_TOP, type BikeParts } from './bike-model'
+import { bikeColors, createSmear, FRONT_AXLE, REAR_AXLE, STEER_AXIS, STEER_TOP } from './bike-model'
 import { buildBody, suitColors } from './body-model'
 import type { Look } from './cast'
 import { paintBikeLivery, paintSuitLivery } from './livery'
 import { createPaintMaterial, type PaintMaterial } from './materials'
 import { RiderPose, type PoseInput } from './pose'
 import { roadMatrix, roadSpot, type RoadSpot } from './ribbon'
+import type { Sculpture, Sculptures } from './sculptures'
 import { createAim, createJoints, createSkeleton, JOINTS, poseBones, type Aim, type Joints } from './skeleton'
 import { Streamers } from './streamers'
 import {
@@ -19,24 +20,28 @@ import { buildWeapon, CHAIN_LINKS, WEAPON_COLORS, WEAPON_LENGTH } from './weapon
 
 /** Models every racer shares. Only paint and body shape differ. */
 export interface Garage {
-  /** Full detail for close by, simpler for far away. */
-  bikes: Record<Closeness, BikeParts>
-  detail: Record<Closeness, number>
+  bike: Sculpture
+  /** The sharpest models this device should draw: 0 is for close-ups, 1 is simpler. */
+  sharpest: number
+  smear: ReturnType<typeof createSmear>
   weapons: Record<WeaponId, THREE.BufferGeometry>
   weaponPaint: PaintMaterial
 }
 
-type Closeness = 'near' | 'far'
-
-export function createGarage(near: number): Garage {
-  const detail = { near, far: near * 0.42 }
+export function createGarage({ bike }: Sculptures, sharpest: number): Garage {
   return {
-    detail,
-    bikes: { near: buildBike(detail.near), far: buildBike(detail.far) },
+    bike,
+    sharpest,
+    smear: createSmear(),
     weapons: { pipe: buildWeapon('pipe'), hammer: buildWeapon('hammer'), chain: buildWeapon('chain'), blade: buildWeapon('blade') },
-    weaponPaint: createPaintMaterial(WEAPON_COLORS, { grime: 1, motion: 0 }),
+    weaponPaint: createPaintMaterial(WEAPON_COLORS, { grime: 1, motion: 0, glossy: true }),
   }
 }
+
+/** How finely riders are built at each distance. */
+const BODY_DETAIL = [1, 0.6, 0.42] as const
+/** Metres from the camera where the next simpler model takes over. */
+const FARTHEST = [12, 36] as const
 
 /** What the race is doing around this rider, beyond the rider's own numbers. */
 export interface RideContext {
@@ -46,6 +51,8 @@ export interface RideContext {
   guarding: boolean
   cheer: number
   time: number
+  /** How fast race time runs: below 1 in slow motion. */
+  pace: number
 }
 
 export interface Crash {
@@ -57,9 +64,9 @@ export interface Crash {
 }
 
 interface Wheel {
-  tyre: THREE.Mesh
-  spinner: THREE.Mesh
-  blur: THREE.Mesh
+  spokes: THREE.Mesh
+  disc: THREE.Mesh
+  smear: THREE.Mesh
   radius: number
 }
 
@@ -89,10 +96,10 @@ export class Racer {
   private readonly bike = new THREE.Group()
   private readonly steering = new THREE.Group()
   private readonly wheels: Wheel[]
-  private readonly frame: THREE.Mesh
-  private readonly fork: THREE.Mesh
-  private readonly bodies: Record<Closeness, THREE.BufferGeometry>
-  private closeness: Closeness = 'near'
+  /** Every sculpted piece of the bike, by its name in the sculpture. */
+  private readonly pieces: Record<string, THREE.Mesh> = {}
+  private readonly bodies: THREE.BufferGeometry[]
+  private level: number
   private readonly body: THREE.SkinnedMesh
   private readonly bones: THREE.Matrix4[]
   private readonly bikePaint: PaintMaterial
@@ -110,31 +117,29 @@ export class Racer {
   private bounce = 0
   private bounceSpeed = 0
   private spin = 0
+  /** How fast the wheels turn, in metres a second at the tread. */
+  private rolling = 0
   private flash = 0
 
   constructor(look: Look, garage: Garage, canvasSize: number) {
     this.look = look
     this.garage = garage
     const { livery, shape } = look
-    this.bikePaint = createPaintMaterial(bikeColors(livery.paint, livery.accent), { grime: 0.5, motion: 0, decal: 'bike', fill: FILL })
+    this.level = garage.sharpest
+    this.bikePaint = createPaintMaterial(bikeColors(livery.paint, livery.accent), { grime: 0.5, motion: 0, decal: 'bike', fill: FILL, glossy: true, sculpted: true })
     this.bikePaint.paint.uDecal.value = paintBikeLivery(livery, canvasSize)
-    this.suitPaint = createPaintMaterial(suitColors(livery.paint, livery.accent, livery.suit), { grime: 0.6, motion: 0, decal: 'suit', fill: FILL })
+    this.suitPaint = createPaintMaterial(suitColors(livery.paint, livery.accent, livery.suit), { grime: 0.6, motion: 0, decal: 'suit', fill: FILL, glossy: true })
     this.suitPaint.paint.uDecal.value = paintSuitLivery(livery, canvasSize)
 
-    const bike = garage.bikes.near
     this.bike.matrixAutoUpdate = false
-    this.frame = solid(bike.body, this.bikePaint)
-    this.fork = solid(bike.steering, this.bikePaint)
-    this.bike.add(this.frame, this.steering)
-    this.steering.add(this.fork)
-    this.wheels = [
-      this.addWheel(this.steering, bike.front, FRONT_AXLE), this.addWheel(this.bike, bike.rear, REAR_AXLE),
-    ]
+    this.bike.add(this.piece('body'), this.steering)
+    this.steering.add(this.piece('steering'))
+    this.wheels = [this.addWheel(this.steering, 'front', FRONT_AXLE), this.addWheel(this.bike, 'rear', REAR_AXLE)]
 
     const skeleton = createSkeleton()
     this.bones = skeleton.bones.map((bone) => bone.matrixWorld)
-    this.bodies = { near: buildBody(shape, garage.detail.near), far: buildBody(shape, garage.detail.far) }
-    this.body = new THREE.SkinnedMesh(this.bodies.near, this.suitPaint)
+    this.bodies = BODY_DETAIL.map((detail) => buildBody(shape, detail))
+    this.body = new THREE.SkinnedMesh(this.bodies[this.level], this.suitPaint)
     this.body.bind(skeleton, new THREE.Matrix4())
     this.body.frustumCulled = false
     this.body.castShadow = true
@@ -150,35 +155,43 @@ export class Racer {
     if (this.streamers) this.group.add(this.streamers.mesh)
   }
 
-  /** Swaps in simpler models, and drops the shadow, once a rider is small on screen. */
+  /** Swaps in simpler models as a rider gets smaller on screen, and drops the shadow at the end. */
   setDistance(metres: number): void {
-    const closeness: Closeness = metres > (this.closeness === 'near' ? 38 : 32) ? 'far' : 'near'
-    if (closeness === this.closeness) return
-    this.closeness = closeness
-    const { body, steering, front, rear } = this.garage.bikes[closeness]
-    this.frame.geometry = body
-    this.fork.geometry = steering
-    this.body.geometry = this.bodies[closeness]
-    this.wheels.forEach((wheel, i) => {
-      const parts = i === 0 ? front : rear
-      wheel.tyre.geometry = parts.tyre
-      wheel.spinner.geometry = parts.spokes
-      wheel.blur.geometry = parts.blur
-    })
-    this.group.traverse((child) => {
-      child.castShadow = closeness === 'near'
-    })
+    const { garage } = this
+    let { level } = this
+    // The gap between the two limits stops models flickering back and forth.
+    while (level < FARTHEST.length && metres > FARTHEST[level] * 1.08) level += 1
+    while (level > garage.sharpest && metres < FARTHEST[level - 1] * 0.92) level -= 1
+    if (level === this.level) return
+    this.level = level
+    for (const [name, mesh] of Object.entries(this.pieces)) this.shape(name, mesh)
+    this.body.geometry = this.bodies[level]
+    const shadow = level < FARTHEST.length
+    for (const mesh of [...Object.values(this.pieces), this.body, this.weapon, this.chain]) mesh.castShadow = shadow
   }
 
-  private addWheel(parent: THREE.Group, parts: BikeParts['front'], axle: THREE.Vector3): Wheel {
-    const tyre = solid(parts.tyre, this.bikePaint)
-    const spinner = solid(parts.spokes, this.bikePaint)
-    const blur = solid(parts.blur, this.bikePaint)
-    for (const mesh of [tyre, spinner, blur]) {
+  private piece(name: string): THREE.Mesh {
+    const mesh = solid(this.garage.bike[name][0], this.bikePaint)
+    this.shape(name, mesh)
+    this.pieces[name] = mesh
+    return mesh
+  }
+
+  /** Small parts have no simple version. Far away they are left out. */
+  private shape(name: string, mesh: THREE.Mesh): void {
+    const geometry = this.garage.bike[name][this.level]
+    mesh.visible = geometry !== undefined
+    if (geometry) mesh.geometry = geometry
+  }
+
+  private addWheel(parent: THREE.Group, name: 'front' | 'rear', axle: THREE.Vector3): Wheel {
+    const [tyre, spokes, disc] = ['tyre', 'spokes', 'disc'].map((part) => this.piece(`${name}.${part}`))
+    const smear = this.garage.smear.clone()
+    for (const mesh of [tyre, spokes, disc, smear]) {
       mesh.position.copy(axle)
       parent.add(mesh)
     }
-    return { tyre, spinner, blur, radius: axle.y }
+    return { spokes, disc, smear, radius: axle.y }
   }
 
   /** A white blink when hit. */
@@ -225,7 +238,7 @@ export class Racer {
     const blink = rider.safe > 0 && !this.crashed ? 0.1 + 0.1 * Math.sin(context.time * 34) : 0
     this.bikePaint.paint.uHurt.value = this.flash * 0.18 + blink
     this.suitPaint.paint.uHurt.value = this.flash * 0.42 + blink
-    if (this.crashed) this.updateCrash(dt)
+    if (this.crashed) this.updateCrash(context.pace, dt)
     else this.updateRide(rider, context, dt)
     poseBones(this.joints, this.aim, this.bones)
     this.updateWeapon(rider.weapon)
@@ -234,7 +247,9 @@ export class Racer {
     else Object.assign(this.spot, { s: rider.s, x: rider.x, h: rider.h })
   }
 
-  private updateCrash(dt: number): void {
+  private updateCrash(pace: number, dt: number): void {
+    this.rolling = damp(this.rolling, 0, 0.8, dt)
+    this.spinWheels(pace, dt)
     this.ragdoll.step(dt, (impact) => this.onImpact(impact, false))
     this.wreck.step(dt, (impact) => this.onImpact(impact, true))
     readRagdoll(this.ragdoll, this.joints)
@@ -289,12 +304,18 @@ export class Racer {
     const angle = clamp(-context.steer * 0.1 - this.lean * 0.1, -0.3, 0.3)
     this.steering.quaternion.setFromAxisAngle(STEER_AXIS, angle)
     this.steering.position.copy(STEER_TOP).sub(ALONG.copy(STEER_TOP).applyQuaternion(this.steering.quaternion))
-    this.spin -= rider.v * dt
-    const fast = rider.v > 20
-    for (const { spinner, blur, radius } of this.wheels) {
-      spinner.rotation.x = this.spin / radius
-      spinner.visible = !fast
-      blur.visible = fast
+    this.rolling = rider.v
+    this.spinWheels(context.pace, dt)
+  }
+
+  /** Spokes smear once they turn too fast to follow. Slow motion brings them back. */
+  private spinWheels(pace: number, dt: number): void {
+    this.spin -= this.rolling * dt
+    const fast = this.rolling * pace > 20
+    for (const { spokes, disc, smear, radius } of this.wheels) {
+      spokes.rotation.x = disc.rotation.x = this.spin / radius
+      spokes.visible = !fast
+      smear.visible = fast
     }
   }
 
@@ -382,8 +403,7 @@ export class Racer {
     this.suitPaint.paint.uDecal.value?.dispose()
     this.bikePaint.dispose()
     this.suitPaint.dispose()
-    this.bodies.near.dispose()
-    this.bodies.far.dispose()
+    this.bodies.forEach((body) => body.dispose())
     this.chain.dispose()
     this.streamers?.dispose()
   }

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { createFrame, frameAt, TRACK_END, TRACK_START } from '../sim/track'
+import { packFinish, type Finish } from './modeling'
 
 /** Helpers for putting things on, and sweeping shapes along, the road. */
 
@@ -61,8 +62,8 @@ export function roadSpot(point: THREE.Vector3, guess: number, out: RoadSpot): Ro
 export interface SweepPart {
   /** Outline across the road, as [x, h] pairs. Left to right gives an upward face. */
   outline: ReadonlyArray<readonly [number, number]>
-  /** Palette slot, roughness, metal, glow. Only used with the paint materials. */
-  surface?: readonly [number, number, number, number]
+  /** Only used with the paint materials. */
+  surface?: Finish
   smooth?: boolean
 }
 
@@ -76,7 +77,8 @@ export function sweep(parts: SweepPart[], from: number, to: number, step: number
   const count = Math.max(1, Math.round((to - from) / step))
   const point = new THREE.Vector3()
 
-  for (const { outline, surface = [0, 0.8, 0, 0] } of parts) {
+  for (const { outline, surface } of parts) {
+    const packed = packFinish(surface ?? [0, 0.8])
     let across = 0
     for (let k = 0; k < outline.length - 1; k += 1) {
       const [ax, ah] = outline[k]
@@ -93,7 +95,7 @@ export function sweep(parts: SweepPart[], from: number, to: number, step: number
           positions.push(point.x, point.y, point.z)
           normals.push(r.x * nx + u.x * nh, r.y * nx + u.y * nh, r.z * nx + u.z * nh)
           uvs.push(across + offset, s)
-          surfaces.push(...surface)
+          surfaces.push(...packed)
         }
       }
       for (let i = 0; i < count; i += 1) {
@@ -108,7 +110,7 @@ export function sweep(parts: SweepPart[], from: number, to: number, step: number
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-  geometry.setAttribute('surface', new THREE.Float32BufferAttribute(surfaces, 4))
+  geometry.setAttribute('surface', new THREE.Uint8BufferAttribute(surfaces, 4))
   geometry.setIndex(index)
   geometry.computeBoundingSphere()
   return geometry

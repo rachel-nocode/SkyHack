@@ -1,0 +1,35 @@
+import * as THREE from 'three'
+
+/**
+ * What shiny things mirror besides the sky: the dark road below them and the towers around them.
+ * The pattern hangs in the world rather than on the model, so it slides across the paint at speed.
+ */
+const SURROUNDINGS = /* glsl */ `
+vec3 roadLight() {
+  return uHorizon * 0.09 + uMid * 0.05 + uKeyColor * max(uKeyDir.y, 0.0) * 0.05 + uNight * vec3(0.035, 0.026, 0.02);
+}
+
+vec3 surroundings(vec3 dir, vec3 sky, float rough) {
+  float soft = 0.03 + rough * 0.7;
+  vec2 compass = normalize(dir.xz + vec2(1e-5));
+  float mass = texture2D(uNoise, (vWorld.xz + compass * 34.0) * 0.012).a;
+  float skyline = smoothstep(0.42, 0.66, mass) * 0.34 * (1.0 - uStorm * 0.7);
+  vec3 tower = mix(uHorizon, uMid, 0.5) * 0.32 + uNight * vec3(0.10, 0.075, 0.045);
+  vec3 c = mix(sky, tower, smoothstep(soft, -soft, dir.y - skyline) * 0.8);
+  vec2 spot = vWorld.xz + dir.xz / max(-dir.y, 0.08) * 0.6;
+  float mottle = texture2D(uNoise, spot * 0.09).r;
+  return mix(c, roadLight() * (0.5 + mottle), smoothstep(soft, -soft, dir.y + 0.035));
+}
+
+/** Soft light from all around. Undersides only get what the road throws back. */
+vec3 groundedLight(vec3 facing, vec3 sky) {
+  return mix(roadLight() * 1.6, sky, smoothstep(-0.95, 0.25, facing.y));
+}
+`
+
+/** The stock reflections, with the surroundings put in front of the sky. */
+export const GLOSSY_REFLECTIONS = SURROUNDINGS + THREE.ShaderChunk.envmap_physical_pars_fragment
+  .replace('envMapRotation * reflectVec, roughnessToMip( roughness ) );', /* glsl */ `envMapRotation * reflectVec, roughnessToMip( roughness ) );
+    envMapColor.rgb = surroundings( reflectVec, envMapColor.rgb, roughness );`)
+  .replace('envMapRotation * worldNormal, ENVMAP_MAX_LOD );', /* glsl */ `envMapRotation * worldNormal, ENVMAP_MAX_LOD );
+    envMapColor.rgb = groundedLight( worldNormal, envMapColor.rgb );`)

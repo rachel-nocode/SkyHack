@@ -40,7 +40,7 @@ export default defineConfig(({ mode }) => {
     server: { host: true, port: 5173 },
     preview: { host: true, port: 4173 },
     build: single
-      ? { outDir: 'dist-single', assetsInlineLimit: 1_000_000, rolldownOptions: { output: { codeSplitting: false } } }
+      ? { outDir: 'dist-single', assetsInlineLimit: 20_000_000, rolldownOptions: { output: { codeSplitting: false } } }
       : {},
   }
 })

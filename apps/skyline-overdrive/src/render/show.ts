@@ -17,6 +17,7 @@ import type { Quality } from './quality'
 import { createGarage, Racer, type Garage, type RideContext } from './racer'
 import { roadPoint, roadSpot, type RoadSpot } from './ribbon'
 import { RoadGlow } from './road-glow'
+import type { Sculptures } from './sculptures'
 import { Sparks } from './sparks'
 import type { Stage } from './stage'
 import { TrafficView } from './traffic-view'
@@ -67,9 +68,9 @@ export class Show {
   private rush = 0
   private untilFirework = 0
 
-  constructor(stage: Stage, quality: Quality, race: Race) {
+  constructor(stage: Stage, quality: Quality, sculptures: Sculptures, race: Race) {
     this.stage = stage
-    this.garage = createGarage(quality.id === 'low' ? 0.6 : 1)
+    this.garage = createGarage(sculptures, quality.id === 'low' ? 1 : 0)
     this.camera = new ChaseCamera(stage.camera)
     this.weather = new Weather(quality)
     this.traffic = new TrafficView()
@@ -82,7 +83,7 @@ export class Show {
     this.glow = new RoadGlow(140)
     const canvas = quality.id === 'low' ? 512 : 1024
     this.entries = CAST.map((look, id) => {
-      const racer = new Racer(look, this.garage, canvas)
+      const racer = new Racer(look, this.garage, id === PLAYER_ID ? canvas * 2 : canvas)
       racer.onImpact = ({ at, force, slide }, bike) => this.scuff(roadSpot(at, racer.spot.s, SPOT), force, slide, bike, id)
       return { racer, trail: new TailTrail(), arc: new SwingArc(), boost: 0 }
     })
@@ -317,7 +318,7 @@ export class Show {
     const gone = rider.state === 'down' && (racer.spot.h < -45 || racer.spot.s < race.player.s - 70)
     racer.group.visible = !gone && away > -90 && away < RIDER_SIGHT
     if (!racer.group.visible) return
-    racer.setDistance(Math.abs(away))
+    racer.setDistance(roadPoint(racer.spot.s, racer.spot.x, racer.spot.h, POINT).distanceTo(this.stage.camera.position))
 
     const boosting = rider.state === 'ride' && (isPlayer ? race.boosting || rider.surge > 0 : rider.surge > 0 || rider.v > 72)
     entry.boost = damp(entry.boost, boosting ? 1 : 0, boosting ? 14 : 6, dt)
@@ -345,6 +346,7 @@ export class Show {
       steer: isPlayer ? input.steer : clamp(rider.vx / 8, -1, 1),
       cheer: won ? clamp01(race.player.stateTime) : 0,
       time: this.time,
+      pace: race.pace,
     }
   }
 

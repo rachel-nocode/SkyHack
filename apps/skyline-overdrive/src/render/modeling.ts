@@ -6,12 +6,15 @@ import { TAU } from '../sim/math'
  * Models face -Z, with +X to their right and +Y up.
  */
 
+/** Brightest glow a corner can store. `art/export.py` packs the sculpted models to the same limit. */
+export const BRIGHTEST = 12
+
 /** How a patch of surface looks. `slot` picks a colour from the model's palette. */
-export interface Surface {
-  slot: number
-  rough: number
-  metal: number
-  glow: number
+export type Finish = readonly [slot: number, rough?: number, metal?: number, glow?: number]
+
+/** Squeezes a finish into the four bytes that every corner carries. */
+export function packFinish([slot, rough = 0.4, metal = 0, glow = 0]: Finish): number[] {
+  return [slot, Math.round(rough * 255), Math.round(metal * 255), Math.round((glow / BRIGHTEST) * 255)]
 }
 
 /** One slice through a body: a rounded rectangle standing across the Z axis. */
@@ -47,7 +50,7 @@ export class Modeler {
   private matrix = new THREE.Matrix4()
   private normalMatrix = new THREE.Matrix3()
   private flipped = false
-  private surface: Surface = { slot: 0, rough: 0.5, metal: 0, glow: 0 }
+  private surface = packFinish([0])
   private readonly skinIndex: number[] = []
   private readonly skinWeight: number[] = []
   private skin: Skin | null = null
@@ -63,8 +66,8 @@ export class Modeler {
     return Math.max(Math.min(sides, 5), Math.round(sides * this.detail))
   }
 
-  paint(slot: number, rough = 0.4, metal = 0, glow = 0): this {
-    this.surface = { slot, rough, metal, glow }
+  paint(...finish: Finish): this {
+    this.surface = packFinish(finish)
     return this
   }
 
@@ -240,7 +243,7 @@ export class Modeler {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3))
-    geometry.setAttribute('surface', new THREE.Float32BufferAttribute(this.surfaces, 4))
+    geometry.setAttribute('surface', new THREE.Uint8BufferAttribute(this.surfaces, 4))
     if (this.skinIndex.length > 0) {
       geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.skinIndex, 4))
       geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.skinWeight, 4))
@@ -261,8 +264,7 @@ export class Modeler {
     const n = normal.clone().applyMatrix3(this.normalMatrix).normalize()
     this.positions.push(p.x, p.y, p.z)
     this.normals.push(n.x, n.y, n.z)
-    const { slot, rough, metal, glow } = this.surface
-    this.surfaces.push(slot, rough, metal, glow)
+    this.surfaces.push(...this.surface)
     if (!this.skin) return
     const [first, second, pull] = this.skin(p)
     this.skinIndex.push(first, second, 0, 0)

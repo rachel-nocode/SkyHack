@@ -1,6 +1,9 @@
 import * as THREE from 'three'
 import { withAir } from './atmosphere'
-import { SIDE_VIEW, TOP_VIEW } from './livery'
+import { GLOSSY_REFLECTIONS } from './gloss'
+import { BIKE_CANVAS } from './livery'
+import { BRIGHTEST } from './modeling'
+import { WEAVES } from './weaves'
 
 /**
  * One material for every solid model. Colour, roughness, metal and glow are stored per corner
@@ -27,40 +30,60 @@ attribute vec4 surface;
 #ifdef USE_INSTANCING
   attribute vec3 aTint;
 #endif
+#ifdef SCULPTED
+  attribute vec4 shade;
+#endif
 uniform vec3 uSlots[${PALETTE_SIZE}];
 varying vec3 vPaint;
-varying vec3 vFinish;
+varying vec4 vFinish;
 varying vec3 vLocal;
 varying vec3 vFacing;
 flat varying int vSlot;
+flat varying int vWeave;
 `
 
 const VERTEX_BODY = /* glsl */ `
 #include <begin_vertex>
-int slot = int(surface.x + 0.5);
-vPaint = uSlots[slot];
+int kind = int(surface.x + 0.5);
+vSlot = kind & 7;
+vWeave = kind >> 3;
+vPaint = uSlots[vSlot];
 #ifdef USE_INSTANCING
-  if (slot == 0) vPaint = aTint;
+  if (vSlot == 0) vPaint = aTint;
 #endif
-vFinish = surface.yzw;
+vFinish = vec4(surface.yz / 255.0, surface.w * ${(BRIGHTEST / 255).toFixed(6)}, 1.0);
+#ifdef SCULPTED
+  vFinish.w = 1.0 - shade.x;
+#endif
 vLocal = position;
 vFacing = normal;
-vSlot = slot;
 `
 
+/** \`vFinish\` holds roughness, metal, glow, and how open to the sky this spot is. */
 const FRAGMENT_HEADER = /* glsl */ `
 uniform float uShine;
 uniform float uHurt;
 uniform sampler2D uDecal;
 varying vec3 vPaint;
-varying vec3 vFinish;
+varying vec4 vFinish;
 varying vec3 vLocal;
 varying vec3 vFacing;
 flat varying int vSlot;
+flat varying int vWeave;
+#ifdef SCULPTED
+${WEAVES}
+#endif
+/** Deep folds only see light that comes straight at them. */
+float nookLight(vec3 facing, vec3 toLight) {
+  return clamp(abs(dot(facing, toLight)) + 2.0 * vFinish.w * vFinish.w - 1.0, 0.0, 1.0);
+}
 `
 
-const sideLength = SIDE_VIEW.toZ - SIDE_VIEW.fromZ
-const sideHeight = SIDE_VIEW.toY - SIDE_VIEW.fromY
+const { fromZ, toZ, fromY, toY, halfWidth, sideShare } = BIKE_CANVAS
+const length = toZ - fromZ
+const topMiddle = 0.5 - sideShare
+/** GLSL needs a dot in every number. */
+const n = (value: number) => value.toFixed(5)
 
 /**
  * Where on the painted canvas each kind of model looks up its graphics. The lookup jumps where one view
@@ -70,27 +93,26 @@ const sideHeight = SIDE_VIEW.toY - SIDE_VIEW.fromY
 const DECALS = {
   none: '',
   bike: /* glsl */ `
-    vec3 artX = dFdx(vLocal);
-    vec3 artY = dFdy(vLocal);
     if (vSlot == 0) {
-      float along = (vLocal.z - (${SIDE_VIEW.fromZ.toFixed(3)})) / ${sideLength.toFixed(3)};
-      float up = clamp((vLocal.y - ${SIDE_VIEW.fromY.toFixed(3)}) / ${sideHeight.toFixed(3)}, 0.004, 0.996);
-      bool above = vFacing.y > 0.72;
+      float along = (vLocal.z - (${n(fromZ)})) / ${n(length)};
+      float up = clamp((vLocal.y - ${n(fromY)}) / ${n(toY - fromY)}, 0.004, 0.996);
+      // The hump between the tail wings is painted from above too, right down its sides.
+      bool above = vFacing.y > 0.72 || (vLocal.z > 0.5 && abs(vLocal.x) < 0.066);
+      // The mudguard sits under the nose, so it borrows its stripes from just in front of it.
+      if (above && vLocal.y < 0.66) along = min(along, 0.05);
       vec2 at = above
-        ? vec2(along, 0.25 - clamp(vLocal.x / ${TOP_VIEW.toFixed(3)}, -0.99, 0.99) * 0.25)
-        : vec2(along, vLocal.x < 0.0 ? 0.75 + up * 0.25 : 0.5 + up * 0.25);
-      vec2 across = above ? vec2(artX.x, artY.x) * ${(0.25 / TOP_VIEW).toFixed(4)} : vec2(artX.y, artY.y) * ${(0.25 / sideHeight).toFixed(4)};
-      vec2 stepX = vec2(artX.z / ${sideLength.toFixed(3)}, across.x);
-      vec2 stepY = vec2(artY.z / ${sideLength.toFixed(3)}, across.y);
+        ? vec2(along, ${n(topMiddle)} * (1.0 - clamp(vLocal.x / ${n(halfWidth)}, -0.99, 0.99)))
+        : vec2(along, (vLocal.x < 0.0 ? ${n(1 - sideShare)} : ${n(1 - sideShare * 2)}) + up * ${n(sideShare)});
+      vec2 across = above ? vec2(grainX.x, grainY.x) * ${n(topMiddle / halfWidth)} : vec2(grainX.y, grainY.y) * ${n(sideShare / (toY - fromY))};
+      vec2 stepX = vec2(grainX.z / ${n(length)}, across.x);
+      vec2 stepY = vec2(grainY.z / ${n(length)}, across.y);
       diffuseColor.rgb = textureGrad(uDecal, at, stepX, stepY).rgb * (1.0 + wear);
     }
   `,
   suit: /* glsl */ `
-    vec2 artX = dFdx(vLocal.xy) * 0.5;
-    vec2 artY = dFdy(vLocal.xy) * 0.5;
     if (vSlot == 2) {
       vec2 at = vec2((vFacing.z > 0.0 ? 0.25 : 0.75) + clamp(vLocal.x, -0.49, 0.49) * 0.5, vLocal.y * 0.5);
-      diffuseColor.rgb = textureGrad(uDecal, at, artX, artY).rgb * (1.0 + wear);
+      diffuseColor.rgb = textureGrad(uDecal, at, grainX.xy * 0.5, grainY.xy * 0.5).rgb * (1.0 + wear);
     }
   `,
 } as const
@@ -102,11 +124,14 @@ export interface PaintOptions {
   decal?: keyof typeof DECALS
   /** Soft light from the camera's side, so a model never turns into a silhouette. */
   fill?: number
+  /** Mirrors the road and the towers, and lays clear lacquer over smooth paint. */
+  glossy?: boolean
+  /** For models from Blender: uses the shade baked into them, and draws fine textures like carbon and leather. */
+  sculpted?: boolean
 }
 
-export function createPaintMaterial(
-  colors: readonly string[], { grime = 1, motion = 1, decal = 'none', fill = 0 }: PaintOptions = {},
-): PaintMaterial {
+export function createPaintMaterial(colors: readonly string[], options: PaintOptions = {}): PaintMaterial {
+  const { grime = 1, motion = 1, decal = 'none', fill = 0, glossy = false, sculpted = false } = options
   const paint: PaintUniforms = {
     uSlots: {
       value: Array.from({ length: PALETTE_SIZE }, (_, i) => new THREE.Color(colors[i] ?? '#808080')),
@@ -115,7 +140,7 @@ export function createPaintMaterial(
     uHurt: { value: 0 },
     uDecal: { value: null },
   }
-  const material = withAir(new THREE.MeshStandardMaterial(), { key: `paint-${grime}-${decal}-${fill}`, motion, extend: (shader) => {
+  const extend = (shader: THREE.WebGLProgramParametersWithUniforms): void => {
     Object.assign(shader.uniforms, paint)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_HEADER}`)
@@ -123,23 +148,62 @@ export function createPaintMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAGMENT_HEADER}`)
       .replace('#include <color_fragment>', /* glsl */ `
+        vec3 grainX = dFdx(vLocal);
+        vec3 grainY = dFdy(vLocal);
         vec3 grit = texture2D(uNoise, vLocal.zy * 0.9 + vLocal.x * 0.37).rgb;
         float wear = (grit.r - 0.5) * 0.10 + (grit.b - 0.5) * 0.12;
         diffuseColor.rgb = vPaint * (1.0 + wear * ${grime.toFixed(2)});
         ${DECALS[decal]}
+        float roughnessFactor = vFinish.x + wear * 0.9 * ${grime.toFixed(2)} - uWet * 0.18;
+        float metalnessFactor = vFinish.y;
       `)
-      .replace('#include <roughnessmap_fragment>', /* glsl */ `
-        float roughnessFactor = clamp(vFinish.x + wear * 0.9 * ${grime.toFixed(2)} - uWet * 0.18, 0.05, 1.0);
+      .replace('#include <roughnessmap_fragment>', sculpted ? /* glsl */ `
+        Weave weave = weaveAt(grainX, grainY);
+        diffuseColor.rgb *= weave.tone;
+        roughnessFactor += weave.rough;
+      ` : '')
+      .replace('#include <metalnessmap_fragment>', /* glsl */ `
+        ${glossy ? LACQUER : ''}
+        roughnessFactor = clamp(roughnessFactor, 0.05, 1.0);
       `)
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;')
+      .replace('#include <normal_fragment_maps>', sculpted ? 'normal = tip(normal, weave.slope, grainX, grainY, -dFdx(vViewPosition), -dFdy(vViewPosition));' : '')
       .replace('#include <emissivemap_fragment>', /* glsl */ `
         totalEmissiveRadiance += vPaint * vFinish.z * uShine + vec3(1.0, 0.85, 0.7) * uHurt;
-        ${fill > 0 ? `totalEmissiveRadiance += diffuseColor.rgb * (uHorizon * 0.75 + 0.12) * ${fill.toFixed(2)} * pow(max(dot(normal, normalize(vViewPosition)), 0.0), 1.5);` : ''}
+        ${fill > 0 ? `totalEmissiveRadiance += diffuseColor.rgb * (uHorizon * 0.75 + 0.12) * vFinish.w * ${fill.toFixed(2)} * pow(max(dot(normal, normalize(vViewPosition)), 0.0), 1.5);` : ''}
       `)
-  } }) as PaintMaterial
+    if (sculpted) shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', BAKED_SHADE)
+    if (glossy) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <envmap_physical_pars_fragment>', GLOSSY_REFLECTIONS)
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat = lacquer;\nmaterial.clearcoatF0 = vec3(0.09);')
+    }
+  }
+  const base = glossy ? new THREE.MeshPhysicalMaterial({ clearcoat: 1 }) : new THREE.MeshStandardMaterial()
+  if (sculpted) base.defines = { ...base.defines, SCULPTED: '' }
+  const material = withAir(base, {
+    key: ['paint', grime, decal, fill, glossy, sculpted].join(), motion, extend,
+    nook: sculpted ? 'nookLight(normal, directLight.direction)' : undefined,
+  }) as PaintMaterial
   material.paint = paint
   return material
 }
+
+/** Smooth paint sits under clear lacquer: a dull metallic colour with a sharp mirror on top. */
+const LACQUER = /* glsl */ `
+  float lacquer = step(vFinish.x, 0.3) * step(vFinish.y, 0.3) * step(vFinish.z, 0.01);
+  roughnessFactor += lacquer * 0.2;
+  metalnessFactor = mix(metalnessFactor, 0.35, lacquer);
+`
+
+/** Dims light from all around by the shade baked into the model. */
+const BAKED_SHADE = /* glsl */ `
+  reflectedLight.indirectDiffuse *= computeMultiBounceOcclusion(vFinish.w, material.diffuseContribution);
+  float square = saturate(dot(geometryNormal, geometryViewDir));
+  reflectedLight.indirectSpecular *= computeSpecularOcclusion(square, vFinish.w, material.roughness);
+  #ifdef USE_CLEARCOAT
+    clearcoatSpecularIndirect *= computeSpecularOcclusion(saturate(dot(geometryClearcoatNormal, geometryViewDir)), vFinish.w, material.clearcoatRoughness);
+  #endif
+`
 
 /** Concrete, steel and signs: static things beside the road, with real-world sized texture. */
 export function createStructureMaterial(colors: readonly string[], concrete: THREE.Texture): PaintMaterial {

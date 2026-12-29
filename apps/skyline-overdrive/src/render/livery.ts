@@ -18,14 +18,17 @@ export interface Livery {
   /** Colour for lettering that has to stand out from the paint. */
   ink: string
   suit: string
+  /** Who pays for the bike: one of the companies with a billboard along the road. */
+  sponsor: string
 }
 
 type Pen = CanvasRenderingContext2D
 
-/** The bike's side view: z runs left to right, y runs up. */
-const SIDE = { fromZ: -1.03, toZ: 1.03, fromY: 0.15, toY: 1.1 }
-/** The bike seen from above: z runs left to right, x runs down. */
-const TOP = 0.25
+/**
+ * How the bike's canvas is shared out, from the top: its left side, its right side, then the bike seen
+ * from above. z runs left to right. Up the sides runs y, and down the last strip runs x.
+ */
+export const BIKE_CANVAS = { fromZ: -1.03, toZ: 1.03, fromY: 0.15, toY: 1.1, halfWidth: 0.25, sideShare: 0.36 } as const
 
 const PATTERNS: Record<PatternId, (pen: Pen, livery: Livery) => void> = {
   slash: (pen, { accent, ink }) => {
@@ -129,15 +132,37 @@ function band(pen: Pen, color: string, z: number, width: number): void {
   pen.fill()
 }
 
-/** Writes in metres, centred on a point. `flip` is for surfaces seen the other way round. */
-function letter(pen: Pen, text: string, z: number, y: number, height: number, color: string, flip: boolean, lean = -0.18): void {
+interface Lettering {
+  text: string
+  /** The middle of the word. */
+  at: [number, number]
+  height: number
+  color: string
+  /** For surfaces seen the other way round. */
+  flip?: boolean
+  lean?: number
+  /** Turns the word anticlockwise, in radians. */
+  turn?: number
+  /** Colour of a thin border, so the word stays readable on top of a pattern. */
+  edge?: string
+}
+
+/** Writes in metres. */
+function letter(pen: Pen, { text, at, height, color, flip = false, lean = -0.18, turn = 0, edge }: Lettering): void {
   pen.save()
-  pen.translate(z, y)
+  pen.translate(...at)
+  pen.rotate(turn)
   pen.scale((flip ? -1 : 1) * (height / 100), -height / 100)
   pen.transform(1, 0, lean, 1, 0, 0)
   pen.font = `800 138px ${SIGN_FONT}`
   pen.textAlign = 'center'
   pen.textBaseline = 'middle'
+  if (edge) {
+    pen.strokeStyle = edge
+    pen.lineWidth = 22
+    pen.lineJoin = 'round'
+    pen.strokeText(text, 0, 6)
+  }
   pen.fillStyle = color
   pen.fillText(text, 0, 6)
   pen.restore()
@@ -146,7 +171,7 @@ function letter(pen: Pen, text: string, z: number, y: number, height: number, co
 function finish(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
+  texture.anisotropy = 8
   return texture
 }
 
@@ -171,43 +196,55 @@ function coat(size: number, color: string): [HTMLCanvasElement, Pen] {
   return [canvas, pen]
 }
 
-/** Top quarter: left side. Second quarter: right side. Bottom half: from above. */
 export function paintBikeLivery(livery: Livery, size: number): THREE.CanvasTexture {
   const [canvas, pen] = coat(size, livery.paint)
-  const { fromZ, toZ, fromY, toY } = SIDE
-  const quarter = size / 4
-  for (const right of [false, true]) {
-    pen.save()
-    pen.beginPath()
-    pen.rect(0, right ? quarter : 0, size, quarter)
-    pen.clip()
-    pen.translate(0, (right ? quarter : 0) + quarter)
-    pen.scale(size / (toZ - fromZ), -quarter / (toY - fromY))
-    pen.translate(-fromZ, -fromY)
-    PATTERNS[livery.pattern](pen, livery)
-    letter(pen, livery.number, -0.22, 0.55, 0.24, livery.ink, right)
-    letter(pen, livery.name, 0.68, 0.905, 0.055, livery.ink, right)
-    letter(pen, 'OVERDRIVE', -0.68, 0.865, 0.033, livery.ink, right)
-    pen.restore()
+  const { fromZ, toZ, fromY, toY, halfWidth, sideShare } = BIKE_CANVAS
+  const { number, name, sponsor, paint, accent, ink } = livery
+  const side = size * sideShare
+  for (const flip of [false, true]) {
+    const top = flip ? side : 0
+    strip(pen, top, size, side, () => {
+      pen.translate(0, top + side)
+      pen.scale(size / (toZ - fromZ), -side / (toY - fromY))
+      pen.translate(-fromZ, -fromY)
+      PATTERNS[livery.pattern](pen, livery)
+      letter(pen, { text: number, at: [-0.44, 0.757], height: 0.17, color: ink, edge: paint, flip })
+      letter(pen, { text: sponsor, at: [-0.045, 0.262], height: sponsor.length > 9 ? 0.05 : 0.066, color: ink, edge: paint, flip, turn: -0.06 })
+      letter(pen, { text: 'OVERDRIVE', at: [-0.17, 0.904], height: 0.028, color: ink, edge: paint, flip })
+      letter(pen, { text: name, at: [0.63, 0.888], height: 0.04, color: ink, edge: paint, flip, turn: 0.2 })
+    })
   }
+  const above = size - side * 2
+  strip(pen, side * 2, size, above, () => {
+    pen.translate(0, side * 2 + above / 2)
+    pen.scale(size / (toZ - fromZ), above / (halfWidth * 2))
+    pen.translate(-fromZ, 0)
+    pen.fillStyle = accent
+    // Twin stripes run from the front wheel to the seat.
+    for (const x of [-0.05, 0.018]) pen.fillRect(-1.05, x, 1.35, 0.032)
+    pen.fillRect(0.5, -0.058, 0.4, 0.116)
+    pen.fillStyle = paint
+    pen.fillRect(-0.9, -0.2, 0.205, 0.4)
+    const digits = number.length > 1 ? 0.092 : 0.125
+    // On the tail for whoever is behind, and on the nose for whoever is about to be passed.
+    for (const [z, facing, color, edge] of [[0.7, 1, standOut(accent, [ink, paint]), accent], [-0.782, -1, ink, paint]] as const) {
+      pen.save()
+      pen.transform(0, facing, -facing, 0, z, 0)
+      letter(pen, { text: number, at: [0, 0], height: digits, color, edge, lean: 0 })
+      pen.restore()
+    }
+  })
+  return finish(canvas)
+}
+
+/** Paints one strip of a canvas without spilling into its neighbours. */
+function strip(pen: Pen, top: number, width: number, height: number, draw: () => void): void {
   pen.save()
   pen.beginPath()
-  pen.rect(0, size / 2, size, size / 2)
+  pen.rect(0, top, width, height)
   pen.clip()
-  pen.translate(0, size * 0.75)
-  pen.scale(size / (toZ - fromZ), size / 2 / (TOP * 2))
-  pen.translate(-fromZ, 0)
-  pen.fillStyle = livery.accent
-  // Twin stripes from nose to tail, with the number on the seat hump for whoever is behind.
-  for (const x of [-0.055, 0.02]) pen.fillRect(-1.05, x, 1.35, 0.035)
-  pen.fillRect(0.5, -0.2, 0.36, 0.4)
-  pen.save()
-  pen.translate(0.68, 0)
-  pen.transform(0, 1, -1, 0, 0, 0)
-  letter(pen, livery.number, 0, 0, 0.2, livery.ink, false, 0)
+  draw()
   pen.restore()
-  pen.restore()
-  return finish(canvas)
 }
 
 /** Left half: the rider's back. Right half: the chest. x runs across, y runs up, in metres. */
@@ -235,15 +272,12 @@ export function paintSuitLivery(livery: Livery, size: number): THREE.CanvasTextu
       pen.fillRect(side * 0.135 - 0.02, 0, 0.04, 0.9)
     }
     // Seen from behind, the rider's right is on the viewer's right.
-    if (front) letter(pen, 'OVERDRIVE', 0, 1.325, 0.027, livery.ink, true, 0)
+    if (front) letter(pen, { text: 'OVERDRIVE', at: [0, 1.325], height: 0.027, color: livery.ink, flip: true, lean: 0 })
     else {
-      letter(pen, livery.name, 0, 1.345, 0.05, livery.ink, false, 0)
-      letter(pen, livery.number, 0, 1.17, 0.23, standOut(livery.suit, [livery.paint, livery.accent]), false, 0)
+      letter(pen, { text: livery.name, at: [0, 1.345], height: 0.05, color: livery.ink, lean: 0 })
+      letter(pen, { text: livery.number, at: [0, 1.17], height: 0.23, color: standOut(livery.suit, [livery.paint, livery.accent]), lean: 0 })
     }
     pen.restore()
   }
   return finish(canvas)
 }
-
-export const SIDE_VIEW = SIDE
-export const TOP_VIEW = TOP

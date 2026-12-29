@@ -1,5 +1,6 @@
 import { Sound } from '../audio/sound'
 import { QUALITY, guessQuality, type Quality, type QualityId } from '../render/quality'
+import { loadSculptures, type Sculptures } from '../render/sculptures'
 import { SIGN_FONT } from '../render/signs'
 import { Show } from '../render/show'
 import { Stage } from '../render/stage'
@@ -61,14 +62,14 @@ export class Game {
   private idle = 0
   private sinceBooth = 0
 
-  constructor(canvas: HTMLCanvasElement, quality: Quality, sound: Sound) {
+  constructor(canvas: HTMLCanvasElement, quality: Quality, sculptures: Sculptures, sound: Sound) {
     this.sound = sound
     const { muted } = loadPreferences()
     this.state = { screen: 'title', paused: false, muted, device: this.controls.device, stats: null }
     sound.setMuted(muted)
     this.race = new Race(1)
     this.stage = new Stage(canvas, quality)
-    this.show = new Show(this.stage, quality, this.race)
+    this.show = new Show(this.stage, quality, sculptures, this.race)
     this.show.weather.onStrike = (distance) => this.live && sound.thunder(distance)
     this.show.onFirework = (distance) => this.live && sound.play('firework', Math.min(1, 34 / distance))
     this.controls.onDevice = (device) => this.change({ device })
@@ -293,15 +294,17 @@ function chooseQuality(): Quality {
 
 /** Gets everything ready, reporting how far along it is from 0 to 1. */
 export async function loadGame(canvas: HTMLCanvasElement, progress: (share: number) => void): Promise<Game> {
+  const models = loadSculptures()
   // Signs and bike numbers are painted with this font, so it has to be here first.
   await Promise.all([600, 800].map((weight) => document.fonts.load(`${weight} 64px ${SIGN_FONT}`))).catch(() => {})
+  const sculptures = await models
   progress(0.15)
   await breathe()
   const sound = new Sound()
   await sound.prepare().catch((problem: unknown) => console.warn('No sound on this device.', problem))
   progress(0.4)
   await breathe()
-  const game = new Game(canvas, chooseQuality(), sound)
+  const game = new Game(canvas, chooseQuality(), sculptures, sound)
   progress(0.8)
   await breathe()
   // The first frame builds every shader. Better behind the loading screen than in the first corner.

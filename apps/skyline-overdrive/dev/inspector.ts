@@ -3,6 +3,7 @@ import { CAST } from '../src/render/cast'
 import { QUALITY, type QualityId } from '../src/render/quality'
 import { createGarage, Racer, type RideContext } from '../src/render/racer'
 import { roadPoint } from '../src/render/ribbon'
+import { loadSculptures } from '../src/render/sculptures'
 import { Stage } from '../src/render/stage'
 import { Show } from '../src/render/show'
 import { Autopilot } from '../src/sim/autopilot'
@@ -51,7 +52,8 @@ interface Until {
   input?: Partial<RaceInput>
 }
 
-const garage = createGarage(1)
+const sculptures = await loadSculptures()
+const garage = createGarage(sculptures, 0)
 const placed: THREE.Group[] = []
 let match: { race: Race; pilot: Autopilot; show: Show } | null = null
 
@@ -60,7 +62,7 @@ const inspector = {
   /** Starts a race that plays itself, one fixed step at a time. */
   start({ seed = 7, skill = 0.8 }: { seed?: number; skill?: number } = {}) {
     const race = new Race(seed)
-    const show = match?.show ?? new Show(stage, quality, race)
+    const show = match?.show ?? new Show(stage, quality, sculptures, race)
     show.reset()
     match = { race, pilot: new Autopilot(skill, seed), show }
     show.camera.switchTo('grid', true)
@@ -118,13 +120,13 @@ const inspector = {
   },
   /** Puts one of the cast on the road, mid-ride, holding whatever pose the numbers describe. */
   ride({ who, s, x, rider = {}, attack, context = {}, settle = 40 }: RideShot) {
-    const racer = new Racer(CAST[who], garage, 1024)
+    const racer = new Racer(CAST[who], garage, 2048)
     const state = { ...createRider(who, 100, 'pipe'), s, x, v: 52, ...rider }
     if (attack) {
       const move = attack.kind === 'kick' ? KICK : WEAPONS[state.weapon].moves[attack.step % WEAPONS[state.weapon].moves.length]
       state.attack = { ...attack, move, touched: [] }
     }
-    const around = { boosting: false, braking: false, steer: 0, guarding: false, cheer: 0, time: 0, ...context }
+    const around = { boosting: false, braking: false, steer: 0, guarding: false, cheer: 0, time: 0, pace: 1, ...context }
     // Run the pose for a moment so every spring comes to rest, walking the swing up to its time.
     for (let i = 0; i < settle; i += 1) {
       if (state.attack && attack) state.attack.time = (attack.time * (i + 1)) / settle
