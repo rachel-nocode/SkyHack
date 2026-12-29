@@ -1,4 +1,6 @@
 .screen {
+  /* One pixel on a laptop, and more on a big monitor, so small print stays readable from a few steps back. */
+  --px: clamp(1px, 0.125vmin, 2px);
   position: fixed;
   inset: 0;
   display: flex;
@@ -12,7 +14,7 @@
   border-radius: 3px;
   background: var(--coral);
   color: var(--ink);
-  font: 800 clamp(22px, 3.4vmin, 32px) / 1.1 var(--font);
+  font: 800 clamp(22px, 3.4vmin, 48px) / 1.1 var(--font);
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -46,7 +48,7 @@
   gap: 1.4em;
   width: max-content;
   min-width: 7.4em;
-  font-size: clamp(34px, 6.2vmin, 62px);
+  font-size: clamp(34px, 6.2vmin, 96px);
 }
 
 .button kbd {
@@ -87,7 +89,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px 26px;
-  font-size: clamp(17px, 2.3vmin, 21px);
+  font-size: clamp(17px, 2.3vmin, 33px);
 }
 
 .guide li {
@@ -121,7 +123,7 @@
 .pitch {
   max-width: 21em;
   margin: clamp(16px, 3.4vmin, 34px) 0 clamp(20px, 4vmin, 40px);
-  font-size: clamp(21px, 3vmin, 29px);
+  font-size: clamp(21px, 3vmin, 43px);
   line-height: 1.22;
   text-wrap: balance;
 }
@@ -138,6 +140,7 @@
   align-items: center;
   gap: 0 30px;
   padding-left: clamp(0px, 3.4vw, 64px);
+  font-size: calc(18 * var(--px));
 }
 
 .title footer strong {
@@ -199,7 +202,7 @@
 
 .result-card {
   --inset: clamp(0px, 3.4vw, 64px);
-  width: min(460px + var(--inset), 100%);
+  width: min(460 * var(--px) + var(--inset), 100%);
   margin: auto 0;
   padding-left: var(--inset);
   animation: arrive 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -212,7 +215,7 @@
 }
 
 .finish-place {
-  font: italic 800 clamp(92px, 21vmin, 190px) / 0.76 var(--font);
+  font: italic 800 clamp(92px, 21vmin, 300px) / 0.76 var(--font);
   letter-spacing: -0.03em;
 }
 
@@ -229,7 +232,7 @@
   border: 0.055em solid var(--sun);
   border-radius: 0.09em;
   color: var(--sun);
-  font: 800 clamp(64px, 13vmin, 116px) / 1 var(--font);
+  font: 800 clamp(64px, 13vmin, 190px) / 1 var(--font);
   rotate: 7deg;
   animation: stamp 0.34s cubic-bezier(0.2, 1.5, 0.5, 1) 1.02s both;
 }
@@ -244,22 +247,22 @@
 
 .verdict {
   margin-top: 0.7em;
-  font-size: clamp(22px, 3vmin, 28px);
+  font-size: clamp(22px, 3vmin, 43px);
 }
 
 .final-score {
   margin: 0.02em 0 0.1em;
   color: var(--sun);
-  font: italic 800 clamp(52px, 9.4vmin, 86px) / 1 var(--font);
+  font: italic 800 clamp(52px, 9.4vmin, 136px) / 1 var(--font);
   font-variant-numeric: tabular-nums;
 }
 
 .result-card dl div {
   display: flex;
   justify-content: space-between;
-  padding: 3px 0;
+  padding: calc(3 * var(--px)) 0;
   border-bottom: 1px solid rgb(255 247 236 / 0.16);
-  font-size: 20px;
+  font-size: calc(20 * var(--px));
 }
 
 .result-card dt {
@@ -267,8 +270,8 @@
 }
 
 .standing {
-  margin: 18px 0 8px;
-  font-size: 23px;
+  margin: calc(18 * var(--px)) 0 calc(8 * var(--px));
+  font-size: calc(23 * var(--px));
 }
 
 .standing strong {
@@ -278,7 +281,7 @@
 
 .results .menu-list {
   flex-direction: row;
-  margin-top: 20px;
+  margin-top: calc(20 * var(--px));
 }
 
 .results .menu-list .button {
@@ -286,7 +289,7 @@
 }
 
 .tag-entry {
-  margin-top: 20px;
+  margin-top: calc(20 * var(--px));
   transition: opacity 0.25s;
 }
 
@@ -296,7 +299,7 @@
 
 .tag-entry > p {
   margin-bottom: 8px;
-  font-size: 21px;
+  font-size: calc(21 * var(--px));
 }
 
 .tag-letters {
@@ -311,7 +314,7 @@
   border: 0;
   border-bottom: 5px solid rgb(255 247 236 / 0.35);
   background: none;
-  font: 800 clamp(48px, 8vmin, 68px) / 1.02 var(--font);
+  font: 800 clamp(48px, 8vmin, 116px) / 1.02 var(--font);
   cursor: pointer;
 }
 
@@ -349,9 +352,9 @@
   display: grid;
   grid-template-columns: 1.6em 1fr auto auto 5.4em;
   align-items: baseline;
-  gap: 0 14px;
-  padding: 4px 8px;
-  font-size: 21px;
+  gap: 0 0.66em;
+  padding: calc(4 * var(--px)) calc(8 * var(--px));
+  font-size: calc(21 * var(--px));
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
