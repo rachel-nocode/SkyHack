@@ -2,19 +2,19 @@ import * as THREE from 'three'
 import { clamp, damp, smoothstep } from '../sim/math'
 import { moveLength, type WeaponId } from '../sim/moves'
 import type { Rider, Side } from '../sim/rider'
-import { curvatureAt } from '../sim/track'
+import type { Actor, Blow, RideContext } from './actor'
 import { bikeColors, createSmear, FRONT_AXLE, REAR_AXLE, STEER_AXIS, STEER_TOP } from './bike-model'
 import type { Look } from './cast'
-import { paintBikeLivery, paintSuitLivery } from './livery'
+import type { Outfit } from './wardrobe'
 import { createPaintMaterial, type PaintMaterial } from './materials'
 import { RiderPose, type PoseInput } from './pose'
-import { roadMatrix, roadSpot, type RoadSpot } from './ribbon'
+import { onScreen, roadMatrix, roadSpot, type RoadSpot } from './ribbon'
 import { suitColors } from './rider-model'
 import type { Sculptures } from './sculptures'
 import { createAim, createJoints, createSkeleton, JOINTS, poseBones, type Aim, type Joints } from './skeleton'
 import { Streamers } from './streamers'
 import {
-  createBikeTumble, createRagdoll, readBikeTumble, readRagdoll, setBikeTumble, setTumble, type Impact,
+  createBikeTumble, createRagdoll, readBikeTumble, readRagdoll, setTumble, standTumble, type Impact,
 } from './tumble'
 import { buildWeapon, CHAIN_LINKS, WEAPON_COLORS, WEAPON_LENGTH } from './weapon-model'
 
@@ -40,26 +40,6 @@ export function createGarage(sculptures: Sculptures, sharpest: number): Garage {
 /** Metres from the camera where the next simpler model takes over. */
 const FARTHEST = [12, 36] as const
 
-/** What the race is doing around this rider, beyond the rider's own numbers. */
-export interface RideContext {
-  boosting: boolean
-  braking: boolean
-  steer: number
-  guarding: boolean
-  cheer: number
-  time: number
-  /** How fast race time runs: below 1 in slow motion. */
-  pace: number
-}
-
-export interface Crash {
-  side: Side
-  /** Metres a second sideways and up. */
-  shove: number
-  lift: number
-  overEdge: boolean
-}
-
 interface Wheel {
   spokes: THREE.Mesh
   disc: THREE.Mesh
@@ -73,7 +53,7 @@ const MAX_LEAN = 0.86
 const FILL = 0.3
 
 /** One rider and bike, drawn from the race's numbers and thrown about when they crash. */
-export class Racer {
+export class Racer implements Actor {
   readonly group = new THREE.Group()
   /** The bike's place in the world this frame. */
   readonly matrix = new THREE.Matrix4()
@@ -82,7 +62,6 @@ export class Racer {
   readonly joints: Joints = createJoints()
   readonly weaponTip = v()
   readonly weaponGrip = v()
-  readonly look: Look
   /** Where the rider's body is on the road. In a crash this leaves the bike behind. */
   readonly spot: RoadSpot = { s: 0, x: 0, h: 0 }
   /** Where the bike is once the two have come apart. */
@@ -121,15 +100,14 @@ export class Racer {
   private flash = 0
   private blinking = 0
 
-  constructor(look: Look, garage: Garage, canvasSize: number) {
-    this.look = look
+  constructor(look: Look, garage: Garage, outfit: Outfit) {
     this.garage = garage
     const { livery, shape } = look
     this.level = garage.sharpest
     this.bikePaint = createPaintMaterial(bikeColors(livery.paint, livery.accent), { grime: 0.5, motion: 0, decal: 'bike', fill: FILL, glossy: true, sculpted: true })
-    this.bikePaint.paint.uDecal.value = paintBikeLivery(livery, canvasSize)
+    this.bikePaint.paint.uDecal.value = outfit.bike
     this.suitPaint = createPaintMaterial(suitColors(livery.paint, livery.accent, livery.suit), { grime: 0.6, motion: 0, decal: 'suit', fill: FILL, glossy: true, sculpted: true })
-    this.suitPaint.paint.uDecal.value = paintSuitLivery(livery, garage.rider.canvas, canvasSize)
+    this.suitPaint.paint.uDecal.value = outfit.suit
 
     this.bike.matrixAutoUpdate = false
     this.bike.add(this.piece('body'), this.steering)
@@ -190,10 +168,13 @@ export class Racer {
     return { spokes, disc, smear, radius: axle.y }
   }
 
-  /** A white flash when hit. */
+  jolt(side: Side, power: number): void {
+    this.pose.jolt(side, power)
+  }
+
   hurt(side: Side, power: number): void {
     this.flash = 1
-    this.pose.jolt(side, power)
+    this.jolt(side, power)
   }
 
   /** Flickers for a while, to show that nothing can hurt this rider yet. */
@@ -207,7 +188,7 @@ export class Racer {
   }
 
   /** Lets go of the bars. From here the crash physics drive both the rider and the bike. */
-  crash(rider: Rider, { side, shove, lift, overEdge }: Crash): void {
+  crash(rider: Rider, { side, shove, lift, overEdge }: Blow): void {
     this.crashed = true
     const { matrix } = this
     const forward = v(0, 0, -1).transformDirection(matrix)
@@ -219,7 +200,7 @@ export class Racer {
       forward.clone().multiplyScalar(side * 7).addScaledVector(right, -4),
       overEdge,
     )
-    setBikeTumble(this.wreck, matrix)
+    standTumble(this.wreck, matrix)
     this.wreck.launch(
       rider.s,
       forward.clone().multiplyScalar(rider.v * 0.93).addScaledVector(right, side * shove * 0.55).add(v(0, lift * 0.35, 0)),
@@ -272,7 +253,7 @@ export class Racer {
   }
 
   private updateRide(rider: Rider, context: RideContext, dt: number): void {
-    const bend = curvatureAt(rider.s)
+    const bend = onScreen.track.curvatureAt(rider.s)
     const leanGoal = rider.airborne
       ? rider.vx * 0.035
       : clamp(rider.vx * 0.052 + bend * rider.v * rider.v * 0.045, -MAX_LEAN, MAX_LEAN)
@@ -409,8 +390,6 @@ export class Racer {
   }
 
   dispose(): void {
-    this.bikePaint.paint.uDecal.value?.dispose()
-    this.suitPaint.paint.uDecal.value?.dispose()
     this.bikePaint.dispose()
     this.suitPaint.dispose()
     this.chain.dispose()

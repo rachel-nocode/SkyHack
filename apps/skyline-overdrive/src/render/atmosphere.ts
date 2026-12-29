@@ -29,8 +29,14 @@ export interface Mood {
   storm: number
   night: number
   wet: number
+  /** How much of the sun, the moon and the stars is hidden, from 0 to 1. */
+  veil: number
+  /** Which painted clouds go with it. */
+  clouds: CloudSheet
 }
 
+/** The painted skies. More than one mood can share the same clouds, lit in another way. */
+export type CloudSheet = 'golden' | 'storm' | 'night'
 export type MoodId = 'golden' | 'storm' | 'night'
 
 export const MOODS: Record<MoodId, Mood> = {
@@ -38,19 +44,19 @@ export const MOODS: Record<MoodId, Mood> = {
     azimuth: 0.62, elevation: 0.17, key: '#ffa766', keyPower: 6,
     zenith: '#1f3f85', mid: '#c27693', horizon: '#dd8a74', glow: '#ffb565', glowPower: 1.45,
     cloudLit: '#ffb878', cloudShade: '#5f6fa6', cloudBase: '#a8604f', fog: 0.00086, ambient: 1.5, exposure: 0.98,
-    storm: 0, night: 0, wet: 0.16,
+    storm: 0, night: 0, wet: 0.16, veil: 0, clouds: 'golden',
   },
   storm: {
     azimuth: 0.7, elevation: 1.1, key: '#b4c7d6', keyPower: 1,
     zenith: '#36444f', mid: '#4d5e6a', horizon: '#5c6d78', glow: '#93b0ab', glowPower: 1,
     cloudLit: '#b4c2ca', cloudShade: '#46566b', cloudBase: '#b5dccf', fog: 0.0085, ambient: 1.15, exposure: 1.05,
-    storm: 1, night: 0.55, wet: 1,
+    storm: 1, night: 0.55, wet: 1, veil: 1, clouds: 'storm',
   },
   night: {
     azimuth: 0.98, elevation: 0.4, key: '#a9c4ff', keyPower: 2,
     zenith: '#050817', mid: '#101c42', horizon: '#2a3b70', glow: '#5a70ab', glowPower: 1.15,
     cloudLit: '#7b92cc', cloudShade: '#151d3c', cloudBase: '#4a2b52', fog: 0.00095, ambient: 0.8, exposure: 1.2,
-    storm: 0, night: 1, wet: 0.62,
+    storm: 0, night: 1, wet: 0.62, veil: 0, clouds: 'night',
   },
 }
 
@@ -58,11 +64,6 @@ export const MOODS: Record<MoodId, Mood> = {
 export const CLOUD_TOP = -34
 
 const color = (hex: string) => new THREE.Color(hex)
-
-const tone = (r: number, g: number, b: number) => new THREE.Color().setRGB(r, g, b)
-/** Colours of artificial light: street lamps, the roof lamps of the hall, and the cables of the bridge at night. */
-export const LAMP_TONES = { street: tone(1, 0.68, 0.36), hall: tone(1, 0.82, 0.6), cables: tone(0.42, 0.82, 1) } as const
-const vec3 = ({ r, g, b }: THREE.Color) => `vec3(${[r, g, b].map((part) => part.toFixed(3)).join()})`
 
 export const air = {
   uTime: { value: 0 },
@@ -79,6 +80,7 @@ export const air = {
   uStorm: { value: 0 },
   uNight: { value: 0 },
   uWet: { value: 0 },
+  uVeil: { value: 0 },
   uFlash: { value: 0 },
   /** Which way the last bolt of lightning struck. */
   uStrike: { value: new THREE.Vector3(0, 0, -1) },
@@ -119,6 +121,7 @@ uniform float uFog;
 uniform float uStorm;
 uniform float uNight;
 uniform float uWet;
+uniform float uVeil;
 uniform float uFlash;
 uniform vec3 uStrike;
 uniform float uRush;
@@ -129,8 +132,6 @@ uniform vec4 uBeam;
 uniform vec3 uBeamDir;
 uniform float uRoof;
 uniform float uPixel;
-#define LAMP_COLOR ${vec3(LAMP_TONES.street)}
-#define CABLE_COLOR ${vec3(LAMP_TONES.cables)}
 #define CLOUD_TOP ${CLOUD_TOP.toFixed(1)}
 `
 
@@ -294,7 +295,7 @@ export interface LightState {
 export function setMood(from: Mood, to: Mood, t: number): LightState {
   const blend = (target: THREE.Color, a: string, b: string, scale = 1) =>
     target.set(a).lerp(tint.set(b), t).multiplyScalar(scale)
-  const mix = (key: 'keyPower' | 'glowPower' | 'fog' | 'ambient' | 'exposure' | 'storm' | 'night' | 'wet') =>
+  const mix = (key: 'keyPower' | 'glowPower' | 'fog' | 'ambient' | 'exposure' | 'storm' | 'night' | 'wet' | 'veil') =>
     lerp(from[key], to[key], t)
   air.uKeyDir.value
     .copy(keyDirection(from, scratchA))
@@ -312,22 +313,15 @@ export function setMood(from: Mood, to: Mood, t: number): LightState {
   air.uStorm.value = mix('storm')
   air.uNight.value = mix('night')
   air.uWet.value = mix('wet')
+  air.uVeil.value = mix('veil')
   return { keyPower: mix('keyPower'), ambient: mix('ambient'), exposure: mix('exposure') }
 }
 
-interface MoodStop {
+/** Where along a road a mood is fully in place. */
+export interface MoodStop {
   s: number
   mood: MoodId
 }
-
-/** Where along the course each mood is fully in place. */
-const MOOD_STOPS: readonly MoodStop[] = [
-  { s: 0, mood: 'golden' },
-  { s: 1980, mood: 'golden' },
-  { s: 2330, mood: 'storm' },
-  { s: 2960, mood: 'storm' },
-  { s: 3240, mood: 'night' },
-]
 
 export interface MoodBlend {
   from: MoodId
@@ -335,11 +329,11 @@ export interface MoodBlend {
   t: number
 }
 
-export function moodAt(s: number): MoodBlend {
+export function moodAt(stops: readonly MoodStop[], s: number): MoodBlend {
   let index = 0
-  while (index < MOOD_STOPS.length - 1 && s > MOOD_STOPS[index + 1].s) index += 1
-  const a = MOOD_STOPS[index]
-  const b = MOOD_STOPS[Math.min(index + 1, MOOD_STOPS.length - 1)]
+  while (index < stops.length - 1 && s > stops[index + 1].s) index += 1
+  const a = stops[index]
+  const b = stops[Math.min(index + 1, stops.length - 1)]
   const t = a === b ? 0 : clamp01((s - a.s) / (b.s - a.s))
   return { from: a.mood, to: b.mood, t: smoothstep(0, 1, t) }
 }

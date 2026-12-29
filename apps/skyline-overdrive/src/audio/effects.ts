@@ -148,6 +148,28 @@ const RECIPES = {
       kit.tone({ type: 'square', at: 0.22, from: NOTE.e4, attack: 0.01, hold: 0.09, decay: 0.05, gain: 0.12 })
     },
   },
+  /** A car flashing its lights before it swings: the tyres let go and the engine screams. */
+  carWarning: {
+    seconds: 0.95, peak: 0.62,
+    build(kit) {
+      const engine = kit.through(kit.drive(4), kit.filter('lowpass', 1900))
+      engine.tone({ type: 'sawtooth', from: 74, to: 190, glide: 0.62, attack: 0.04, hold: 0.5, decay: 0.22, gain: 0.7 })
+      engine.tone({ type: 'sawtooth', from: 111, to: 285, glide: 0.62, attack: 0.04, hold: 0.5, decay: 0.22, gain: 0.45 })
+      for (const [from, to] of [[1180, 1420], [1620, 1510]]) {
+        kit.noise({ attack: 0.05, hold: 0.42, decay: 0.24, gain: 0.55, filter: { type: 'bandpass', from, to, q: 11 } })
+      }
+      for (const at of [0, 0.2, 0.4]) kit.tone({ type: 'square', at, from: NOTE.b4, attack: 0.008, hold: 0.07, decay: 0.05, gain: 0.1 })
+    },
+  },
+  /** An air horn, low enough to feel. */
+  truckHorn: {
+    seconds: 1.4, peak: 0.66,
+    build(kit) {
+      const cone = kit.through(kit.filter('peaking', 620, 1, 8), kit.filter('lowpass', 2300), kit.drive(2.2))
+      for (const from of [NOTE.e3 / 2, NOTE.b3 / 2, NOTE.e3, 233.08]) cone.tone({ type: 'sawtooth', from, to: from * 1.01, attack: 0.05, hold: 0.62, decay: 0.45, gain: 0.3 })
+      kit.noise({ color: 'pink', attack: 0.03, hold: 0.6, decay: 0.3, gain: 0.12, filter: { type: 'bandpass', from: 1900, q: 0.8 } })
+    },
+  },
 
   // Knockouts and crashes
   knockout: {
@@ -206,6 +228,62 @@ const RECIPES = {
       kit.noise({ at: 0.04, color: 'brown', attack: 0.02, decay: 2.4, gain: 0.9, filter: { type: 'lowpass', from: 420, to: 60 } })
       crack(kit, 0, 3000, 1, 0.03)
       kit.noise({ at: 0.12, color: 'crackle', attack: 0.05, decay: 1.7, gain: 1.4, filter: { type: 'highpass', from: 900 } })
+    },
+  },
+  /** Two cars meeting side on. */
+  crunch: {
+    seconds: 1.8, peak: 1,
+    build(kit) {
+      const body = kit.through(kit.drive(3.6))
+      thud(body, 0, 118, 30, 0.6, 1)
+      body.noise({ decay: 0.32, gain: 1, filter: { type: 'lowpass', from: 3600, to: 140 } })
+      crack(kit, 0, 1500, 1.1, 0.08)
+      kit.modes({ base: 138, ratios: SHEET, ring: 0.7, gain: 0.5 })
+      wreckage(kit, 0.01, 1, 16, 0.6)
+    },
+  },
+  /** A fuel tank letting go. The bang comes from the explosion, this is what follows it out. */
+  tankBurst: {
+    seconds: 1.8, peak: 0.8,
+    build(kit) {
+      kit.noise({ attack: 0.01, decay: 1.5, gain: 0.9, filter: { type: 'bandpass', from: 4200, to: 620, q: 0.8 } })
+      kit.modes({ base: 96, ratios: SHEET, ring: 0.9, gain: 0.6 })
+      thud(kit, 0, 150, 40, 0.5, 0.9)
+    },
+  },
+  /** An empty steel drum hitting the road, then rolling. */
+  barrelRoll: {
+    seconds: 1.2, peak: 0.6,
+    build(kit) {
+      for (const [at, gain] of [[0, 1], [0.19, 0.6], [0.33, 0.45], [0.45, 0.35], [0.56, 0.28], [0.66, 0.22]]) {
+        kit.modes({ at, base: 176, ratios: [1, 1.59, 2.14, 2.92, 4.1], ring: 0.3, gain: gain * 0.6 })
+        crack(kit, at, 900, gain * 0.7, 0.03)
+      }
+      kit.noise({ at: 0.1, color: 'brown', attack: 0.1, hold: 0.4, decay: 0.5, gain: 0.8, filter: { type: 'bandpass', from: 210, q: 1.4 } })
+    },
+  },
+  /** The same drum, sent back with a swing. */
+  bat: {
+    seconds: 1.3, peak: 0.9,
+    build(kit) {
+      thud(kit, 0, 190, 60, 0.2, 0.9)
+      crack(kit, 0, 2300, 1, 0.03)
+      kit.modes({ base: 262, ratios: [1, 1.59, 2.14, 2.92, 4.1, 5.6], ring: 0.95, gain: 0.55 })
+      swish(kit, 0.03, [500, 2400, 900], 0.5, 0.5)
+    },
+  },
+  /** Forty tonnes of steel landing on the road. */
+  gateSlam: {
+    seconds: 3.4, peak: 1,
+    build(kit) {
+      const body = kit.through(kit.drive(4))
+      thud(body, 0, 84, 22, 1.5, 1)
+      body.noise({ color: 'brown', decay: 1.1, gain: 1, filter: { type: 'lowpass', from: 900, to: 60 } })
+      crack(kit, 0, 1100, 1.1, 0.09)
+      kit.modes({ base: 62, ratios: SHEET, ring: 2.6, gain: 0.7 })
+      kit.modes({ base: 149, ratios: BAR, ring: 1.7, gain: 0.3 })
+      thud(kit, 0.16, 70, 30, 0.5, 0.5)
+      kit.noise({ at: 0.03, color: 'crackle', attack: 0.02, decay: 1.4, gain: 1, filter: { type: 'bandpass', from: 2200, q: 0.6 } })
     },
   },
 
@@ -345,6 +423,42 @@ const RECIPES = {
       swell(kit, [NOTE.e2, NOTE.b2, NOTE.e3], 0.09, 0.6, 1500, 0.5)
     },
   },
+  /** A cell clicking into the box, and the charge running in. */
+  pickCell: {
+    seconds: 1.1, peak: 0.56,
+    build(kit) {
+      crack(kit, 0, 1700, 0.7, 0.02)
+      kit.tone({ type: 'sawtooth', at: 0.03, from: NOTE.e3, to: NOTE.e5, glide: 0.42, attack: 0.05, hold: 0.3, decay: 0.2, gain: 0.22, filter: { type: 'lowpass', from: 420, to: 3400 } })
+      for (const [i, note] of [NOTE.e5, NOTE.g5, NOTE.b5].entries()) bell(kit, 0.34 + i * 0.05, note, 0.5, 0.3)
+    },
+  },
+  /** The box taking a charge off a wreck. Quiet, because there is a lot going on. */
+  charge: {
+    seconds: 0.8, peak: 0.34,
+    build(kit) {
+      kit.tone({ type: 'triangle', from: NOTE.e4, to: NOTE.e6, glide: 0.4, attack: 0.05, hold: 0.24, decay: 0.24, gain: 0.5 })
+      kit.noise({ attack: 0.2, decay: 0.3, gain: 0.12, filter: { type: 'bandpass', from: 1600, to: 6800, q: 3 } })
+    },
+  },
+  /** The box is nearly empty. */
+  chargeLow: {
+    seconds: 1.2, peak: 0.46,
+    build(kit) {
+      for (const at of [0, 0.32, 0.64]) {
+        kit.tone({ type: 'square', at, from: NOTE.b5, hold: 0.09, decay: 0.05, gain: 0.3, filter: { type: 'lowpass', from: 3600 } })
+        kit.tone({ type: 'square', at: at + 0.13, from: NOTE.g5, hold: 0.09, decay: 0.05, gain: 0.3, filter: { type: 'lowpass', from: 3600 } })
+      }
+    },
+  },
+  /** The box running dry: everything winds down to one long note. */
+  powerDown: {
+    seconds: 3.4, peak: 0.6,
+    build(kit) {
+      kit.tone({ type: 'sawtooth', from: NOTE.e4, to: 41, glide: 1.5, attack: 0.02, hold: 0.7, decay: 0.8, gain: 0.5, filter: { type: 'lowpass', from: 2600, to: 160 } })
+      kit.tone({ at: 0.9, from: NOTE.b5, attack: 0.04, hold: 1.5, decay: 0.7, gain: 0.16 })
+      thud(kit, 0, 90, 30, 0.8, 0.8)
+    },
+  },
   snap: {
     seconds: 0.6, peak: 0.7,
     build(kit) {
@@ -407,6 +521,22 @@ const RECIPES = {
       kit.noise({ attack: 0.02, decay: 1.6, gain: 0.12, filter: { type: 'highpass', from: 4200 } })
     },
   },
+  /** More of them on the way. */
+  waveIn: {
+    seconds: 1.8, peak: 0.72,
+    build(kit) {
+      swell(kit, [NOTE.e2, NOTE.b2, NOTE.e3, 174.61], 0.06, 1.3, 2300, 1)
+      for (const [at, gain] of [[0, 1], [0.21, 0.7], [0.31, 0.9]]) thud(kit, at, 128, 42, 0.3, gain)
+    },
+  },
+  /** The road is clear. */
+  waveClear: {
+    seconds: 1.5, peak: 0.5,
+    build(kit) {
+      for (const [i, note] of [NOTE.e4, NOTE.g4, NOTE.b4, NOTE.e5].entries()) bell(kit, i * 0.075, note, 0.8, 0.34)
+      swell(kit, [NOTE.e3, NOTE.g3, NOTE.b3], 0.08, 1.1, 1700, 0.4)
+    },
+  },
   firework: {
     seconds: 1.8, peak: 0.6,
     build(kit) {
@@ -426,6 +556,24 @@ const RECIPES = {
       crack(kit, 0.085, 1900, 0.9, 0.02)
       thud(kit, 0.085, 190, 90, 0.06, 0.5)
       kit.tone({ at: 0.1, from: 3100, to: 6400, glide: 0.4, attack: 0.08, decay: 0.36, gain: 0.03 })
+    },
+  },
+  /** Somebody opening the channel on the helmet radio. */
+  radioOn: {
+    seconds: 0.34, peak: 0.3,
+    build(kit) {
+      const speaker = kit.through(kit.filter('bandpass', 1900, 0.9), kit.drive(2))
+      speaker.noise({ attack: 0.002, hold: 0.05, decay: 0.1, gain: 0.6 })
+      speaker.tone({ type: 'square', at: 0.09, from: NOTE.e5, hold: 0.04, decay: 0.03, gain: 0.3 })
+      speaker.tone({ type: 'square', at: 0.16, from: NOTE.b5, hold: 0.05, decay: 0.05, gain: 0.3 })
+    },
+  },
+  radioOff: {
+    seconds: 0.3, peak: 0.2,
+    build(kit) {
+      const speaker = kit.through(kit.filter('bandpass', 1900, 0.9), kit.drive(2))
+      speaker.tone({ type: 'square', from: NOTE.e5, hold: 0.04, decay: 0.03, gain: 0.3 })
+      speaker.noise({ at: 0.06, attack: 0.002, hold: 0.04, decay: 0.12, gain: 0.5 })
     },
   },
 

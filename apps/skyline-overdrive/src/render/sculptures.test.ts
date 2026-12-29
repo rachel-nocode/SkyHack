@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
+import * as foes from '../sim/foes'
+import { ROSTER } from '../sim/roster'
 import { EXHAUSTS, FRONT_AXLE, REAR_AXLE } from './bike-model'
-import { CAST } from './cast'
+import { lookOf, PLAYER_LOOK } from './cast'
 import { RiderPose } from './pose'
 import { unpackBike, unpackRider, type Sculpture } from './sculptures'
 import { BONES, createSkeleton, type JointId } from './skeleton'
@@ -62,7 +64,9 @@ describe('the sculpted rider', () => {
   it('unpacks without damage', () => expectWhole(rider.pieces))
 
   it('has a helmet for everyone, simpler at each distance', () => {
-    for (const name of ['body', ...CAST.map(({ shape }) => `crest.${shape.crest}`)]) {
+    const riders = [...ROSTER, ...Object.values(foes)].filter(({ ride = 'bike' }) => ride === 'bike')
+    const crests = new Set([PLAYER_LOOK, ...riders.map(lookOf)].map(({ shape }) => `crest.${shape.crest}`))
+    for (const name of ['body', ...crests]) {
       const sizes = rider.pieces[name].map((geometry) => geometry.index!.count)
       expect(sizes, name).toHaveLength(3)
       expect([...sizes].sort((a, b) => b - a), name).toEqual(sizes)

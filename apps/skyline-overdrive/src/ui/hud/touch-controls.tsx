@@ -1,8 +1,8 @@
 import { useRef, type PointerEvent } from 'react'
-import { clamp } from '../sim/math'
-import type { Game } from '../play/game'
-import { fill, useFrame } from './hooks'
-import { Icon } from './icons'
+import type { Game } from '../../play/game'
+import { clamp } from '../../sim/math'
+import { fill, useFrame } from '../hooks'
+import { Icon } from '../icons'
 
 /** Pixels of thumb travel for full lock. */
 const REACH = 58

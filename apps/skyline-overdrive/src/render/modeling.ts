@@ -296,6 +296,16 @@ export class Modeler {
   }
 }
 
+/** A heart, `size` metres wide, as an outline for `plate`. */
+export function heartOutline(size: number, points = 28): Array<[number, number]> {
+  return Array.from({ length: points }, (_, i) => {
+    const t = (i / points) * TAU
+    const wide = 16 * Math.sin(t) ** 3
+    const high = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)
+    return [(wide / 32) * size, ((high + 2.5) / 32) * size]
+  })
+}
+
 function center(points: THREE.Vector3[]): THREE.Vector3 {
   return points.reduce((sum, point) => sum.add(point), v(0, 0, 0)).multiplyScalar(1 / points.length)
 }

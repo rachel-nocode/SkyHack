@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { RaceStats } from '../sim/race'
+import type { RaceStats } from '../sim/quick-race'
 import { posterName, posterWords, type Run } from './poster'
 
 const stats: RaceStats = { score: 41250, rank: 'S', place: 2, knockouts: 5, nearMisses: 9, bestChain: 4, topSpeedMph: 188, seconds: 84.62 }

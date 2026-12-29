@@ -1,6 +1,6 @@
 import { FONT } from '../font'
 import type { Photo } from '../render/photo'
-import type { RaceStats } from '../sim/race'
+import type { RaceStats } from '../sim/quick-race'
 import { clock, ordinal, points, verdict } from './format'
 
 /** One finished race, signed. */

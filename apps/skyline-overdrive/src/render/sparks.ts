@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clamp01 } from '../sim/math'
 import type { Rider, Side } from '../sim/rider'
+import { ROAD_HALF_WIDTH } from '../sim/track'
 import type { Particle, Particles } from './particles'
 import type { RoadSpot } from './ribbon'
 
@@ -13,6 +14,7 @@ const JET = new THREE.Color('#66bcff')
 const DUST = new THREE.Color('#e8ddd0')
 const SMOKE = new THREE.Color('#5a5350')
 const MIST = new THREE.Color('#dfe9f2')
+const SOOT = new THREE.Color('#2b2725')
 
 /** A random number between -1 and 1. */
 const jitter = () => Math.random() * 2 - 1
@@ -136,18 +138,40 @@ export class Sparks {
     this.particles.spawn({ kind: 'ring', ...spot, vs: v, life: 0.34, size: size * 0.25, grow: size * 3.4, color, power: 2.6 })
   }
 
-  explode(spot: RoadSpot, v: number): void {
+  /** `size` is 1 for a mine, and more when something bigger goes up. */
+  explode(spot: RoadSpot, v: number, size = 1): void {
     const middle = { ...spot, h: spot.h + 0.8 }
-    this.flare(middle, v, 5, FIRE, 9, 0.2)
-    this.shockwave(middle, v, FIRE, 8)
+    this.flare(middle, v, 5 * size, FIRE, 9, 0.2)
+    this.shockwave(middle, v, FIRE, 8 * size)
     // Every puff starts as fire and ends as smoke.
     this.repeat(24, () => ({
-      ...this.smoke(middle, v, between(0.8, 1.9), 0.8, FIRE), vx: jitter() * 6, vh: between(1, 7), life: between(0.45, 1.6), power: 4.5,
+      ...this.smoke(middle, v, between(0.8, 1.9) * size, 0.8, FIRE), vx: jitter() * 6 * size, vh: between(1, 7), life: between(0.45, 1.6), power: 4.5,
     }))
     this.repeat(60, () => ({
       kind: 'spark', ...middle, vs: v + jitter() * 18, vx: jitter() * 15, vh: between(1, 15),
       life: between(0.35, 1.1), size: between(0.016, 0.045), gravity: 19, drag: 1, bounce: 0.45, color: HOT, power: between(6, 16), streak: 0.035,
     }))
+  }
+
+  /** Something very heavy landing right across the road. */
+  slam(s: number): void {
+    this.repeat(46, () => ({
+      ...this.smoke({ s, x: jitter() * ROAD_HALF_WIDTH, h: 0.2 }, 0, between(0.7, 1.5), 0.42, DUST), vs: jitter() * 12, vx: jitter() * 3, vh: between(0.4, 3), life: between(0.8, 2),
+    }))
+    this.repeat(60, () => ({
+      kind: 'spark', s, x: jitter() * ROAD_HALF_WIDTH, h: 0.1, vs: jitter() * 14, vx: jitter() * 5, vh: between(1, 9),
+      life: between(0.3, 0.8), size: between(0.014, 0.034), gravity: 19, drag: 1.1, bounce: 0.45, color: HOT, power: between(5, 13), streak: 0.035,
+    }))
+  }
+
+  /** Smoke from something that will not last much longer. `heat` runs from 0 to 1, and past half there is fire in it. */
+  smoulder(spot: RoadSpot, v: number, dt: number, heat: number, width: number): void {
+    if (Math.random() > heat * 46 * dt * this.amount) return
+    const fire = heat > 0.5 && Math.random() < heat * 0.6
+    this.particles.spawn({
+      ...this.smoke({ ...spot, x: spot.x + jitter() * width * 0.6 }, v, between(0.4, 0.9) + heat * 0.5, 0.3 + heat * 0.35, fire ? FIRE : SOOT),
+      vh: between(1, 3), life: between(0.6, 1.4), ...(fire && { power: 4 }),
+    })
   }
 
   /** Spray, dust and smoke from the back wheel, all the time. */

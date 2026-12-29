@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { MoodId } from './atmosphere'
+import type { CloudSheet } from './atmosphere'
 import { FullscreenPass, screenMaterial } from './bake'
 import { download } from './download'
 import goldenFile from './skies/golden.webp?url'
@@ -12,13 +12,17 @@ import stormFile from './skies/storm.webp?url'
  * them ahead of time. Each sky arrives as one black and white sheet with four pictures on it.
  */
 
-export type SkySheets = Record<MoodId, ImageBitmap>
+export type SkySheets = Record<CloudSheet, ImageBitmap>
+
+const FILES: Record<CloudSheet, string> = { golden: goldenFile, storm: stormFile, night: nightFile }
 
 export async function loadSkies(): Promise<SkySheets> {
-  const [golden, storm, night] = await Promise.all([goldenFile, stormFile, nightFile].map(async (file) =>
+  const sheets = await Promise.all(Object.entries(FILES).map(async ([id, file]) => [id, await createImageBitmap(
+    new Blob([await download(file)], { type: 'image/webp' }),
     // The sheets hold measurements, not colours, so nothing may tidy them up on the way in.
-    createImageBitmap(new Blob([await download(file)], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })))
-  return { golden, storm, night }
+    { colorSpaceConversion: 'none', premultiplyAlpha: 'none' },
+  )]))
+  return Object.fromEntries(sheets)
 }
 
 const UNPACK = /* glsl */ `
@@ -34,7 +38,7 @@ void main() {
 `
 
 /** Folds each sheet's four pictures into the four channels of one texture. */
-export function unpackSkies(renderer: THREE.WebGLRenderer, sheets: SkySheets): Record<MoodId, THREE.WebGLRenderTarget> {
+export function unpackSkies(renderer: THREE.WebGLRenderer, sheets: SkySheets): Record<CloudSheet, THREE.WebGLRenderTarget> {
   const pass = new FullscreenPass()
   const unpack = (sheet: ImageBitmap): THREE.WebGLRenderTarget => {
     const from = new THREE.Texture(sheet)
@@ -46,7 +50,7 @@ export function unpackSkies(renderer: THREE.WebGLRenderer, sheets: SkySheets): R
     from.dispose()
     return target
   }
-  const skies = { golden: unpack(sheets.golden), storm: unpack(sheets.storm), night: unpack(sheets.night) }
+  const skies = Object.fromEntries(Object.entries(sheets).map(([id, sheet]) => [id, unpack(sheet)])) as Record<CloudSheet, THREE.WebGLRenderTarget>
   renderer.setRenderTarget(null)
   pass.dispose()
   return skies

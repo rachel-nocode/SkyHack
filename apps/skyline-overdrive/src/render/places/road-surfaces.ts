@@ -1,36 +1,46 @@
 import * as THREE from 'three'
-import { TAU } from '../sim/math'
-import { BRIDGES, createFrame, frameAt, GAP, PAD_HALF_WIDTH, PAD_LENGTH, PADS, RAMPS, ROAD_HALF_WIDTH, TRACK_LENGTH, TUNNEL } from '../sim/track'
-import { air, AIR_FUNCTIONS, AIR_UNIFORMS, withAir } from './atmosphere'
-import type { BakedTextures } from './bake'
-import { ADD_LIGHT } from './materials'
-import { eachChunk, roadPoint, sweep, type SweepPart } from './ribbon'
+import { ROAD_HALF_WIDTH } from '../../sim/track'
+import { air, AIR_FUNCTIONS, AIR_UNIFORMS, withAir } from '../atmosphere'
+import type { BakedTextures } from '../bake'
+import { ADD_LIGHT } from '../materials'
+
+/** What the road itself is made of: tarmac, light strips, and the arrows and chequers painted on it. */
 
 const EDGE = ROAD_HALF_WIDTH
-/** Metres between street lamps. The road shader needs it too, to draw their light. */
+/** Metres between street lamps, and where the first pair stands. */
 export const LAMP_GAP = 45
 export const FIRST_LAMP = 20
-/** There are no street lamps on the bridge you cross at night. Its glowing cables light the road instead. */
-export const NIGHT_BRIDGE = BRIDGES[1]
-/** Palette slots used by the roadside structure material. */
-export const STRUCTURE_COLORS = [
-  '#a39c94', // 0 concrete
-  '#24282f', // 1 dark steel
-  '#8d959e', // 2 light steel
-  '#f0a92b', // 3 warning amber
-  '#c23a2c', // 4 signal red
-  '#ffd9a0', // 5 warm lamp
-  '#e9eef2', // 6 white paint
-  '#59d0ff', // 7 cool lamp
-] as const
+/** Most bridges one road can have. Their cables light the road at night. */
+export const MOST_BRIDGES = 4
+
+/**
+ * The road works out the light of every lamp, hall and cable by itself, near or far. So it has to
+ * know where on this road they are, and which colours they have.
+ */
+export const ground = {
+  /** From where to where the road runs through a building. */
+  uHall: { value: new THREE.Vector2() },
+  uCabled: { value: Array.from({ length: MOST_BRIDGES }, () => new THREE.Vector2()) },
+  uStreet: { value: new THREE.Color() },
+  uCableTone: { value: new THREE.Color() },
+  /** The light strips by day, in a storm, in the dark, and what they turn into along the last part of the road. */
+  uStripDay: { value: new THREE.Color() },
+  uStripStorm: { value: new THREE.Color() },
+  uStripDark: { value: new THREE.Color() },
+  uStripLate: { value: new THREE.Color() },
+  uStripTurn: { value: new THREE.Vector2() },
+}
 
 /** Colour of the light strip on the barriers, by distance along the road. */
 const STRIP_LIGHT = /* glsl */ `
+uniform vec3 uStripDay;
+uniform vec3 uStripStorm;
+uniform vec3 uStripDark;
+uniform vec3 uStripLate;
+uniform vec2 uStripTurn;
 vec3 stripLight(float s) {
-  vec3 day = vec3(1.0, 0.46, 0.14);
-  vec3 gale = vec3(1.0, 0.62, 0.2);
-  vec3 dark = mix(vec3(0.10, 0.66, 1.0), vec3(1.0, 0.14, 0.40), smoothstep(3700.0, 4300.0, s));
-  vec3 hue = mix(mix(day, gale, uStorm), dark, smoothstep(0.6, 1.0, uNight));
+  vec3 dark = mix(uStripDark, uStripLate, smoothstep(uStripTurn.x, uStripTurn.y, s));
+  vec3 hue = mix(mix(uStripDay, uStripStorm, uStorm), dark, smoothstep(0.6, 1.0, uNight));
   float chase = smoothstep(0.55, 1.0, fract(s / 26.0 - uTime * 1.6));
   return hue * mix(0.8, 3.4, max(uNight, uStorm * 0.9)) * (0.55 + chase * 1.1);
 }
@@ -39,7 +49,7 @@ vec3 stripLight(float s) {
 function deckMaterial(textures: BakedTextures): THREE.Material {
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 })
   return withAir(material, { key: 'deck', lamps: false, extend: (shader) => {
-    shader.uniforms.uAsphalt = { value: textures.asphalt }
+    Object.assign(shader.uniforms, ground, { uAsphalt: { value: textures.asphalt } })
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 across;\nvarying vec3 vAcross;\nvarying vec2 vRoad;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAcross = across;\nvRoad = vec2(uv.x - EDGE_X, uv.y);'.replace('EDGE_X', EDGE.toFixed(2)))
@@ -90,8 +100,18 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         vec3 acrossRoad;
         vec3 alongRoad;
 
+        uniform vec2 uHall;
+        uniform vec2 uCabled[BRIDGES];
+        uniform vec3 uStreet;
+        uniform vec3 uCableTone;
         /** 1 under the roof of the hall, 0 under the sky. */
-        float roofed(float s) { return smoothstep(HALL_FROM - 2.0, HALL_FROM + 10.0, s) * smoothstep(HALL_TO + 2.0, HALL_TO - 10.0, s); }
+        float roofed(float s) { return smoothstep(uHall.x - 2.0, uHall.x + 10.0, s) * smoothstep(uHall.y + 2.0, uHall.y - 10.0, s); }
+        /** 1 on a bridge, where glowing cables take over from the street lamps. */
+        float cabled(float s) {
+          float on = 0.0;
+          for (int i = 0; i < BRIDGES; i++) on = max(on, smoothstep(uCabled[i].x - 10.0, uCabled[i].x + 30.0, s) * smoothstep(uCabled[i].y + 10.0, uCabled[i].y - 30.0, s));
+          return on;
+        }
 
         /** The three long lamps under that roof, mirrored in the road, and the warm light they give. */
         vec3 hallLights(vec3 toEye, vec3 albedo) {
@@ -128,7 +148,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
               light += gloss * min(alpha2 / (3.1416 * d * d), 60.0) * 1.7 * smoothstep(0.03, 0.3, toLamp.y) / (1.0 + reach * 0.004);
             }
           }
-          light *= mix(LAMP_COLOR, CABLE_COLOR, smoothstep(BRIDGE_FROM - 10.0, BRIDGE_FROM + 30.0, vRoad.y) * smoothstep(BRIDGE_TO + 10.0, BRIDGE_TO - 30.0, vRoad.y));
+          light *= mix(uStreet, uCableTone, cabled(vRoad.y));
           vec3 bounce = reflect(-toEye, n);
           for (int side = -1; side <= 1; side += 2) {
             float wall = float(side) * STRIP_X;
@@ -142,9 +162,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
           }
           return light * max(uNight, uStorm);
         }
-      `.replaceAll('LAMP_GAP', LAMP_GAP.toFixed(1)).replaceAll('STRIP_X', (EDGE + 0.23).toFixed(2))
-        .replaceAll('HALL_FROM', TUNNEL.from.toFixed(1)).replaceAll('HALL_TO', TUNNEL.to.toFixed(1))
-        .replaceAll('BRIDGE_FROM', NIGHT_BRIDGE.from.toFixed(1)).replaceAll('BRIDGE_TO', NIGHT_BRIDGE.to.toFixed(1)))
+      `.replaceAll('LAMP_GAP', LAMP_GAP.toFixed(1)).replaceAll('STRIP_X', (EDGE + 0.23).toFixed(2)).replaceAll('BRIDGES', String(MOST_BRIDGES)))
       .replace('#include <map_fragment>', /* glsl */ `
         vec2 soft = fwidth(vRoad) * 0.75 + 0.004;
         deckUp = inverseTransformDirection(normalize(vNormal), viewMatrix);
@@ -237,7 +255,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
 /** Light strip along both barriers. Colour and rhythm follow the time of day. */
 function stripMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: air,
+    uniforms: { ...air, ...ground },
     toneMapped: false,
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
@@ -293,136 +311,7 @@ function arrowMaterial(hue: string): THREE.ShaderMaterial {
   })
 }
 
-function patchOnRoad(from: number, length: number, x: number, halfWidth: number, rise: (t: number) => number): THREE.BufferGeometry {
-  const rows = 8
-  const positions: number[] = []
-  const uvs: number[] = []
-  const index: number[] = []
-  for (let i = 0; i <= rows; i += 1) {
-    const t = i / rows
-    for (const side of [-1, 1]) {
-      const point = roadPoint(from + length * t, x + side * halfWidth, rise(t))
-      positions.push(point.x, point.y, point.z)
-      uvs.push(side * 0.5 + 0.5, t)
-    }
-    if (i < rows) {
-      const a = i * 2
-      index.push(a, a + 1, a + 3, a, a + 3, a + 2)
-    }
-  }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-  geometry.setIndex(index)
-  return geometry
-}
-
-const FRAME = createFrame()
-const DECK: SweepPart[] = [{ outline: [[-EDGE, 0], [EDGE, 0]] }]
-
-/**
- * The surface of the road. Every corner knows which way is across. Kilometres from the middle of the map, numbers are
- * too coarse to work that out from one pixel to the next, and mirrored lamps would break up into a weave.
- */
-function deckGeometry(from: number, to: number): THREE.BufferGeometry {
-  const geometry = sweep(DECK, from, to, 4)
-  const uv = geometry.getAttribute('uv')
-  const across = Array.from({ length: uv.count }, (_, i) => {
-    const { x, y, z } = frameAt(uv.getY(i), FRAME).right
-    return [x, y, z]
-  })
-  return geometry.setAttribute('across', new THREE.Float32BufferAttribute(across.flat(), 3))
-}
-
-const CONCRETE = [0, 0.86, 0, 0] as const
-const DARK_STEEL = [1, 0.42, 0.8, 0] as const
-const RAIL_PAINT = [6, 0.45, 0.1, 0] as const
-
-/** Where the handrail runs: distance from the middle of the road, and the heights of its two bars. */
-export const RAIL = { x: EDGE + 0.38, top: 1.06, middle: 0.84 } as const
-
-const pipe = (x: number, h: number, radius: number): SweepPart => ({
-  surface: RAIL_PAINT,
-  outline: Array.from({ length: 7 }, (_, i): [number, number] => [x - Math.cos(i * (TAU / 6)) * radius, h + Math.sin(i * (TAU / 6)) * radius]),
-})
-
-/** Handrails on both barriers. Too thin to throw a shadow worth having. */
-const RAILS: SweepPart[] = [-1, 1].flatMap((side) => [pipe(side * RAIL.x, RAIL.top, 0.055), pipe(side * RAIL.x, RAIL.middle, 0.032)])
-
-/** Barriers and the box girder that holds the road up. */
-const SHELL: SweepPart[] = [
-  { surface: CONCRETE, outline: [[EDGE, 0], [EDGE + 0.16, 0.22], [EDGE + 0.24, 0.62], [EDGE + 0.52, 0.62], [EDGE + 0.6, -0.1]] },
-  { surface: CONCRETE, outline: [[-EDGE - 0.6, -0.1], [-EDGE - 0.52, 0.62], [-EDGE - 0.24, 0.62], [-EDGE - 0.16, 0.22], [-EDGE, 0]] },
-  {
-    surface: CONCRETE,
-    outline: [
-      [EDGE + 0.6, -0.1], [EDGE + 0.6, -0.5], [EDGE - 1.6, -0.95], [EDGE - 3, -2.6], [-EDGE + 3, -2.6], [-EDGE + 1.6, -0.95],
-      [-EDGE - 0.6, -0.5], [-EDGE - 0.6, -0.1],
-    ],
-  },
-  { surface: DARK_STEEL, outline: [[EDGE - 3.2, -2.62], [EDGE - 3.6, -2.95], [EDGE - 4.2, -2.62]] },
-  { surface: DARK_STEEL, outline: [[-EDGE + 4.2, -2.62], [-EDGE + 3.6, -2.95], [-EDGE + 3.2, -2.62]] },
-]
-
-const STRIP: SweepPart[] = [
-  { outline: [[EDGE + 0.225, 0.5], [EDGE + 0.235, 0.6]] },
-  { outline: [[-EDGE - 0.235, 0.6], [-EDGE - 0.225, 0.5]] },
-]
-
-export interface Road {
-  group: THREE.Group
-  dispose: () => void
-}
-
-export function createRoad(textures: BakedTextures, structure: THREE.Material): Road {
-  const group = new THREE.Group()
-  const deck = deckMaterial(textures)
-  const strip = stripMaterial()
-  const padArrows = arrowMaterial('#39c6ff')
-  const rampArrows = arrowMaterial('#ff9a2e')
-  const geometries: THREE.BufferGeometry[] = []
-
-  const add = (geometry: THREE.BufferGeometry, material: THREE.Material, shadows: { cast?: boolean; receive?: boolean } = {}) => {
-    const mesh = new THREE.Mesh(geometry, material)
-    mesh.castShadow = shadows.cast ?? false
-    mesh.receiveShadow = shadows.receive ?? false
-    geometries.push(geometry)
-    group.add(mesh)
-    return mesh
-  }
-
-  eachChunk(100, (from, to) => {
-    for (const [a, b] of aroundGap(from, to)) {
-      add(deckGeometry(a, b), deck, { receive: true })
-      add(sweep(SHELL, a, b, 5), structure, { cast: true, receive: true })
-      add(sweep(STRIP, a, b, 5), strip)
-    }
-  })
-  eachChunk(300, (from, to) => {
-    for (const [a, b] of aroundGap(from, to)) add(sweep(RAILS, a, b, 5), structure, { receive: true })
-  })
-
-  for (const pad of PADS) {
-    const mesh = add(patchOnRoad(pad.s, PAD_LENGTH, pad.x, PAD_HALF_WIDTH, () => 0.03), padArrows)
-    mesh.renderOrder = 6
-  }
-  for (const ramp of RAMPS) {
-    const half = Math.min(ramp.halfWidth, EDGE - 0.1)
-    const mesh = add(patchOnRoad(ramp.from, ramp.length, ramp.x, half, (t) => t * ramp.height + 0.05), rampArrows)
-    mesh.renderOrder = 6
-  }
-  const finish = add(patchOnRoad(TRACK_LENGTH - 2, 4, 0, EDGE, () => 0.02), chequerMaterial())
-  finish.renderOrder = 6
-
-  return {
-    group,
-    dispose: () => {
-      geometries.forEach((geometry) => geometry.dispose())
-      for (const material of [deck, strip, padArrows, rampArrows]) material.dispose()
-    },
-  }
-}
-
+/** The finish line. */
 function chequerMaterial(): THREE.Material {
   const material = new THREE.MeshStandardMaterial({ roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 })
   return withAir(material, { key: 'chequer', extend: (shader) => {
@@ -438,11 +327,14 @@ function chequerMaterial(): THREE.Material {
   } })
 }
 
-/** Splits a stretch of road so nothing is built across the broken bridge. */
-function aroundGap(from: number, to: number): Array<[number, number]> {
-  if (to <= GAP.from || from >= GAP.to) return [[from, to]]
-  const pieces: Array<[number, number]> = []
-  if (from < GAP.from) pieces.push([from, GAP.from])
-  if (to > GAP.to) pieces.push([GAP.to, to])
-  return pieces
+export interface RoadSurfaces {
+  deck: THREE.Material
+  strip: THREE.Material
+  padArrows: THREE.Material
+  rampArrows: THREE.Material
+  chequers: THREE.Material
 }
+
+export const createRoadSurfaces = (textures: BakedTextures): RoadSurfaces => ({
+  deck: deckMaterial(textures), strip: stripMaterial(), padArrows: arrowMaterial('#39c6ff'), rampArrows: arrowMaterial('#ff9a2e'), chequers: chequerMaterial(),
+})

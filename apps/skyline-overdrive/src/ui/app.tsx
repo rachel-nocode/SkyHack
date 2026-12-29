@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
-import type { Game } from '../play/game'
-import { Hud } from './hud'
+import { useEffect, useState, type ComponentType } from 'react'
+import type { Game, Screen } from '../play/game'
+import { BACKDROPS } from './backdrops'
+import { CardScreen } from './card-screen'
+import { EndingScreen } from './ending-screen'
 import { useGameState } from './hooks'
+import { Hud } from './hud/hud'
 import { PauseScreen } from './pause-screen'
+import { ReportScreen } from './report-screen'
 import { ResultsScreen } from './results-screen'
 import { TitleScreen } from './title-screen'
 import { Wordmark } from './wordmark'
@@ -11,7 +15,7 @@ let loading: Promise<Game> | null = null
 
 /** Loads once, however many times React asks. */
 function load(progress: (share: number) => void): Promise<Game> {
-  loading ??= import('../play/game').then(({ loadGame }) => loadGame(document.querySelector<HTMLCanvasElement>('#stage')!, progress))
+  loading ??= import('../play/loading').then(({ loadGame }) => loadGame(document.querySelector<HTMLCanvasElement>('#stage')!, progress))
   return loading
 }
 
@@ -33,10 +37,23 @@ export function App() {
   return game ? <Machine game={game} /> : <Loading share={share} />
 }
 
+const SCREENS: Record<Screen, ComponentType<{ game: Game }>> = {
+  title: TitleScreen, card: CardScreen, race: RaceScreen, results: ResultsScreen, report: ReportScreen, ending: EndingScreen,
+}
+
 function Machine({ game }: { game: Game }) {
-  const { screen, paused } = useGameState(game)
-  if (screen === 'title') return <TitleScreen game={game} />
-  if (screen === 'results') return <ResultsScreen game={game} />
+  const { screen, ready } = useGameState(game)
+  const Current = SCREENS[screen]
+  return (
+    <>
+      <div className={ready ? 'curtain' : 'curtain drawn'}><img src={BACKDROPS.golden} alt="" /></div>
+      <Current game={game} />
+    </>
+  )
+}
+
+function RaceScreen({ game }: { game: Game }) {
+  const { paused } = useGameState(game)
   return (
     <>
       <Hud game={game} />

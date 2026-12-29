@@ -1,15 +1,19 @@
 import { useRef, useState } from 'react'
-import type { Game } from '../play/game'
-import type { RaceEvent } from '../sim/events'
-import { Keys, type Action } from './controls-guide'
-import { useFrame, useGameState, useRaceEvent } from './hooks'
+import type { Game } from '../../play/game'
+import { isHeavy } from '../../sim/bodies'
+import type { RaceEvent } from '../../sim/events'
+import { PLAYER_ID } from '../../sim/race'
+import { Keys, type Action } from '../controls-guide'
+import { useFrame, useGameState, useRaceEvent } from '../hooks'
 
-type TipId = 'steer' | 'strike' | 'counter' | 'nitro' | 'kick'
+type TipId = 'steer' | 'strike' | 'counter' | 'dodge' | 'bat' | 'nitro' | 'kick'
 
 interface Tip {
   id: TipId
   action: Action
   text: string
+  /** For thumbs, when the button is not one they can see. */
+  thumbs?: string
   /** True once the moment for this tip has come. */
   ready(game: Game): boolean
 }
@@ -17,11 +21,16 @@ interface Tip {
 const nearest = ({ race }: Game) =>
   race.rivals.reduce((least, rival) => (rival.state === 'down' ? least : Math.min(least, Math.abs(rival.s - race.player.s))), Infinity)
 
+/** True while anyone of this size is about to attack. */
+const threat = ({ race }: Game, heavy: boolean) => race.rivals.some(({ attack, body }) => attack !== null && isHeavy(body) === heavy)
+
 /** Taught one at a time, at the moment each one is useful. Doing it once makes it go away for good. */
 const TIPS: readonly Tip[] = [
+  { id: 'dodge', action: 'brake', text: 'Brake when its lights flash', thumbs: 'Lights flash? Pull your left thumb down to brake', ready: (game) => threat(game, true) },
+  { id: 'bat', action: 'strike', text: 'Swing at the barrels', ready: ({ race }) => race.hazards.barrels.some(({ s }) => s - race.player.s < 60) },
   { id: 'steer', action: 'steer', text: 'Steer', ready: ({ race }) => race.time > 0.3 },
   { id: 'strike', action: 'strike', text: 'Strike', ready: (game) => nearest(game) < 7 },
-  { id: 'counter', action: 'strike', text: 'Hit first while the ring closes', ready: ({ race }) => race.rivals.some((rival) => rival.attack !== null) },
+  { id: 'counter', action: 'strike', text: 'Hit first while the ring closes', ready: (game) => threat(game, false) },
   { id: 'nitro', action: 'nitro', text: 'Hold for nitro', ready: (game) => game.race.nitro > 0.45 && nearest(game) > 14 },
   { id: 'kick', action: 'kick', text: 'Kick them off the road', ready: (game) => game.race.time > 12 && nearest(game) < 6 },
 ]
@@ -31,8 +40,9 @@ const learned = new Set<TipId>()
 
 function lessonFrom(event: RaceEvent): TipId | null {
   if (event.type === 'boost') return 'nitro'
-  if (event.type === 'swing' && event.rider === 0) return event.kind === 'kick' ? 'kick' : 'strike'
-  if (event.type === 'hit' && event.attacker === 0 && event.counter) return 'counter'
+  if (event.type === 'batted') return 'bat'
+  if (event.type === 'swing' && event.rider === PLAYER_ID) return event.kind === 'kick' ? 'kick' : 'strike'
+  if (event.type === 'hit' && event.attacker === PLAYER_ID && event.counter) return 'counter'
   return null
 }
 
@@ -68,7 +78,7 @@ export function Coach({ game }: { game: Game }) {
       {tip && (
         <p key={tip.id} data-action={tip.action}>
           <Keys device={device} action={tip.action} />
-          {tip.text}
+          {(device === 'touch' && tip.thumbs) || tip.text}
         </p>
       )}
     </div>

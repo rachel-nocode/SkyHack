@@ -1,16 +1,23 @@
+import { isHeavy } from './bodies'
+import { trackFor } from './courses'
+import type { Delivery } from './delivery'
 import type { KnockoutCause, Phase, PickupKind, RaceEvent } from './events'
+import type { Goal } from './goal'
+import { Hazards } from './hazards'
 import { clamp, clamp01, sideOf } from './math'
 import { KICK, WEAPONS } from './moves'
+import { QUICK_RACE, type QuickRace } from './quick-race'
 import {
-  createRider, EDGE, inReach, isWindingUp, moveRider, startAttack, tickAttack,
+  createRider, extraLength, extraWidth, inReach, isRamming, isWindingUp, moveRider, overlapOf, separate, startAttack, tickAttack,
   type Attack, type AttackKind, type Drive, type MoveResult, type Rider, type Side,
 } from './rider'
-import { createRival, driveRival, type Rival } from './rival-brain'
+import { createRival, type Rival, type Tank } from './rival'
+import { driveRival } from './rival-brain'
 import { Rng } from './rng'
-import { FIELD_SIZE, ROSTER } from './roster'
-import { POINTS, rankFor, ScoreKeeper, type Rank } from './score'
+import { isBoss, type Fighter, type Meeting } from './roster'
+import { POINTS, ScoreKeeper } from './score'
 import { SlowMotion } from './slow-motion'
-import { GAP, LANES, stretchAt, TRACK_LENGTH, type StretchId } from './track'
+import { LANES, type Course, type StretchId, type Track } from './track'
 import { Traffic, type Vehicle } from './traffic'
 
 export interface RaceInput {
@@ -23,13 +30,6 @@ export interface RaceInput {
   kick: boolean
 }
 
-export interface Mine {
-  id: number
-  s: number
-  x: number
-  age: number
-}
-
 export interface Pickup {
   id: number
   kind: PickupKind
@@ -38,10 +38,17 @@ export interface Pickup {
   taken: boolean
 }
 
-export interface RaceStats {
+export type AnyGoal = QuickRace | Delivery
+
+/** A road, and something to do on it. */
+export interface Ride {
+  course: Course
+  goal: () => AnyGoal
+}
+
+/** What gets counted on any ride. */
+export interface RideStats {
   score: number
-  rank: Rank
-  place: number
   knockouts: number
   nearMisses: number
   bestChain: number
@@ -56,34 +63,47 @@ export const MPH = 2.23694
 
 const MAX_STEP = 1 / 120
 const COUNTDOWN = 3
-const TIME_LIMIT = 150
 const CRUISE = 52
 const NITRO = 80
 const BRAKE = 30
 const NITRO_BURN = 0.3
 const NITRO_REGEN = 0.035
 const DOWN_SECONDS = 1.5
+/** Anyone starting again this close to a broken bridge could not make the jump, so they start on the far side. */
+const RUN_UP = 130
+/** Once the ride is over, the bike rolls to a stop this far short of where the road ends. */
+const ROAD_END = 150
+/** A car or a truck this far below a broken bridge is not coming back up. */
+const LOST_BELOW = -1.5
+
 const TRAFFIC_DAMAGE = 95
-const MINE_DAMAGE = 22
+/** Hitting the barrier: on a missed charge, or after being knocked into it. */
+const SLAM = {
+  bike: { missed: 26, staggered: 30, dazed: 1.6 },
+  heavy: { missed: 70, staggered: 40, dazed: 1.9 },
+} as const
+/** What a charge does to the wrong target, and to whoever was charging. */
+const CRUNCH = { bike: 95, heavy: 80, charger: 30 } as const
+/** Kicking something heavier than yourself pushes you away instead. */
+const KICK_OFF = 9
+
 /** Slow motion for a takedown: nearly frozen at first, then speeding up as the rival tumbles. */
 const TAKEDOWN = {
+  minor: { scale: 0.16, hold: 0.24, recover: 1.05 },
   usual: { scale: 0.14, hold: 0.3, recover: 1.45 },
   edge: { scale: 0.16, hold: 0.3, recover: 1.75 },
   last: { scale: 0.1, hold: 0.8, recover: 2 },
 } as const
 /** How long the player stays safe once the camera is back on the road. */
 const TAKEDOWN_GRACE = 0.7
+/** Metres a second backwards for whoever runs into a closing gate. */
+const GATE_BOUNCE = 7
 /** With less open road than this, the bike changes lane by itself during a takedown. */
 const TAKEDOWN_SIGHT = 80
 const INPUT_MEMORY = 0.18
 const COMBO_MEMORY = 0.9
-
-const PICKUPS: ReadonlyArray<readonly [PickupKind, number, number]> = [
-  ['nitro', 350, -1.8], ['hammer', 610, -5.4], ['repair', 870, 1.8], ['chain', 1180, 5.4],
-  ['nitro', 1390, -1.8], ['hammer', 1610, 1.8], ['repair', 1900, -5.4], ['nitro', 2160, 1.8],
-  ['chain', 2420, -1.8], ['repair', 2860, 1.8], ['hammer', 3140, -5.4], ['nitro', 3400, -1.8],
-  ['chain', 3620, 5.4], ['repair', 3780, -1.8], ['hammer', 4020, 1.8], ['nitro', 4240, -1.8],
-]
+/** How near a tank a swing has to land. */
+const TANK_REACH = 2.3
 
 /**
  * A rival on the way down. The camera leaves the road to watch, so until it is over
@@ -99,16 +119,19 @@ export interface Takedown {
 }
 
 export class Race {
+  readonly track: Track
+  readonly goal: AnyGoal
   readonly player: Rider = createRider(PLAYER_ID, PLAYER_HEALTH, 'pipe')
-  readonly rivals: Rival[]
+  /** Everyone who has turned up so far, in order of their ids. */
+  readonly rivals: Rival[] = []
   readonly traffic: Traffic
-  readonly mines: Mine[] = []
+  readonly hazards = new Hazards()
   readonly pickups: Pickup[]
   readonly score = new ScoreKeeper()
   readonly slow = new SlowMotion()
 
   phase: Phase = 'grid'
-  /** Seconds since the lights went green. */
+  /** Seconds since the player got the controls. */
   time = 0
   nitro = 0.6
   boosting = false
@@ -117,8 +140,6 @@ export class Race {
   knockouts = 0
   nearMisses = 0
   topSpeed = 0
-  place = FIELD_SIZE
-  stats: RaceStats | null = null
   /** How fast race time is running against real time. Below 1 in slow motion. */
   pace = 1
   takedown: Takedown | null = null
@@ -133,25 +154,36 @@ export class Race {
   private sinceStrike = 0
   private facing: Side = 1
   private wasEmpty = false
-  private nextMine = 1
 
-  constructor(seed: number) {
+  constructor(seed: number, { course, goal }: Ride = QUICK_RACE) {
     this.rng = new Rng(seed)
-    this.traffic = new Traffic(new Rng(seed ^ 0x9e3779b9))
-    this.rivals = ROSTER.map((profile, i) => createRival(i + 1, profile))
-    this.pickups = PICKUPS.map(([kind, s, x], id) => ({ id, kind, s, x, taken: false }))
-    this.player.x = LANES[1]
-    this.rivals.forEach((rival, i) => {
-      rival.s = 7 + i * 5.5
-      rival.x = LANES[(i + 2) % LANES.length]
-    })
+    this.track = trackFor(course)
+    this.traffic = new Traffic(this.track, new Rng(seed ^ 0x9e3779b9))
+    this.pickups = course.pickups.map(([kind, s, x], id) => ({ id, kind, s, x, taken: false }))
+    this.goal = goal()
+    this.goal.setUp(this)
+  }
+
+  /** Puts someone new on the road. They keep the same id, and place in `rivals`, for the whole ride. */
+  addRival(fighter: Fighter, meeting: Meeting): Rival {
+    const rival = createRival(this.rivals.length + 1, fighter, meeting)
+    this.rivals.push(rival)
+    return rival
+  }
+
+  /** The lights go green, or the way in is over. */
+  begin(): void {
+    const { goal }: { goal: Goal } = this
+    this.phase = 'racing'
+    goal.begin?.(this)
+    this.emit({ type: 'go' })
   }
 
   /** Advances by real time. Slow motion and small physics steps are handled inside. */
   step(realDt: number, input: RaceInput): void {
-    this.input = input
-    if (input.strike) this.buffered = { kind: 'strike', age: 0 }
-    if (input.kick) this.buffered = { kind: 'kick', age: 0 }
+    this.input = this.phase === 'arrival' ? NEUTRAL_INPUT : input
+    if (this.input.strike) this.buffered = { kind: 'strike', age: 0 }
+    if (this.input.kick) this.buffered = { kind: 'kick', age: 0 }
     this.pace = this.slow.tick(realDt)
     this.stepTakedown(realDt)
     let remaining = realDt * this.pace
@@ -173,40 +205,29 @@ export class Race {
     return id === PLAYER_ID ? this.player : this.rivals[id - 1]
   }
 
-  /** Rivals take turns, so a crowd is tense but fair. */
-  mayAttack(rival: Rival): boolean {
-    const { player } = this
-    const limit = player.s > 1900 ? 2 : 1
-    const busy = this.rivals.filter((other) => other.attack !== null).length
-    return (
-      this.phase === 'racing' && rival.cooldown <= 0 && busy < limit &&
-      player.state !== 'down' && player.safe <= 0 && !player.airborne && !rival.airborne
-    )
-  }
-
-  rivalAttacks(rival: Rival, kind: AttackKind): void {
-    const move = rival.moves[rival.combo % rival.moves.length]
-    startAttack(rival, kind, sideOf(this.player.x - rival.x), move)
-    rival.combo += 1
-    // The leader chains two swings before resting.
-    const chaining = rival.profile.style === 'leader' && rival.combo % 2 === 1
-    const rest = rival.profile.rest * (rival.enraged ? 0.7 : 1)
-    rival.cooldown = move.windup + move.active + (chaining ? 0.12 : rest * this.rng.range(0.8, 1.25))
-    this.emit({ type: 'tell', rider: rival.id, kind })
-  }
-
-  rivalEscapes(rival: Rival): void {
-    this.emit({ type: 'escaped', rider: rival.id })
-  }
-
-  dropMine(rival: Rival): void {
-    this.mines.push({ id: this.nextMine, s: rival.s - 1.6, x: rival.x, age: 0 })
-    this.nextMine += 1
-    this.emit({ type: 'mineDropped', rider: rival.id })
-  }
-
-  private emit(event: RaceEvent): void {
+  emit(event: RaceEvent): void {
     this.events.push(event)
+    const { goal }: { goal: Goal } = this
+    goal.hear?.(this, event)
+  }
+
+  /** Ends the ride and counts everything up. Whoever is left rides on. */
+  finish(): RideStats {
+    const { player, score } = this
+    this.phase = 'finished'
+    this.boosting = false
+    this.takedown = null
+    if (player.state === 'down') Object.assign(player, { state: 'ride', health: PLAYER_HEALTH })
+    this.slow.start(0.3, 0.7, 0.8)
+    this.emit({ type: 'finish' })
+    return {
+      score: Math.round(score.total),
+      knockouts: this.knockouts,
+      nearMisses: this.nearMisses,
+      bestChain: score.bestChain,
+      topSpeedMph: Math.round(this.topSpeed * MPH),
+      seconds: this.time,
+    }
   }
 
   private stepTakedown(realDt: number): void {
@@ -232,9 +253,14 @@ export class Race {
     for (const rival of this.rivals) this.stepRival(rival, dt)
     this.keepApart()
     this.checkVehicles()
-    this.checkMines(dt)
+    this.hazards.step(this, dt)
     this.checkPickups()
-    if (this.phase === 'racing') this.checkProgress()
+    const { goal }: { goal: Goal } = this
+    goal.tick?.(this, dt)
+    if (this.phase === 'arrival' && this.player.s >= (this.track.course.takeOver ?? 0)) this.begin()
+    if (this.phase !== 'racing') return
+    this.checkStretch()
+    this.goal.step(this, dt)
   }
 
   private stepCountdown(dt: number): void {
@@ -242,11 +268,7 @@ export class Race {
     const count = Math.ceil(this.countdown)
     if (count < this.lastCount && count > 0) this.emit({ type: 'count', value: count })
     this.lastCount = count
-    if (this.countdown > 0) return
-    this.phase = 'racing'
-    this.player.v = 24
-    for (const rival of this.rivals) rival.v = 34
-    this.emit({ type: 'go' })
+    if (this.countdown <= 0) this.begin()
   }
 
   // --- Player -------------------------------------------------------------
@@ -266,19 +288,25 @@ export class Race {
     this.updateDraft(dt)
     this.takeBufferedAttack(dt)
 
-    const result = moveRider(player, this.playerDrive(), dt)
+    const result = moveRider(player, this.playerDrive(), this.track, dt)
     this.reportMovement(player, result)
     this.topSpeed = Math.max(this.topSpeed, player.v)
     if (this.phase === 'racing') this.score.steady(player.v * dt * POINTS.metre)
 
     const attack = tickAttack(player, dt)
-    if (attack) for (const rival of this.rivals) this.tryHitRival(rival, attack)
+    if (!attack) return
+    if (this.hazards.bat(this, attack)) {
+      this.score.style(POINTS.counter)
+      this.slow.start(0.08, 0.07, 0.1)
+    }
+    for (const rival of this.rivals) this.tryHitRival(rival, attack)
   }
 
   private playerDrive(): Drive {
     const { player, input } = this
     if (this.phase === 'finished') {
-      return { speed: 34, speedRate: 0.7, drift: clamp(-player.x, -3, 3), driftRate: 3 }
+      const road = this.track.end - ROAD_END - player.s
+      return { speed: this.goal.lost ? 0 : clamp(road * 0.2, 0, 34), speedRate: 0.7, drift: clamp(-player.x, -3, 3), driftRate: 3 }
     }
     const focus = this.nearestRival(7, 5)
     let speed = CRUISE + this.draft * 6
@@ -291,18 +319,25 @@ export class Race {
       speedRate = 2.6
     } else if (focus) {
       // Falls in step with whoever is alongside, so fights hold together.
-      speed = CRUISE + clamp((focus.s - player.s) * 1.8, -9, 9)
+      speed = CRUISE + clamp(this.stepsTo(focus) * 1.8, -9, 9)
       speedRate = 4
     }
     let drift = player.state === 'stagger' ? player.vx * 0.4 : input.steer * (9.5 + player.v * 0.055)
     if (player.attack && player.attack.kind !== 'ram' && focus) {
-      const gap = focus.x - player.attack.side * 1.6 - player.x
+      const gap = focus.x - player.attack.side * (1.6 + extraWidth(player, focus)) - player.x
       drift += clamp(gap * 7, -8, 8) * (1 - Math.abs(input.steer) * 0.6)
     }
     if (this.takedown && this.traffic.clearAhead(player.s, player.x, 0.7) < TAKEDOWN_SIGHT) {
       drift = clamp((this.safestLane(player.s, player.x, 8) - player.x) * 5, -10, 10)
     }
     return { speed, speedRate, drift, driftRate: 9 }
+  }
+
+  /** Metres to go until level with a rival. Beside something long, there is room to move along it. */
+  private stepsTo(rival: Rival): number {
+    const away = rival.s - this.player.s
+    const free = extraLength(rival, this.player)
+    return away - clamp(away, -free, free)
   }
 
   private updateNitro(dt: number): void {
@@ -364,8 +399,8 @@ export class Race {
     let best: Rival | null = null
     let bestDistance = Infinity
     for (const rival of this.rivals) {
-      const ds = Math.abs(rival.s - player.s)
-      const dx = Math.abs(rival.x - player.x)
+      const ds = Math.abs(this.stepsTo(rival))
+      const dx = Math.max(0, Math.abs(rival.x - player.x) - extraWidth(rival, player))
       if (rival.state === 'down' || ds > depth || dx > width) continue
       const distance = ds + dx * 0.8
       if (distance < bestDistance) {
@@ -385,6 +420,18 @@ export class Race {
     player.attack = null
     this.score.soften()
     if (player.health <= 0) this.wreckPlayer(cause, side)
+  }
+
+  /** Thrown into the air by something going off at `x`. */
+  blowPlayer(damage: number, cause: KnockoutCause, x: number): void {
+    const { player } = this
+    this.slow.start(0.2, 0.08, 0.15)
+    this.hurtPlayer(damage, sideOf(player.x - x || 1), 5, cause)
+    if (player.state === 'down') return
+    player.airborne = true
+    player.airTime = 0
+    player.vh = 7
+    player.safe = 0.8
   }
 
   private wreckPlayer(cause: KnockoutCause, side: Side): void {
@@ -408,8 +455,8 @@ export class Race {
     player.s += player.v * dt
     player.h = Math.max(0, player.h - 9 * dt)
     if (player.stateTime < DOWN_SECONDS) return
-    const nearGap = player.s > GAP.from - 130 && player.s < GAP.to
-    if (nearGap) player.s = GAP.to + 8
+    const gap = this.track.course.gaps.find(({ from, to }) => player.s > from - RUN_UP && player.s < to)
+    if (gap) player.s = gap.to + 8
     Object.assign(player, {
       ...createRider(PLAYER_ID, PLAYER_HEALTH, 'pipe'),
       s: player.s,
@@ -427,6 +474,42 @@ export class Race {
     return LANES.reduce((best, lane) => (worth(lane) > worth(best) ? lane : best))
   }
 
+  // --- What the rivals' brains can ask for ----------------------------------
+
+  mayAttack(rival: Rival): boolean {
+    const { player } = this
+    const busy = this.rivals.filter((other) => other.attack !== null).length
+    return (
+      this.phase === 'racing' && rival.cooldown <= 0 && busy < this.goal.attackers(this) &&
+      player.state !== 'down' && player.safe <= 0 && !player.airborne && !rival.airborne
+    )
+  }
+
+  rivalAttacks(rival: Rival, kind: AttackKind): void {
+    const move = rival.moves[rival.combo % rival.moves.length]
+    startAttack(rival, kind, sideOf(this.player.x - rival.x), move)
+    rival.combo += 1
+    // The leader chains two swings before resting.
+    const chaining = rival.profile.style === 'leader' && rival.combo % 2 === 1
+    const rest = rival.profile.rest * (rival.enraged ? 0.7 : 1)
+    rival.cooldown = move.windup + move.active + (chaining ? 0.12 : rest * this.rng.range(0.8, 1.25))
+    this.emit({ type: 'tell', rider: rival.id, kind })
+  }
+
+  rivalEscapes(rival: Rival): void {
+    this.emit({ type: 'escaped', rider: rival.id })
+  }
+
+  dropMine(rival: Rival): void {
+    this.hazards.dropMine(rival)
+    this.emit({ type: 'mineDropped', rider: rival.id })
+  }
+
+  rollBarrel(rival: Rival): void {
+    this.hazards.rollBarrel(rival, this.player.x)
+    this.emit({ type: 'barrelRolled', rider: rival.id })
+  }
+
   // --- Rivals -------------------------------------------------------------
 
   private stepRival(rival: Rival, dt: number): void {
@@ -437,8 +520,12 @@ export class Race {
       return
     }
     const staggered = rival.state === 'stagger'
-    const result = moveRider(rival, driveRival(rival, this, dt), dt)
+    const result = moveRider(rival, driveRival(rival, this, dt), this.track, dt)
     this.reportMovement(rival, result)
+    if (rival.h < LOST_BELOW) {
+      this.knockOut(rival, 'fall', rival.side)
+      return
+    }
     if (result.barrier > 5.5) this.barrierSlam(rival, staggered)
     if (rival.attack === null) return
 
@@ -451,16 +538,48 @@ export class Race {
   }
 
   private barrierSlam(rival: Rival, staggered: boolean): void {
-    const side = sideOf(rival.x)
     const missedRam = rival.attack?.kind === 'ram'
     if (!staggered && !missedRam) return
+    const { missed, staggered: bounced, dazed } = SLAM[isHeavy(rival.body) ? 'heavy' : 'bike']
+    this.daze(rival, missedRam ? dazed : 0.5)
+    if (missedRam) this.emit({ type: 'ramMissed', rider: rival.id })
+    this.hurtRival(rival, missedRam ? missed : bounced, 'barrier', sideOf(rival.x))
+  }
+
+  private daze(rival: Rival, seconds: number): void {
     rival.attack = null
     rival.state = 'stagger'
     rival.stateTime = 0
-    rival.staggerFor = missedRam ? 1.6 : 0.5
-    rival.health -= missedRam ? 26 : 30
-    if (missedRam) this.emit({ type: 'ramMissed', rider: rival.id })
-    if (rival.health <= 0) this.knockOut(rival, 'barrier', side)
+    rival.staggerFor = seconds
+  }
+
+  /** Takes health off a rival for anything but a swing, and puts them out if that was the last of it. */
+  hurtRival(rival: Rival, damage: number, cause: KnockoutCause, side: Side): void {
+    if (rival.state === 'down') return
+    const { tanks } = rival
+    if (tanks.length > 0) {
+      const next = tanks.find((tank) => tank.health > 0 && tank.side === side) ?? tanks.find((tank) => tank.health > 0)
+      if (next) this.hurtTank(rival, next, Math.min(damage, next.health), cause, side)
+      return
+    }
+    rival.health -= damage
+    if (rival.health <= 0) this.knockOut(rival, cause, side)
+  }
+
+  /** A rig has no health of its own. It lasts as long as its fuel tanks do. */
+  private hurtTank(rival: Rival, tank: Tank, damage: number, cause: KnockoutCause, side: Side): void {
+    tank.health -= damage
+    rival.health = rival.tanks.reduce((sum, { health }) => sum + Math.max(0, health), 0)
+    if (tank.health > 0) return
+    const left = rival.tanks.filter(({ health }) => health > 0).length
+    this.emit({ type: 'tankBurst', rider: rival.id, tank: rival.tanks.indexOf(tank), left })
+    if (left === 0) {
+      this.knockOut(rival, cause, side)
+      return
+    }
+    rival.enraged = left <= rival.tanks.length / 2
+    this.daze(rival, 1.5)
+    this.slow.start(0.12, 0.16, 0.3)
   }
 
   private tryHitRival(rival: Rival, attack: Attack): void {
@@ -469,37 +588,63 @@ export class Race {
     attack.touched.push(rival.id)
 
     const { move, kind } = attack
-    const counter = isWindingUp(rival)
     const side = Math.abs(rival.x - player.x) > 0.4 ? sideOf(rival.x - player.x) : attack.side
+    if (isHeavy(rival.body)) {
+      this.hitVehicle(rival, attack, side)
+      return
+    }
+    const counter = isWindingUp(rival)
     const guarded = rival.profile.guards && rival.state === 'ride' && kind === 'strike' && !move.heavy && !counter
     if (guarded) {
       rival.health = Math.max(1, rival.health - move.damage * 0.2)
-      this.slow.start(0.2, 0.03, 0.05)
-      this.emit({ type: 'blocked', rider: rival.id, side })
+      this.bounceOff(rival, side)
       return
     }
     const damage = move.damage * (counter ? 2 : 1)
     const strong = move.heavy || counter
     rival.health -= damage
     rival.vx = side * move.shove * (1 - rival.weight) * (counter ? 1.25 : 1)
-    rival.attack = null
-    rival.state = 'stagger'
-    rival.stateTime = 0
-    rival.staggerFor = strong || kind === 'kick' ? 0.6 : 0.34
+    this.daze(rival, strong || kind === 'kick' ? 0.6 : 0.34)
     rival.cooldown = Math.max(rival.cooldown, rival.staggerFor + 0.35)
 
+    this.landHit(rival, attack, side, damage, strong, counter)
+    if (rival.health <= 0) this.knockOut(rival, kind === 'kick' ? 'kick' : 'strike', side)
+    else if (rival.profile.style === 'leader' && !rival.enraged && rival.health < rival.maxHealth / 2) {
+      rival.enraged = true
+      rival.modeTime = 5.2
+      this.emit({ type: 'leaderEnraged', rider: rival.id })
+    }
+  }
+
+  /** Nothing on two wheels can knock a car off its line. It takes the damage and carries on. */
+  private hitVehicle(rival: Rival, attack: Attack, side: Side): void {
+    const { player } = this
+    const { move, kind } = attack
+    if (kind === 'kick') player.vx = -side * KICK_OFF
+    const along = player.s - rival.s
+    const tank = rival.tanks.find((each) => each.health > 0 && each.side === -side && Math.abs(each.s - along) < TANK_REACH)
+    if (rival.tanks.length > 0 && !tank) {
+      this.bounceOff(rival, side)
+      return
+    }
+    const damage = move.damage * (rival.state === 'stagger' ? 1.5 : 1)
+    this.landHit(rival, attack, side, damage, move.heavy, false)
+    if (tank) this.hurtTank(rival, tank, damage, 'strike', side)
+    else this.hurtRival(rival, damage, 'strike', side)
+  }
+
+  private bounceOff(rival: Rival, side: Side): void {
+    this.slow.start(0.2, 0.03, 0.05)
+    this.emit({ type: 'blocked', rider: rival.id, side })
+  }
+
+  /** Everything the player gets for a swing that connects. */
+  private landHit(rival: Rival, { kind, move }: Attack, side: Side, damage: number, strong: boolean, counter: boolean): void {
     this.score.style(counter ? POINTS.counter : move.heavy ? POINTS.heavy : POINTS.hit)
     this.nitro = clamp01(this.nitro + (counter ? 0.16 : 0.07))
     this.slow.start(0.06, strong ? 0.085 : 0.05, 0.08)
     this.emit({ type: 'hit', attacker: PLAYER_ID, victim: rival.id, kind, side, damage, heavy: strong, counter })
     this.wearWeapon(kind)
-
-    if (rival.health <= 0) this.knockOut(rival, kind === 'kick' ? 'kick' : 'strike', side)
-    else if (rival.profile.style === 'leader' && !rival.enraged && rival.health < rival.maxHealth / 2) {
-      rival.enraged = true
-      rival.modeTime = 5.2
-      this.emit({ type: 'leaderEnraged' })
-    }
   }
 
   private wearWeapon(kind: AttackKind): void {
@@ -525,14 +670,20 @@ export class Race {
     this.hurtPlayer(damage, attack.side, shove, 'strike')
   }
 
-  private knockOut(rival: Rival, cause: KnockoutCause, side: Side): void {
-    const reachesEdge = sideOf(rival.x) === side && Math.abs(rival.x) > EDGE - 3
-    const overEdge = cause === 'barrier' || (reachesEdge && cause !== 'traffic')
+  knockOut(rival: Rival, cause: KnockoutCause, side: Side): void {
+    const reachesEdge = sideOf(rival.x) === side && Math.abs(rival.x) > rival.body.edge - 3
+    const overEdge = cause === 'barrier' || cause === 'fall' || (reachesEdge && cause !== 'traffic')
     rival.state = 'down'
     rival.stateTime = 0
     rival.attack = null
     rival.health = 0
 
+    if (cause === 'gate') {
+      // The ride is over, so nobody gets points for it.
+      rival.v = -GATE_BOUNCE
+      this.emit({ type: 'knockout', rider: rival.id, cause, side, overEdge: false, score: 0 })
+      return
+    }
     const bonus = (cause === 'traffic' ? POINTS.trafficBonus : 0) + (overEdge ? POINTS.edgeBonus : 0)
     const score = this.score.style(rival.profile.bounty + bonus)
     this.knockouts += 1
@@ -543,7 +694,7 @@ export class Race {
   }
 
   private playTakedown(rival: Rival, side: Side, overEdge: boolean): void {
-    const { scale, hold, recover } = TAKEDOWN[rival.profile.style === 'leader' ? 'last' : overEdge ? 'edge' : 'usual']
+    const { scale, hold, recover } = TAKEDOWN[isBoss(rival.profile) ? 'last' : rival.profile.minor ? 'minor' : overEdge ? 'edge' : 'usual']
     this.slow.start(scale, hold, recover)
     this.takedown = { rival, side, overEdge, age: 0, left: hold + recover }
   }
@@ -554,11 +705,13 @@ export class Race {
     const isPlayer = rider.id === PLAYER_ID
     if (result.jumped) {
       this.emit({ type: 'jump', rider: rider.id })
-      const bigLeap = isPlayer && rider.s > GAP.from - 6 && rider.s < GAP.from + 12
-      if (bigLeap) {
+      const bigLeap = this.track.course.gaps.some(({ from }) => rider.s > from - 6 && rider.s < from + 12)
+      if (bigLeap && isPlayer) {
         this.slow.start(0.5, 0.7, 0.5)
         this.emit({ type: 'leap' })
       }
+      // Too heavy to fly. It rolls off the end of the ramp and drops.
+      if (bigLeap && isHeavy(rider.body)) rider.vh = 0
     }
     if (result.landed > 0) {
       this.emit({ type: 'land', rider: rider.id, force: result.landed, airTime: rider.airTime })
@@ -579,13 +732,27 @@ export class Race {
         const a = riders[i]
         const b = riders[j]
         if (a.state === 'down' || b.state === 'down') continue
-        const overlap = 1 - Math.abs(a.x - b.x)
-        if (overlap <= 0 || Math.abs(a.s - b.s) > 1.9 || Math.abs(a.h - b.h) > 1.2) continue
-        const push = (overlap / 2) * (a.x === b.x ? 1 : sideOf(a.x - b.x))
-        a.x = clamp(a.x + push, -EDGE, EDGE)
-        b.x = clamp(b.x - push, -EDGE, EDGE)
+        const overlap = overlapOf(a, b)
+        if (!overlap) continue
+        separate(a, b, overlap)
+        if (a.id !== PLAYER_ID) this.checkCrunch(a as Rival, b as Rival)
       }
     }
+  }
+
+  /** A car in full swing hits whoever is in the way. That includes its own side. */
+  private checkCrunch(a: Rival, b: Rival): void {
+    const [charger, other] = isHeavy(a.body) && isRamming(a) ? [a, b] : [b, a]
+    if (!isHeavy(charger.body) || !isRamming(charger)) return
+    const side = sideOf(other.x - charger.x)
+    const both = isHeavy(other.body)
+    this.emit({ type: 'crunch', rider: charger.id, other: other.id, side })
+    this.slow.start(0.15, 0.1, 0.2)
+    this.daze(charger, SLAM.heavy.dazed)
+    this.daze(other, SLAM.heavy.dazed)
+    other.vx = side * 9
+    this.hurtRival(other, both ? CRUNCH.heavy : CRUNCH.bike, 'crash', side)
+    this.hurtRival(charger, both ? CRUNCH.heavy : CRUNCH.charger, 'crash', side === 1 ? -1 : 1)
   }
 
   private checkVehicles(): void {
@@ -613,8 +780,8 @@ export class Race {
     if (rider.state === 'down') return
     const dx = rider.x - vehicle.x
     const ds = rider.s - vehicle.s
-    const overlapX = vehicle.halfWidth + 0.34 - Math.abs(dx)
-    const overlapS = vehicle.halfLength + 0.85 - Math.abs(ds)
+    const overlapX = vehicle.halfWidth + rider.body.slim - Math.abs(dx)
+    const overlapS = vehicle.halfLength + rider.body.short - Math.abs(ds)
     if (overlapX <= 0 || overlapS <= 0 || rider.h > vehicle.height) return
 
     const isPlayer = rider.id === PLAYER_ID
@@ -626,13 +793,13 @@ export class Race {
       return
     }
     const side = sideOf(dx)
-    if (rider.state === 'stagger' && !isPlayer) {
-      rider.health -= TRAFFIC_DAMAGE
-      if (rider.health <= 0) {
-        this.knockOut(rider as Rival, 'traffic', side)
-        return
-      }
+    const wild = rider.state === 'stagger' || (isHeavy(rider.body) && isRamming(rider))
+    if (wild && !isPlayer) {
+      const rival = rider as Rival
+      this.hurtRival(rival, TRAFFIC_DAMAGE, 'traffic', side)
+      if (rider.health <= 0) return
       rider.state = 'ride'
+      rider.attack = null
     }
     const headOn = overlapS < overlapX && ds < 0
     if (isPlayer && headOn && rider.safe <= 0 && this.phase === 'racing') {
@@ -642,37 +809,6 @@ export class Race {
     rider.x += side * overlapX
     rider.vx = side * Math.max(3, Math.abs(rider.vx) * 0.4)
     if (isPlayer) this.emit({ type: 'bump', rider: rider.id, vehicle: vehicle.id, side })
-  }
-
-  private checkMines(dt: number): void {
-    const { player } = this
-    for (let i = this.mines.length - 1; i >= 0; i -= 1) {
-      const mine = this.mines[i]
-      mine.age += dt
-      const touches = (rider: Rider) =>
-        rider.state !== 'down' && Math.abs(rider.s - mine.s) < 1.5 && Math.abs(rider.x - mine.x) < 1.25 && rider.h < 1
-      const victim = mine.age > 0.5 ? this.rivals.find((rival) => rival.state === 'stagger' && touches(rival)) : undefined
-      const hitPlayer = player.safe <= 0 && touches(player)
-      if (hitPlayer || victim) {
-        this.mines.splice(i, 1)
-        this.emit({ type: 'blast', s: mine.s, x: mine.x, hitPlayer })
-        if (victim) this.knockOut(victim, 'mine', sideOf(victim.x - mine.x))
-        if (hitPlayer) this.catchBlast(mine)
-      } else if (mine.s < player.s - 30) {
-        this.mines.splice(i, 1)
-      }
-    }
-  }
-
-  private catchBlast(mine: Mine): void {
-    const { player } = this
-    this.slow.start(0.2, 0.08, 0.15)
-    this.hurtPlayer(MINE_DAMAGE, sideOf(player.x - mine.x || 1), 5, 'mine')
-    if (player.state === 'down') return
-    player.airborne = true
-    player.airTime = 0
-    player.vh = 7
-    player.safe = 0.8
   }
 
   private checkPickups(): void {
@@ -696,6 +832,9 @@ export class Race {
       case 'repair':
         player.health = Math.min(PLAYER_HEALTH, player.health + 40)
         break
+      case 'cell':
+        // For the box, not the bike. The delivery listens out for it.
+        break
       default:
         player.weapon = kind
         player.uses = WEAPONS[kind].uses
@@ -703,40 +842,10 @@ export class Race {
     }
   }
 
-  private checkProgress(): void {
-    const { player } = this
-    const stretch = stretchAt(player.s)
-    if (stretch.id !== this.stretch) {
-      this.stretch = stretch.id
-      this.emit({ type: 'stretch', id: stretch.id, name: stretch.name })
-    }
-    const ahead = this.rivals.filter((rival) => rival.state !== 'down' && rival.s > player.s).length
-    const place = ahead + 1
-    if (place !== this.place) {
-      this.emit({ type: 'place', place, gained: place < this.place })
-      this.place = place
-    }
-    if (player.s >= TRACK_LENGTH || this.time >= TIME_LIMIT) this.finish()
-  }
-
-  private finish(): void {
-    const { player, score, place, time } = this
-    this.phase = 'finished'
-    this.boosting = false
-    this.takedown = null
-    score.finish(place, time)
-    if (player.state === 'down') Object.assign(player, { state: 'ride', health: PLAYER_HEALTH })
-    this.stats = {
-      score: Math.round(score.total),
-      rank: rankFor(score.total, place),
-      place,
-      knockouts: this.knockouts,
-      nearMisses: this.nearMisses,
-      bestChain: score.bestChain,
-      topSpeedMph: Math.round(this.topSpeed * MPH),
-      seconds: time,
-    }
-    this.slow.start(0.3, 0.7, 0.8)
-    this.emit({ type: 'finish', place })
+  private checkStretch(): void {
+    const { id, name } = this.track.stretchAt(this.player.s)
+    if (id === this.stretch) return
+    this.stretch = id
+    this.emit({ type: 'stretch', id, name })
   }
 }

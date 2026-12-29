@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { overGap, ROAD_HALF_WIDTH } from '../sim/track'
+import { ROAD_HALF_WIDTH } from '../sim/track'
 import { createPaintMaterial, type PaintMaterial } from './materials'
 import { Modeler } from './modeling'
-import { roadMatrix } from './ribbon'
+import { onScreen, roadMatrix } from './ribbon'
 
 interface Piece {
   live: boolean
@@ -113,7 +113,7 @@ export class Debris {
     if (speed > 0.01) piece.turn.premultiply(step.setFromAxisAngle(axis.copy(piece.spin).divideScalar(speed), speed * dt))
     const wall = ROAD_HALF_WIDTH - 0.1
     if (Math.abs(piece.x) > wall && Math.abs(piece.x) < wall + 0.5 && piece.h < 1) piece.vx *= -0.5
-    if (piece.h > 0.05 || overGap(piece.s) || Math.abs(piece.x) > ROAD_HALF_WIDTH + 0.6) return
+    if (piece.h > 0.05 || onScreen.track.overGap(piece.s) || Math.abs(piece.x) > ROAD_HALF_WIDTH + 0.6) return
     piece.h = 0.05
     piece.vh = Math.abs(piece.vh) * 0.38
     piece.vs *= 0.8

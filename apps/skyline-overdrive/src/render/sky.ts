@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { air, AIR_FUNCTIONS, AIR_UNIFORMS, MOODS, setMood, type MoodBlend, type MoodId } from './atmosphere'
+import { air, AIR_FUNCTIONS, AIR_UNIFORMS, MOODS, setMood, type CloudSheet, type MoodBlend, type MoodId } from './atmosphere'
 import { HASH } from './glsl'
 import { CLOUDS, unpackSkies, type SkySheets } from './skies'
 
@@ -71,7 +71,7 @@ vec3 sun(vec3 dir) {
 void main() {
   vec3 dir = normalize(vDir);
   vec3 c = skyGradient(max(dir, vec3(-1.0, 0.0, -1.0)));
-  float clear = 1.0 - uStorm;
+  float clear = 1.0 - uVeil;
   if (uDetail > 0.5) {
     c += stars(dir) * smoothstep(0.55, 1.0, uNight) * clear * smoothstep(0.0, 0.2, dir.y);
     c += aurora(dir) * smoothstep(0.7, 1.0, uNight) * clear;
@@ -99,53 +99,52 @@ function skyMaterial(detail: number): THREE.ShaderMaterial {
 }
 
 export class Sky {
-  readonly mesh: THREE.Mesh
-  /** Blurred copies of the sky in each mood, used for reflections. */
-  readonly reflections: Record<MoodId, THREE.Texture>
-  private readonly material = skyMaterial(1)
-  private readonly clouds: Record<MoodId, THREE.WebGLRenderTarget>
-  private readonly targets: THREE.WebGLRenderTarget[] = []
+  readonly mesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
+  private readonly clouds: Record<CloudSheet, THREE.WebGLRenderTarget>
+  /** Films the sky for reflections, without its stars and its sun. */
+  private readonly studio: { generator: THREE.PMREMGenerator; scene: THREE.Scene; material: THREE.ShaderMaterial }
+  private readonly reflections = new Map<MoodId, THREE.WebGLRenderTarget>()
 
   constructor(renderer: THREE.WebGLRenderer, sheets: SkySheets) {
     const geometry = new THREE.SphereGeometry(1, 40, 24)
     this.clouds = unpackSkies(renderer, sheets)
-    this.mesh = new THREE.Mesh(geometry, this.material)
+    this.mesh = new THREE.Mesh(geometry, skyMaterial(1))
     this.mesh.frustumCulled = false
     // Drawn after everything solid, so hidden sky costs nothing.
     this.mesh.renderOrder = 5
-    this.reflections = this.capture(renderer, geometry)
+    const material = skyMaterial(0)
+    const dome = new THREE.Mesh(geometry, material)
+    dome.frustumCulled = false
+    this.studio = { generator: new THREE.PMREMGenerator(renderer), scene: new THREE.Scene().add(dome), material }
   }
 
   /** Shows the clouds that go with the light. */
   show({ from, to, t }: MoodBlend): void {
-    air.uClouds.value = this.clouds[from].texture
-    air.uCloudsNext.value = this.clouds[to].texture
+    air.uClouds.value = this.clouds[MOODS[from].clouds].texture
+    air.uCloudsNext.value = this.clouds[MOODS[to].clouds].texture
     air.uCloudTurn.value = t
   }
 
-  private capture(renderer: THREE.WebGLRenderer, geometry: THREE.SphereGeometry): Record<MoodId, THREE.Texture> {
-    const generator = new THREE.PMREMGenerator(renderer)
-    const scene = new THREE.Scene()
-    const material = skyMaterial(0)
-    const dome = new THREE.Mesh(geometry, material)
-    dome.frustumCulled = false
-    scene.add(dome)
-    const shoot = (id: MoodId) => {
-      setMood(MOODS[id], MOODS[id], 0)
-      this.show({ from: id, to: id, t: 0 })
-      const target = generator.fromScene(scene, 0.01, 0.1, 10)
-      this.targets.push(target)
-      return target.texture
+  /**
+   * A blurred copy of the sky in one mood, for everything that shines. Made the first time it is asked for, which
+   * changes the light of the whole world for a moment. So ask before the ride, and set the light again after.
+   */
+  reflection(mood: MoodId): THREE.Texture {
+    let target = this.reflections.get(mood)
+    if (!target) {
+      setMood(MOODS[mood], MOODS[mood], 0)
+      this.show({ from: mood, to: mood, t: 0 })
+      target = this.studio.generator.fromScene(this.studio.scene, 0.01, 0.1, 10)
+      this.reflections.set(mood, target)
     }
-    const reflections = { golden: shoot('golden'), storm: shoot('storm'), night: shoot('night') }
-    generator.dispose()
-    material.dispose()
-    return reflections
+    return target.texture
   }
 
   dispose(): void {
     this.mesh.geometry.dispose()
-    this.material.dispose()
-    for (const target of [...this.targets, ...Object.values(this.clouds)]) target.dispose()
+    this.mesh.material.dispose()
+    this.studio.material.dispose()
+    this.studio.generator.dispose()
+    for (const target of [...this.reflections.values(), ...Object.values(this.clouds)]) target.dispose()
   }
 }

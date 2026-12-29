@@ -1,0 +1,258 @@
+/* Covers the road while it is being laid. */
+.curtain {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.7s ease-in, visibility 0s 0.7s;
+}
+
+.curtain.drawn {
+  visibility: visible;
+  opacity: 1;
+  transition: none;
+}
+
+.curtain img,
+.page-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The way to the hospital, on one line */
+.stops {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  width: min(100%, 33em);
+  font-size: clamp(15px, 2vmin, 29px);
+  line-height: 1.1;
+}
+
+.stops li {
+  position: relative;
+}
+
+/* The road from the stop before this one */
+.stops li + li::before {
+  content: '';
+  position: absolute;
+  top: 0.95em;
+  right: 50%;
+  width: 100%;
+  height: 0.24em;
+  background: rgb(255 247 236 / 0.3);
+}
+
+.stops .done + li::before {
+  background: var(--sun);
+}
+
+.stops button,
+.stops span {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.42em;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: center;
+}
+
+.stops button:not(:disabled) {
+  cursor: pointer;
+}
+
+.stops b {
+  display: grid;
+  place-items: center;
+  min-width: 2.1em;
+  height: 2.1em;
+  padding: 0 0.3em;
+  border-radius: 3px;
+  background: #56617c;
+  font: 800 1em/1 var(--font);
+  transform: skewX(-9deg);
+  transition: scale 0.16s, background-color 0.16s;
+}
+
+.stops .done b {
+  background: var(--sun);
+  color: var(--ink);
+}
+
+.stops .here b {
+  background: var(--coral);
+  color: var(--ink);
+  scale: 1.22;
+}
+
+.stops .shut {
+  color: rgb(255 247 236 / 0.62);
+}
+
+.stops .shut b {
+  background: #333e58;
+}
+
+/* A page of the story */
+.page {
+  justify-content: flex-end;
+  gap: clamp(14px, 2.6vmin, 34px);
+  padding-left: calc(var(--left) + clamp(0px, 3.4vw, 64px));
+  isolation: isolate;
+}
+
+.card {
+  background: var(--ink);
+}
+
+.page-photo {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+}
+
+.page-photo img {
+  animation: push-in 36s linear both;
+}
+
+.page-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(101deg, rgb(12 19 34 / 0.95) 0%, rgb(12 19 34 / 0.8) 38%, rgb(12 19 34 / 0.12) 78%);
+}
+
+@keyframes push-in {
+  from {
+    scale: 1.01;
+  }
+  to {
+    scale: 1.17;
+  }
+}
+
+.page h2 {
+  font: italic 800 clamp(54px, 12.5vmin, 176px) / 0.86 var(--font);
+  letter-spacing: -0.015em;
+  animation: arrive 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.telling {
+  display: grid;
+  gap: 0.6em;
+  max-width: 25em;
+  font-size: clamp(20px, 3vmin, 44px);
+  line-height: 1.24;
+}
+
+.telling p {
+  opacity: 0;
+}
+
+.telling .told {
+  animation: tell 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.telling strong {
+  margin-right: 0.45em;
+  color: var(--tone);
+  font-weight: 800;
+}
+
+@keyframes tell {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page footer {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-top: clamp(4px, 1.4vmin, 18px);
+  font-size: clamp(18px, 2.4vmin, 32px);
+}
+
+.page .button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* The ending plays over the road itself. */
+.scene {
+  align-items: center;
+  padding-bottom: calc(var(--bottom) + 2vh);
+  background: linear-gradient(0deg, rgb(12 19 34 / 0.84) 0%, rgb(12 19 34 / 0.5) 26%, rgb(12 19 34 / 0) 52%);
+  cursor: pointer;
+}
+
+.scene .telling {
+  max-width: 28em;
+  text-align: center;
+  text-shadow: var(--shade);
+  text-wrap: balance;
+}
+
+/* How it went */
+.report h2 {
+  font: italic 800 clamp(46px, 9.5vmin, 134px) / 0.86 var(--font);
+  letter-spacing: -0.015em;
+}
+
+.report.lost h2 {
+  color: var(--coral);
+}
+
+.report .verdict {
+  max-width: 21em;
+}
+
+.report .verdict strong {
+  margin-right: 0.45em;
+  color: #8fe4ff;
+  font-weight: 800;
+}
+
+.report .stops {
+  margin-top: calc(22 * var(--px));
+  font-size: calc(15 * var(--px));
+}
+
+.report .menu-list {
+  flex-wrap: wrap;
+}
+
+/* Keeps its height while it is empty, so nothing moves when the buttons turn up. */
+.wakes {
+  min-height: calc(20 * var(--px) + clamp(22px, 3.4vmin, 48px) * 1.72);
+}
+
+/* Two ways to ride */
+.title-rides {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  margin-top: clamp(18px, 3.4vmin, 36px);
+}
+
+.button.side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.button.side small {
+  font: 600 0.68em/1.15 var(--font);
+}

@@ -24,7 +24,7 @@
 }
 
 /* Past the finish line there is nothing left to steer, so the winner gets the space. */
-.hud[data-over] :is(.armour, .speed, .touch) {
+.hud[data-phase='finished'] :is(.armour, .speed, .touch) {
   visibility: hidden;
   opacity: 0;
   transition: opacity 0.25s, visibility 0s 0.25s;
@@ -320,17 +320,20 @@
   }
 }
 
-/* The road, seen from above */
-.route {
+.hud-top {
   position: absolute;
   top: calc(var(--top) + 6px);
   left: 50%;
+  width: min(40vw, 560px);
+  transform: translateX(-50%);
+}
+
+/* The road, seen from above */
+.route {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 11px;
-  width: min(40vw, 560px);
-  transform: translateX(-50%);
   font-size: clamp(18px, 2.7vmin, 25px);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -569,14 +572,16 @@
   }
 }
 
-/* Tips */
-.coach {
+/* Tips, and whoever is on the radio */
+.hud-talk {
   position: absolute;
   right: 0;
   bottom: calc(var(--bottom) + 4vh);
   left: 0;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
 
 .coach p {
@@ -797,7 +802,7 @@
   width: clamp(108px, 30vmin, 170px);
 }
 
-.hud-touch .coach {
+.hud-touch .hud-talk {
   bottom: var(--bottom);
 }
 
@@ -806,7 +811,7 @@
     height: 46%;
   }
 
-  .route {
+  .hud-top {
     width: 34vw;
   }
 
@@ -820,7 +825,7 @@
     margin-top: -13vh;
   }
 
-  .hud-touch .coach {
+  .hud-touch .hud-talk {
     bottom: 28%;
   }
 

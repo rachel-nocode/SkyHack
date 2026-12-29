@@ -13,7 +13,7 @@ export function PauseScreen({ game }: { game: Game }) {
       <MenuList
         game={game}
         onBack={resume}
-        choices={[{ label: 'Ride on', act: resume }, { label: 'Start over', act: () => game.start() }, { label: 'Quit', act: () => game.toTitle() }]}
+        choices={[{ label: 'Ride on', act: resume }, { label: 'Start over', act: () => void game.again() }, { label: 'Quit', act: () => void game.toTitle() }]}
       />
       <ControlsGuide device={device} />
       <SoundToggle game={game} />

@@ -1,4 +1,4 @@
-import type { RaceStats } from '../sim/race'
+import type { RaceStats } from '../sim/quick-race'
 import { ROSTER } from '../sim/roster'
 
 export const points = (value: number) => Math.round(value).toLocaleString('en-US')

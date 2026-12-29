@@ -1,20 +1,6 @@
-import * as THREE from 'three'
-import { FONT } from '../font'
-import { withAir } from './atmosphere'
+import { FONT } from '../../font'
 
-/**
- * Every sign in the world is painted onto one canvas when the game starts, so all of them
- * draw together. Lettering uses the same highway typeface as the rest of the interface.
- */
-
-const SIZE = 2048
-
-interface Rect {
-  x: number
-  y: number
-  width: number
-  height: number
-}
+/** What is painted on the signs. Lettering uses the same highway typeface as the rest of the interface. */
 
 type Painter = (ctx: CanvasRenderingContext2D, width: number, height: number) => void
 
@@ -111,6 +97,29 @@ const gate = (text: string): Painter => (ctx, w, h) => {
   write(ctx, text, w / 2, h * 0.53, h * 0.84, CORAL, { align: 'center' })
 }
 
+/** Over the gates between the areas. The gang takes its toll at every one of them. */
+const tollgate = (text: string): Painter => (ctx, w, h) => {
+  ctx.fillStyle = INK
+  ctx.fillRect(0, 0, w, h)
+  const band = h * 1.5
+  for (const left of [0, w - band]) {
+    ctx.save()
+    rounded(ctx, left, 0, band, h, 0)
+    ctx.clip()
+    ctx.fillStyle = AMBER
+    for (let x = -h; x < band + h; x += h * 0.62) {
+      ctx.beginPath()
+      ctx.moveTo(left + x, h)
+      ctx.lineTo(left + x + h * 0.31, h)
+      ctx.lineTo(left + x + h * 0.31 + h * 0.6, 0)
+      ctx.lineTo(left + x + h * 0.6, 0)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+  write(ctx, text, w / 2, h * 0.54, h * 0.86, WHITE, { align: 'center', maxWidth: w - band * 2.4 })
+}
+
 const nameplate = (text: string): Painter => (ctx, w, h) => {
   ctx.fillStyle = '#1a1613'
   ctx.fillRect(0, 0, w, h)
@@ -128,16 +137,27 @@ const route: Painter = (ctx, w, h) => {
   write(ctx, '9', w / 2, h * 0.64, h * 0.62, WHITE, { align: 'center' })
 }
 
-const SIGNS = {
+export const SIGNS = {
   route: { size: [188, 188], paint: route },
   golden: { size: [660, 188], paint: guide('GOLDEN MILE', 'All lanes. No limits.') },
   atrium: { size: [660, 188], paint: guide('THE ATRIUM', 'Through the building') },
   thunderhead: { size: [660, 188], paint: guide('THUNDERHEAD', 'Road enters cloud') },
   afterdark: { size: [660, 188], paint: guide('AFTERDARK', 'City centre and finish') },
+  rustworks: { size: [660, 188], paint: guide('RUSTWORKS', 'Heavy loads only') },
+  neon: { size: [660, 188], paint: guide('NEON QUARTER', 'Narrow streets') },
+  dawn: { size: [660, 188], paint: guide('FIRST LIGHT', 'Hospital, over the bridge') },
   storm: { size: [660, 188], paint: warning('STORM AHEAD', 'Road drops into the cloud') },
+  hotMetal: { size: [660, 188], paint: warning('HOT METAL', 'Do not stop in the foundry') },
   bridgeOut: { size: [660, 188], paint: warning('BRIDGE OUT', 'Go faster') },
   finish: { size: [1800, 220], paint: gate('FINISH') },
   start: { size: [1800, 220], paint: gate('OVERDRIVE') },
+  tollHome: { size: [1800, 220], paint: tollgate('THE TOLL') },
+  tollGolden: { size: [1800, 220], paint: tollgate('GOLDEN MILE') },
+  tollThunderhead: { size: [1800, 220], paint: tollgate('THUNDERHEAD') },
+  tollRustworks: { size: [1800, 220], paint: tollgate('RUSTWORKS') },
+  tollNeon: { size: [1800, 220], paint: tollgate('NEON QUARTER') },
+  tollDawn: { size: [1800, 220], paint: tollgate('FIRST LIGHT') },
+  hospital: { size: [1800, 220], paint: nameplate('FIRST LIGHT HOSPITAL') },
   atriumName: { size: [900, 120], paint: nameplate('THE ATRIUM') },
   boardGravity: { size: [668, 254], paint: board(['#0f4c5c', '#1b9aaa'], 'GRAVITY', 'INSURANCE. We cover falls over 1,000 ft') },
   boardTow: { size: [668, 254], paint: board(['#ffb703', '#fb5607'], 'MOTH & SONS', 'Towing. Salvage. No questions.', INK) },
@@ -148,102 +168,3 @@ const SIGNS = {
 } as const satisfies Record<string, { size: readonly [number, number]; paint: Painter }>
 
 export type SignId = keyof typeof SIGNS
-
-/** Packs the signs into rows, tallest first. */
-function layOut(): Record<SignId, Rect> {
-  const ids = (Object.keys(SIGNS) as SignId[]).sort((a, b) => SIGNS[b].size[1] - SIGNS[a].size[1])
-  const rects = {} as Record<SignId, Rect>
-  const gap = 8
-  let x = gap
-  let y = gap
-  let rowHeight = 0
-  for (const id of ids) {
-    const [width, height] = SIGNS[id].size
-    if (x + width + gap > SIZE) {
-      x = gap
-      y += rowHeight + gap
-      rowHeight = 0
-    }
-    rects[id] = { x, y, width, height }
-    rowHeight = Math.max(rowHeight, height)
-    x += width + gap
-  }
-  return rects
-}
-
-const RECTS = layOut()
-
-function paintAtlas(anisotropy: number): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = SIZE
-  canvas.height = SIZE
-  const ctx = canvas.getContext('2d')!
-  for (const id of Object.keys(SIGNS) as SignId[]) {
-    const { x, y, width, height } = RECTS[id]
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(x, y, width, height)
-    ctx.clip()
-    ctx.translate(x, y)
-    SIGNS[id].paint(ctx, width, height)
-    ctx.restore()
-  }
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = anisotropy
-  return texture
-}
-
-/** Collects sign faces, then builds them as one mesh. Faces point along +Z, towards oncoming riders. */
-export class SignFaces {
-  private readonly positions: number[] = []
-  private readonly normals: number[] = []
-  private readonly uvs: number[] = []
-  private readonly shine: number[] = []
-  private readonly index: number[] = []
-
-  /** `glow` is how bright the face is by itself: 0 for painted metal, 1 and up for screens. */
-  add(id: SignId, matrix: THREE.Matrix4, width: number, glow: number): number {
-    const rect = RECTS[id]
-    const height = (width * rect.height) / rect.width
-    const base = this.positions.length / 3
-    const normal = new THREE.Vector3(0, 0, 1).transformDirection(matrix)
-    for (const [cx, cy] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
-      const p = new THREE.Vector3((cx - 0.5) * width, (cy - 0.5) * height, 0).applyMatrix4(matrix)
-      this.positions.push(p.x, p.y, p.z)
-      this.normals.push(normal.x, normal.y, normal.z)
-      this.uvs.push((rect.x + cx * rect.width) / SIZE, 1 - (rect.y + (1 - cy) * rect.height) / SIZE)
-      this.shine.push(glow)
-    }
-    this.index.push(base, base + 1, base + 2, base, base + 2, base + 3)
-    return height
-  }
-
-  build(): THREE.BufferGeometry {
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3))
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
-    geometry.setAttribute('shine', new THREE.Float32BufferAttribute(this.shine, 1))
-    geometry.setIndex(this.index)
-    return geometry
-  }
-}
-
-export function signMaterial(anisotropy: number): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ map: paintAtlas(anisotropy), roughness: 0.55 })
-  return withAir(material, {
-    key: 'sign',
-    extend: (shader) => {
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float shine;\nvarying float vShine;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShine = shine;')
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vShine;')
-        .replace('#include <emissivemap_fragment>', /* glsl */ `
-          float dark = max(uNight, uStorm);
-          totalEmissiveRadiance += diffuseColor.rgb * vShine * mix(0.55, 1.5, dark);
-        `)
-    },
-  })
-}

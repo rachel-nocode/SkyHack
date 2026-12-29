@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { Autopilot } from '../sim/autopilot'
+import { SKYLINE, trackFor } from '../sim/courses'
 import { Race } from '../sim/race'
-import { createFrame, frameAt, ROAD_HALF_WIDTH, TRACK_LENGTH } from '../sim/track'
+import { createFrame, ROAD_HALF_WIDTH } from '../sim/track'
 import { ChaseCamera } from './chase-camera'
 import { roadPoint, type RoadSpot } from './ribbon'
 
@@ -12,7 +13,7 @@ const point = new THREE.Vector3()
 
 /** Where a camera is on the road, worked out from its place in the world. */
 function onRoad(camera: THREE.Camera, s: number) {
-  const { position, right, up } = frameAt(s, createFrame())
+  const { position, right, up } = trackFor(SKYLINE).frameAt(s, createFrame())
   const from = camera.position.clone().sub(position as THREE.Vector3)
   return { x: from.dot(right as THREE.Vector3), h: from.dot(up as THREE.Vector3) }
 }
@@ -35,12 +36,12 @@ function film(seed: number, aspect: number, look: (race: Race, chase: ChaseCamer
   const chase = new ChaseCamera(camera)
   while (race.phase !== 'finished') {
     race.step(FRAME, pilot.drive(race, FRAME))
-    const { player, takedown, traffic: { vehicles } } = race
+    const { player, takedown, traffic: { vehicles: solids } } = race
     chase.update({
       subject: { spot: player, speed: player.v, drift: player.vx, lean: 0, boost: 0 },
       fight: { x: 0, power: 0 },
       crash: takedown && { takedown, rider: { ...takedown.rival, h: takedown.rival.h + 0.8 }, bike: takedown.rival },
-      vehicles,
+      solids,
     }, FRAME)
     if (race.phase === 'racing') look(race, chase, camera)
   }
@@ -76,14 +77,14 @@ describe.each(Object.entries(SHAPES))('on a %s screen', (_, aspect) => {
 
   it('the finish swings round to the rider\'s face, and never loses them on the way', () => {
     for (const x of [-7, -3, 0, 3, 7]) {
-      const spot = { s: TRACK_LENGTH - 50, x, h: 0 }
+      const spot = { s: SKYLINE.length - 50, x, h: 0 }
       const speed = 50
       const camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 5000)
       const chase = new ChaseCamera(camera)
       const ride = (seconds: number) => {
         for (let time = 0; time < seconds; time += FRAME) {
           spot.s += speed * FRAME
-          chase.update({ subject: { spot, speed, drift: 0, lean: 0, boost: 0 }, fight: { x: 0, power: 0 }, crash: null, vehicles: [] }, FRAME)
+          chase.update({ subject: { spot, speed, drift: 0, lean: 0, boost: 0 }, fight: { x: 0, power: 0 }, crash: null, solids: [] }, FRAME)
           expectInPicture(camera, spot)
         }
       }

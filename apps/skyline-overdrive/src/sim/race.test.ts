@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { Autopilot } from './autopilot'
+import { SKYLINE } from './courses'
 import type { RaceEvent, RaceEventType } from './events'
+import type { QuickRace, RaceStats } from './quick-race'
 import { NEUTRAL_INPUT, Race, type RaceInput } from './race'
 import { EDGE } from './rider'
 import { FIELD_SIZE } from './roster'
-import { GAP, LANES } from './track'
+import { LANES } from './track'
 import { VEHICLE_SHAPES, type Vehicle } from './traffic'
 
 const FRAME = 1 / 60
@@ -17,7 +19,8 @@ function run(seed: number, skill: number) {
     race.step(FRAME, pilot.drive(race, FRAME))
     events.push(...race.drainEvents())
   }
-  return { race, events, count: (type: RaceEventType) => events.filter((event) => event.type === type).length }
+  const { stats } = race.goal as QuickRace
+  return { race, stats: stats as RaceStats, events, count: (type: RaceEventType) => events.filter((event) => event.type === type).length }
 }
 
 function start(seed = 1): Race {
@@ -186,12 +189,12 @@ describe('whole races', () => {
   const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 
   it('always finish, in a time that suits a booth queue', () => {
-    for (const { race } of Object.values(results).flat()) {
-      expect(race.stats).not.toBeNull()
-      expect(race.stats!.seconds).toBeGreaterThan(60)
-      expect(race.stats!.seconds).toBeLessThan(125)
-      expect(race.stats!.place).toBeGreaterThanOrEqual(1)
-      expect(race.stats!.place).toBeLessThanOrEqual(FIELD_SIZE)
+    for (const { stats } of Object.values(results).flat()) {
+      expect(stats).not.toBeNull()
+      expect(stats.seconds).toBeGreaterThan(60)
+      expect(stats.seconds).toBeLessThan(125)
+      expect(stats.place).toBeGreaterThanOrEqual(1)
+      expect(stats.place).toBeLessThanOrEqual(FIELD_SIZE)
     }
   })
 
@@ -199,11 +202,11 @@ describe('whole races', () => {
     const summary = Object.fromEntries(
       Object.entries(results).map(([name, runs]) => {
         const pick = (key: 'place' | 'knockouts' | 'score' | 'seconds' | 'nearMisses') =>
-          Math.round(mean(runs.map(({ race }) => race.stats![key])) * 10) / 10
+          Math.round(mean(runs.map(({ stats }) => stats[key])) * 10) / 10
         return [name, {
           place: pick('place'), knockouts: pick('knockouts'), score: pick('score'), seconds: pick('seconds'),
           nearMisses: pick('nearMisses'), wrecks: mean(runs.map(({ count }) => count('wreck'))),
-          ranks: runs.map(({ race }) => race.stats!.rank).join(' '),
+          ranks: runs.map(({ stats }) => stats.rank).join(' '),
         }]
       }),
     )
@@ -216,12 +219,12 @@ describe('whole races', () => {
 
   it('always clear the broken bridge', () => {
     for (const { race, events } of Object.values(results).flat()) {
-      expect(race.player.s).toBeGreaterThan(GAP.to)
+      expect(race.player.s).toBeGreaterThan(SKYLINE.gaps[0].to)
       expect(events.some((event) => event.type === 'leap' || event.type === 'respawn')).toBe(true)
     }
   })
 
   it('give the same race for the same seed', () => {
-    expect(run(42, 0.5).race.stats).toEqual(run(42, 0.5).race.stats)
+    expect(run(42, 0.5).stats).toEqual(run(42, 0.5).stats)
   })
 })

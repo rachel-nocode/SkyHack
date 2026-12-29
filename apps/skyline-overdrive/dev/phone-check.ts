@@ -6,7 +6,6 @@ import { guessQuality, QUALITY, type QualityId } from '../src/render/quality'
 import { Show } from '../src/render/show'
 import { Stage } from '../src/render/stage'
 import type { RaceEventType } from '../src/sim/events'
-import { Race } from '../src/sim/race'
 import { Playback, STEP } from './playback'
 import { beStrict } from './strict-maths'
 
@@ -76,7 +75,7 @@ const quality = QUALITY[asked] ?? guessQuality()
 const stage = new Stage(canvas, quality, skies)
 stage.resize(innerWidth, innerHeight)
 const { renderer } = stage
-const show = new Show(stage, quality, sculptures, new Race(1))
+const show = new Show(stage, quality, sculptures)
 const times: number[] = []
 const troubles: Trouble[] = []
 

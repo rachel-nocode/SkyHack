@@ -12,6 +12,9 @@ export interface View {
   roll: number
 }
 
+/** Something big enough to block the picture. */
+export type Solid = Pick<Vehicle, 's' | 'x' | 'halfWidth' | 'halfLength' | 'height'>
+
 /** As far to the side as a camera may go without being inside the barrier. */
 export const WALL = ROAD_HALF_WIDTH - 0.35
 
@@ -32,16 +35,16 @@ export const mixView = (view: View, other: View, share: number): void => combine
 export const addView = (view: View, other: View, amount: number): void => combine(view, other, (mine, theirs) => mine + theirs * amount)
 
 /** How far the camera is behind or in front of a vehicle. Below zero they are side by side. */
-const apart = (eye: RoadSpot, { s, halfLength }: Vehicle) => Math.abs(eye.s - s) - halfLength
+const apart = (eye: RoadSpot, { s, halfLength }: Solid) => Math.abs(eye.s - s) - halfLength
 
 /** From this far behind a vehicle, the rider has already picked a side to go by. */
 const PASSING = 3.6
 
 /** Follows a rider past traffic without ending up inside it: the camera goes by on the side the rider took. */
 export class Overtaking {
-  private readonly sides = new WeakMap<Vehicle, Side>()
+  private readonly sides = new WeakMap<Solid, Side>()
 
-  pass(eye: RoadSpot, riderX: number, vehicles: readonly Vehicle[]): void {
+  pass(eye: RoadSpot, riderX: number, vehicles: readonly Solid[]): void {
     for (const vehicle of vehicles) {
       const gap = apart(eye, vehicle)
       if (gap > PASSING) {
@@ -58,7 +61,7 @@ export class Overtaking {
 }
 
 /** High enough to pass over any vehicle the camera is about to run into. */
-export function heightOver(eye: RoadSpot, vehicles: readonly Vehicle[]): number {
+export function heightOver(eye: RoadSpot, vehicles: readonly Solid[]): number {
   return vehicles.reduce((highest, vehicle) => {
     const { x, halfWidth, height } = vehicle
     const near = smoothstep(6, 1, apart(eye, vehicle)) * smoothstep(1.5, 0.7, Math.abs(eye.x - x) - halfWidth)

@@ -1,6 +1,7 @@
-import { damp, sideOf } from './math'
+import { BIKE, isHeavy, type Body } from './bodies'
+import { clamp, damp, sideOf } from './math'
 import { moveLength, WEAPONS, type Move, type WeaponId } from './moves'
-import { curvatureAt, onPad, overGap, rampAt, ROAD_HALF_WIDTH } from './track'
+import type { Track } from './track'
 
 export type Side = -1 | 1
 export type RiderState = 'ride' | 'stagger' | 'down'
@@ -16,9 +17,10 @@ export interface Attack {
   touched: number[]
 }
 
-/** Shared state for anyone on two wheels. The player is id 0. */
+/** Shared state for anyone who rides or drives in a race. The player is id 0. */
 export interface Rider {
   id: number
+  body: Body
   s: number
   x: number
   h: number
@@ -67,20 +69,21 @@ const PAD_SPEED = 84
 const PAD_TIME = 1.1
 
 /** Closest a bike's centre gets to the barrier. */
-export const EDGE = ROAD_HALF_WIDTH - 0.55
+export const EDGE = BIKE.edge
 
-export function createRider(id: number, health: number, weapon: WeaponId, weight = 0): Rider {
+export function createRider(id: number, health: number, weapon: WeaponId, weight = 0, body = BIKE): Rider {
   return {
-    id, s: 0, x: 0, h: 0, v: 0, vx: 0, vh: 0, airborne: false, airTime: 0,
+    id, body, s: 0, x: 0, h: 0, v: 0, vx: 0, vh: 0, airborne: false, airTime: 0,
     health, maxHealth: health, weight, state: 'ride', stateTime: 0,
     weapon, uses: WEAPONS[weapon].uses, attack: null, combo: 0, swings: 0, safe: 0, surge: 0,
   }
 }
 
 /** Advances one rider along the road. Same rules for the player and the rivals. */
-export function moveRider(rider: Rider, drive: Drive, dt: number): MoveResult {
+export function moveRider(rider: Rider, drive: Drive, track: Track, dt: number): MoveResult {
   const result: MoveResult = { landed: 0, jumped: false, barrier: 0, padded: false }
-  if (!rider.airborne && onPad(rider.s, rider.x)) {
+  const { edge } = rider.body
+  if (!rider.airborne && !isHeavy(rider.body) && track.onPad(rider.s, rider.x)) {
     result.padded = rider.surge < PAD_TIME * 0.6
     rider.surge = PAD_TIME
   }
@@ -89,27 +92,27 @@ export function moveRider(rider: Rider, drive: Drive, dt: number): MoveResult {
   const grip = rider.airborne ? 0.25 : 1
   rider.v = damp(rider.v, speed, (surging ? 5 : drive.speedRate) * grip, dt)
   rider.vx = damp(rider.vx, drive.drift, drive.driftRate * grip, dt)
-  if (!rider.airborne) rider.vx -= curvatureAt(rider.s) * rider.v * rider.v * CENTRIFUGAL * dt
+  if (!rider.airborne) rider.vx -= track.curvatureAt(rider.s) * rider.v * rider.v * CENTRIFUGAL * dt
 
   rider.s += rider.v * dt
   rider.x += rider.vx * dt
 
-  if (Math.abs(rider.x) > EDGE) {
+  if (Math.abs(rider.x) > edge) {
     result.barrier = Math.abs(rider.vx)
-    rider.x = sideOf(rider.x) * EDGE
+    rider.x = sideOf(rider.x) * edge
     rider.vx *= -0.25
   }
-  moveVertically(rider, result, dt)
+  moveVertically(rider, result, track, dt)
   rider.stateTime += dt
   rider.safe = Math.max(0, rider.safe - dt)
   rider.surge = Math.max(0, rider.surge - dt)
   return result
 }
 
-function moveVertically(rider: Rider, result: MoveResult, dt: number): void {
-  const ramp = rampAt(rider.s, rider.x)
+function moveVertically(rider: Rider, result: MoveResult, track: Track, dt: number): void {
+  const ramp = track.rampAt(rider.s, rider.x)
   const slope = ramp ? ramp.height / ramp.length : 0
-  const ground = overGap(rider.s) ? -Infinity : ramp ? (rider.s - ramp.from) * slope : 0
+  const ground = track.overGap(rider.s) ? -Infinity : ramp ? (rider.s - ramp.from) * slope : 0
   if (!rider.airborne && ground >= rider.h - 0.05) {
     rider.h = ground
     // Remember how fast the ramp lifts the bike, so leaving it launches at the right angle.
@@ -153,6 +156,17 @@ export function isWindingUp(rider: Rider): boolean {
   return rider.attack !== null && rider.attack.time < rider.attack.move.windup
 }
 
+/** True while a charge can hit whoever is in the way. */
+export function isRamming(rider: Rider): boolean {
+  const { attack } = rider
+  return attack?.kind === 'ram' && !isWindingUp(rider) && attack.time < attack.move.windup + attack.move.active
+}
+
+/** How much further apart two riders' middles are than two bikes would be, touching side by side or nose to tail. */
+export const extraWidth = (a: Rider, b: Rider): number => a.body.halfWidth + b.body.halfWidth - BIKE.halfWidth * 2
+export const extraLength = (a: Rider, b: Rider): number => a.body.halfLength + b.body.halfLength - BIKE.halfLength * 2
+
+/** Moves are measured between two bikes. Anyone bigger is easier to reach, by as much as they stick out. */
 export function inReach(attacker: Rider, target: Rider, attack: Attack): boolean {
   const dx = target.x - attacker.x
   const { reach, depth, bothSides } = attack.move
@@ -161,8 +175,41 @@ export function inReach(attacker: Rider, target: Rider, attack: Attack): boolean
     facing &&
     target.state !== 'down' &&
     target.safe <= 0 &&
-    Math.abs(dx) <= reach &&
-    Math.abs(target.s - attacker.s) <= depth &&
+    Math.abs(dx) <= reach + extraWidth(attacker, target) &&
+    Math.abs(target.s - attacker.s) <= depth + extraLength(attacker, target) &&
     Math.abs(target.h - attacker.h) <= 1.8
   )
+}
+
+export interface Overlap {
+  x: number
+  s: number
+}
+
+/** How far two riders are inside each other, or null while there is air between them. */
+export function overlapOf(a: Rider, b: Rider): Overlap | null {
+  const x = a.body.halfWidth + b.body.halfWidth - Math.abs(a.x - b.x)
+  const s = a.body.halfLength + b.body.halfLength - Math.abs(a.s - b.s)
+  const apart = x <= 0 || s < 0 || Math.abs(a.h - b.h) > Math.min(a.body.height, b.body.height)
+  return apart ? null : { x, s }
+}
+
+/** Pushes two riders out of each other, by weight. Nose to tail they also end up at the same speed. */
+export function separate(a: Rider, b: Rider, overlap: Overlap): void {
+  const share = b.body.mass / (a.body.mass + b.body.mass)
+  const bikes = a.body === BIKE && b.body === BIKE
+  if (!bikes && overlap.s < overlap.x) {
+    const [front, back, give] = a.s > b.s ? [a, b, share] : [b, a, 1 - share]
+    front.s += overlap.s * give
+    back.s -= overlap.s * (1 - give)
+    if (back.v > front.v) {
+      const together = back.v * give + front.v * (1 - give)
+      front.v = together
+      back.v = together
+    }
+    return
+  }
+  const push = overlap.x * (a.x === b.x ? 1 : sideOf(a.x - b.x))
+  a.x = clamp(a.x + push * share, -a.body.edge, a.body.edge)
+  b.x = clamp(b.x - push * (1 - share), -b.body.edge, b.body.edge)
 }

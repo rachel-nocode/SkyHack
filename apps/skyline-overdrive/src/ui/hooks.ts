@@ -2,10 +2,19 @@ import { useEffect, useEffectEvent, useSyncExternalStore } from 'react'
 import type { RaceEvent } from '../sim/events'
 import type { MenuKey } from '../play/controls'
 import type { Game, GameState } from '../play/game'
+import type { Line } from '../play/story'
+
+/** A quick bounce for a number that went up. */
+export const POP: Keyframe[] = [{ transform: 'scale(1.28)' }, { transform: 'scale(0.96)', offset: 0.6 }, { transform: 'scale(1)' }]
 
 /** The parts of the game that change what is on screen, but not sixty times a second. */
 export function useGameState(game: Game): GameState {
   return useSyncExternalStore((changed) => game.changes.listen(changed), () => game.state)
+}
+
+/** What somebody is saying over the radio right now. */
+export function useRadio({ radio }: Game): Line | null {
+  return useSyncExternalStore((changed) => radio.changes.listen(changed), () => radio.line)
 }
 
 /**

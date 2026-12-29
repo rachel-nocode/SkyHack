@@ -1,15 +1,22 @@
+import type { StretchId } from '../sim/track'
 import type { ScoreEntry } from './scores'
 
 /** What the crowd's screen needs to know about the ride in progress. */
 export interface LiveRide {
   riding: boolean
   score: number
-  place: number
   mph: number
   knockouts: number
-  /** How far through the course, from 0 to 1. */
+  /** Only in the quick race. */
+  place?: number
+  /** What is left in the box's battery, from 0 to 1. Only in the story. */
+  charge?: number
+  /** The stretch of road, and what the sign over it says. */
+  stretch: StretchId
+  road: string
+  /** How far through the course, from 0 to 1, and where one stretch turns into the next. */
   progress: number
-  stretch: string
+  marks: readonly number[]
 }
 
 export type BoothMessage =

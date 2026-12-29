@@ -1,6 +1,6 @@
 import { clamp } from './math'
 import type { Rng } from './rng'
-import { GAP, LANES, TRACK_LENGTH } from './track'
+import { LANES, type Track } from './track'
 
 export type VehicleKind = 'coupe' | 'van' | 'truck' | 'bus'
 
@@ -33,28 +33,33 @@ export const VEHICLE_SHAPES: Record<VehicleKind, VehicleShape> = {
 }
 
 const MIX: readonly VehicleKind[] = ['coupe', 'coupe', 'coupe', 'van', 'van', 'truck', 'bus']
-const POOL = 11
 const SIGHT = 430
-const ROAD_CLOSED = GAP.from - 140
+/** Nobody drives this close to a broken bridge. */
+const ROAD_CLOSED = 140
 
 /** Slow traffic to weave through, thinned out so there is always a way past. */
 export class Traffic {
   readonly vehicles: Vehicle[] = []
+  /** How many vehicles there may be at once. */
+  crowd = 11
   private nextId = 1
+  private readonly track: Track
   private readonly rng: Rng
 
-  constructor(rng: Rng) {
+  constructor(track: Track, rng: Rng) {
+    this.track = track
     this.rng = rng
   }
 
   step(playerS: number, dt: number): void {
+    const { gaps, length } = this.track.course
     for (const vehicle of this.vehicles) vehicle.s += vehicle.v * dt
     for (let i = this.vehicles.length - 1; i >= 0; i -= 1) {
       const { s } = this.vehicles[i]
-      const blocked = s > ROAD_CLOSED + 40 && s < GAP.to
-      if (s < playerS - 45 || s > TRACK_LENGTH - 60 || blocked) this.vehicles.splice(i, 1)
+      const blocked = gaps.some((gap) => s > gap.from - ROAD_CLOSED + 40 && s < gap.to)
+      if (s < playerS - 45 || s > length - 60 || blocked) this.vehicles.splice(i, 1)
     }
-    if (this.vehicles.length < POOL) this.trySpawn(playerS, playerS < 60 ? 170 : 290)
+    if (this.vehicles.length < this.crowd) this.trySpawn(playerS, playerS < 60 ? 170 : 290)
   }
 
   /** Distance to the nearest vehicle ahead that overlaps a path at `x`. */
@@ -96,8 +101,9 @@ export class Traffic {
 
   /** Works out where the player will catch this vehicle, and keeps set pieces clear. */
   private allowedAt(s: number, playerS: number): boolean {
+    const { gaps, length } = this.track.course
     const meetsAt = s + clamp(s - playerS, 0, SIGHT)
-    const beforeGap = s < GAP.to && meetsAt > ROAD_CLOSED
-    return s > 150 && !beforeGap && meetsAt < TRACK_LENGTH - 240
+    const beforeGap = gaps.some((gap) => s < gap.to && meetsAt > gap.from - ROAD_CLOSED)
+    return s > 150 && !beforeGap && meetsAt < length - 240
   }
 }

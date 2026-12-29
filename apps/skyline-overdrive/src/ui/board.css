@@ -25,12 +25,16 @@
 
 .backdrop > img {
   object-fit: cover;
-  opacity: 0;
-  transition: opacity 1.6s;
 }
 
-.backdrop > .reached {
-  opacity: 1;
+.backdrop > img + img {
+  animation: view 1.6s ease-in-out both;
+}
+
+@keyframes view {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Shade behind the words, and none over the rider. */

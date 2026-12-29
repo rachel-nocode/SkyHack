@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, Ref } from 'react'
 import type { WeaponId } from '../sim/moves'
 
 /** Drawn for this game. Thick strokes, so they read at a glance and from across a room. */
@@ -16,7 +16,21 @@ const SHAPES = {
   crowd: <path d="M3.500 5h17v10.500h-17zM8 20h8M12 15.500V20" />,
 } satisfies Record<WeaponId | string, JSX.Element>
 
+/** A heart, 32 wide and 30 high. */
+export const HEART = 'M16 28.500C7.500 22.200 2.500 17 2.500 10.600 2.500 6 6 2.700 10.100 2.700c2.500 0 4.700 1.200 5.900 3.200 1.200-2 3.400-3.200 5.900-3.200 4.100 0 7.600 3.300 7.600 7.900 0 6.400-5 11.600-13.500 17.900z'
+
 export type IconName = keyof typeof SHAPES
+
+/** One of the gang, in solid colour: a helmet, a car or a truck. Which one shows is up to `data-kind`. */
+export function FoeIcon({ ref }: { ref: Ref<HTMLElement> }) {
+  return (
+    <i className="foe" ref={ref}>
+      <svg viewBox="0 0 24 22" aria-hidden="true"><path d="M2.900 13.500C2.500 7 7.100 2.500 13 2.500c5 0 8.300 3.100 8.800 6.700l-9.600 1.200c-1.200.2-1.600 1.200-1.300 2.200l.7 2.200c.3.8 1 1.200 1.800 1.200h7.900l-.6 2.400c-.2.8-.8 1.200-1.600 1.200H8.500c-3.300 0-5.400-2.600-5.600-6.100z" /></svg>
+      <svg viewBox="0 0 34 22" aria-hidden="true"><path d="M1.500 16.500v-4.200c0-1 .7-1.800 1.700-2l4.600-1 4-4.600c.6-.7 1.500-1.200 2.500-1.200h6.900c1 0 1.900.4 2.600 1.100l4.600 4.700 2.900.7c1 .2 1.700 1.100 1.700 2.100v4.400h-3.200a4.300 4.300 0 0 0-8.500 0h-8.600a4.300 4.300 0 0 0-8.500 0zM8.500 14a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm17 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6z" /></svg>
+      <svg viewBox="0 0 40 22" aria-hidden="true"><path d="M1.500 2.500h22v14H12.800a4.300 4.300 0 0 0-8.500 0H1.500zM25 6h6.300c.8 0 1.500.4 2 1l4.200 5.200c.3.4.5.8.5 1.300v3h-2.300a4.300 4.300 0 0 0-8.500 0H25zM8.500 14a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm23 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6z" /></svg>
+    </i>
+  )
+}
 
 export function Icon({ name }: { name: IconName }) {
   return (

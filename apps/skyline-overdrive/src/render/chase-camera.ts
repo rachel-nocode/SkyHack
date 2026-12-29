@@ -1,11 +1,10 @@
 import * as THREE from 'three'
 import { clamp, clamp01, damp, lerp, smoothstep } from '../sim/math'
 import type { Side } from '../sim/rider'
-import { createFrame, curvatureAt, frameAt, TUNNEL } from '../sim/track'
-import type { Vehicle } from '../sim/traffic'
-import { roadPoint, type RoadSpot } from './ribbon'
+import { createFrame } from '../sim/track'
+import { onScreen, roadPoint, type RoadSpot } from './ribbon'
 import { TakedownShot, type Crash } from './takedown-shot'
-import { createView, heightOver, mixView, Overtaking, WALL } from './view'
+import { createView, heightOver, mixView, Overtaking, WALL, type Solid } from './view'
 
 /** What the camera needs to know about whoever it is filming. */
 export interface Subject {
@@ -23,13 +22,16 @@ export interface Scene {
   fight: { x: number; power: number }
   /** A takedown worth leaving the player for. */
   crash: Crash | null
-  vehicles: readonly Vehicle[]
+  /** Everything on the road it has to stay out of. */
+  solids: readonly Solid[]
 }
 
 export type CameraMode = 'chase' | 'grid' | 'wreck' | 'finish' | 'side' | 'front' | 'sky' | 'kerb'
 
 /** Metres of the world above and below the rider that the trackside camera keeps in the picture. */
 const KERB_FRAMING = 2.1
+/** As high as the camera may fly under a roof. */
+const INDOORS = 5.6
 const frame = createFrame()
 const target = new THREE.Vector3()
 const upward = new THREE.Vector3()
@@ -91,7 +93,7 @@ export class ChaseCamera {
     this.placed = false
   }
 
-  update({ subject, fight, crash, vehicles }: Scene, dt: number): void {
+  update({ subject, fight, crash, solids }: Scene, dt: number): void {
     this.clock += dt
     this.modeTime += dt
     this.trauma = Math.max(0, this.trauma - dt * 1.5)
@@ -101,9 +103,9 @@ export class ChaseCamera {
     this.ease(subject, dt)
     const { picture, mode } = this
     mixView(picture, this.view, 1)
-    if (mode === 'chase') this.overtaking.pass(picture.eye, subject.spot.x, vehicles)
-    else if (mode !== 'kerb') picture.eye.h = heightOver(picture.eye, vehicles)
-    this.takedown.blend(picture, mode === 'chase' ? crash : null, vehicles, this.camera.aspect)
+    if (mode === 'chase') this.overtaking.pass(picture.eye, subject.spot.x, solids)
+    else if (mode !== 'kerb') picture.eye.h = heightOver(picture.eye, solids)
+    this.takedown.blend(picture, mode === 'chase' ? crash : null, solids, this.camera.aspect)
     this.apply(dt)
   }
 
@@ -139,7 +141,7 @@ export class ChaseCamera {
     }
     switch (this.mode) {
       case 'chase': {
-        const bend = curvatureAt(spot.s + 20)
+        const bend = onScreen.track.curvatureAt(spot.s + 20)
         const back = lerp(3.5, 3.95, rush) + boost * 0.75 + portrait * 1 + fight.power * 0.55
         goal.eye.s = spot.s - back
         goal.eye.x = spot.x * 0.92 - fight.x * fight.power * 0.16 - drift * 0.045
@@ -192,7 +194,7 @@ export class ChaseCamera {
     goal.fov += this.kick
     goal.eye.x = clamp(goal.eye.x, -WALL, WALL)
     goal.eye.h = Math.max(0.35, goal.eye.h)
-    if (goal.eye.s > TUNNEL.from - 10 && goal.eye.s < TUNNEL.to + 10) goal.eye.h = Math.min(goal.eye.h, 5.6)
+    if (onScreen.track.course.halls.some(({ from, to }) => goal.eye.s > from - 10 && goal.eye.s < to + 10)) goal.eye.h = Math.min(goal.eye.h, INDOORS)
   }
 
   /** Smooths towards the goal. Along the road it stays locked, or speed would drag the camera behind. */
@@ -236,7 +238,7 @@ export class ChaseCamera {
     const wave = (speed: number, phase: number) => Math.sin(clock * speed + phase) * 0.6 + Math.sin(clock * speed * 1.73 + phase * 2.1) * 0.4
     roadPoint(eye.s, eye.x + wave(31, 0.4) * power * 0.22, eye.h + wave(37, 1.9) * power * 0.2, camera.position)
     roadPoint(look.s, look.x + wave(27, 3.1) * power * 0.55, look.h + wave(33, 5.2) * power * 0.5, target)
-    const { up, right } = frameAt(eye.s, frame)
+    const { up, right } = onScreen.track.frameAt(eye.s, frame)
     // Half of the road's banking, so the horizon still tilts a little in bends.
     const roll = picture.roll + wave(23, 4.4) * power * 0.06
     upward.set(0, 1, 0).lerp(up as THREE.Vector3, 0.6).addScaledVector(right as THREE.Vector3, roll).normalize()

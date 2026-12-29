@@ -1,6 +1,7 @@
 import type { CameraMode } from '../render/chase-camera'
 import { Autopilot } from '../sim/autopilot'
 import { NEUTRAL_INPUT, Race, type RaceInput } from '../sim/race'
+import { ShotList, type Shots } from './shots'
 
 interface Clip {
   /** Which race to replay. The same number always gives the same race. */
@@ -8,7 +9,7 @@ interface Clip {
   /** Metres along the road to come in at. */
   from: number
   seconds: number
-  shots: ReadonlyArray<readonly [after: number, mode: CameraMode]>
+  shots: Shots
 }
 
 /** The best moments from a few hundred simulated races, cut like a trailer. */
@@ -28,37 +29,30 @@ export class Attract {
   race!: Race
   private pilot!: Autopilot
   private clip = -1
-  private time = 0
-  private shot = 0
+  private shots = new ShotList([])
 
   /** Cuts to the next clip. The race is played up to that moment without being drawn. */
   next(): Race {
     this.clip = (this.clip + 1) % CLIPS.length
-    const { seed, from } = CLIPS[this.clip]
+    const { seed, from, shots } = CLIPS[this.clip]
     this.race = new Race(seed)
     this.pilot = new Autopilot(SKILL, seed)
     while (this.race.player.s < from) this.race.step(STEP, this.pilot.drive(this.race, STEP))
     this.race.drainEvents()
-    this.time = 0
-    this.shot = 0
+    this.shots = new ShotList(shots)
     return this.race
   }
 
   get over(): boolean {
-    return this.time > CLIPS[this.clip].seconds
+    return this.shots.time > CLIPS[this.clip].seconds
   }
 
   drive(dt: number): RaceInput {
-    this.time += dt
     return this.race.phase === 'racing' ? this.pilot.drive(this.race, dt) : NEUTRAL_INPUT
   }
 
   /** The camera angle to cut to, on the frame it should change. */
-  cue(): CameraMode | null {
-    const { shots } = CLIPS[this.clip]
-    if (this.shot >= shots.length || this.time < shots[this.shot][0]) return null
-    const [, mode] = shots[this.shot]
-    this.shot += 1
-    return mode
+  cue(dt: number): CameraMode | null {
+    return this.shots.next(dt)
   }
 }

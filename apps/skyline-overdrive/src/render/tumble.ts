@@ -1,6 +1,8 @@
 import * as THREE from 'three'
-import { createFrame, frameAt, overGap, ROAD_HALF_WIDTH } from '../sim/track'
+import type { Body } from '../sim/bodies'
+import { createFrame, ROAD_HALF_WIDTH } from '../sim/track'
 import { FRONT_AXLE, REAR_AXLE } from './bike-model'
+import { onScreen } from './ribbon'
 import { JOINTS, REST_JOINTS, type JointId, type Joints } from './skeleton'
 
 /**
@@ -37,6 +39,8 @@ const scratch = new THREE.Vector3()
 
 export class Tumble {
   readonly points: THREE.Vector3[]
+  /** Where every point was when this was made. */
+  readonly rest: readonly THREE.Vector3[]
   private readonly before: THREE.Vector3[]
   private readonly links: readonly Link[]
   private readonly radii: readonly number[]
@@ -48,6 +52,7 @@ export class Tumble {
   overEdge = false
 
   constructor(rest: readonly THREE.Vector3[], links: readonly Link[], radii: readonly number[], grip: number) {
+    this.rest = rest
     this.points = rest.map((point) => point.clone())
     this.before = rest.map((point) => point.clone())
     this.links = links
@@ -104,18 +109,19 @@ export class Tumble {
   }
 
   private collide(onImpact: (impact: Impact) => void): void {
-    frameAt(this.s, frame)
+    const { track } = onScreen
+    track.frameAt(this.s, frame)
     const middle = this.middle(scratch)
     this.s += (middle.x - frame.position.x) * frame.forward.x + (middle.y - frame.position.y) * frame.forward.y
       + (middle.z - frame.position.z) * frame.forward.z
-    frameAt(this.s, frame)
+    track.frameAt(this.s, frame)
     const { position, right, up, forward } = frame
     this.points.forEach((point, i) => {
       const dx = point.x - position.x
       const dy = point.y - position.y
       const dz = point.z - position.z
       const ahead = this.s + dx * forward.x + dy * forward.y + dz * forward.z
-      if (overGap(ahead)) return
+      if (track.overGap(ahead)) return
       const across = dx * right.x + dy * right.y + dz * right.z
       const height = dx * up.x + dy * up.y + dz * up.z
       const radius = this.radii[i]
@@ -195,20 +201,21 @@ const BIKE_POINTS = [
 const BIKE_RADII = [0.3, 0.318, 0.05, 0.05, 0.06, 0.06, 0.05]
 const AXLE_MIDDLE = FRONT_AXLE.clone().add(REAR_AXLE).multiplyScalar(0.5)
 
-export function createBikeTumble(): Tumble {
-  const links: Link[] = []
-  for (let a = 0; a < BIKE_POINTS.length; a += 1) {
-    for (let b = a + 1; b < BIKE_POINTS.length; b += 1) links.push(linkOf(BIKE_POINTS, a, b))
-  }
-  return new Tumble(BIKE_POINTS, links, BIKE_RADII, 0.55)
+/** Ties every point to every other one, for things that do not bend. */
+function rigid(points: readonly THREE.Vector3[], radii: readonly number[], grip: number): Tumble {
+  const links = points.flatMap((_, a) => points.slice(a + 1).map((_, i) => linkOf(points, a, a + 1 + i)))
+  return new Tumble(points, links, radii, grip)
 }
+
+export const createBikeTumble = (): Tumble => rigid(BIKE_POINTS, BIKE_RADII, 0.55)
 
 export function setTumble(body: Tumble, points: readonly THREE.Vector3[]): void {
   body.points.forEach((point, i) => point.copy(points[i]))
 }
 
-export function setBikeTumble(body: Tumble, matrix: THREE.Matrix4): void {
-  body.points.forEach((point, i) => point.copy(BIKE_POINTS[i]).applyMatrix4(matrix))
+/** Puts something that does not bend where `matrix` says, just as it was made. */
+export function standTumble({ points, rest }: Tumble, matrix: THREE.Matrix4): void {
+  points.forEach((point, i) => point.copy(rest[i]).applyMatrix4(matrix))
 }
 
 const back = new THREE.Vector3()
@@ -225,5 +232,27 @@ export function readBikeTumble(body: Tumble, out: THREE.Matrix4): void {
   up.crossVectors(back, right)
   origin.addVectors(front, rear).multiplyScalar(0.5)
   origin.addScaledVector(up, -AXLE_MIDDLE.y).addScaledVector(back, -AXLE_MIDDLE.z)
+  out.makeBasis(right, up, back).setPosition(origin)
+}
+
+const WHEEL = 0.34
+
+/** Something boxy, from its four wheels to the corners of its roof, with a point at each end to dig in. */
+export function createBoxTumble({ halfWidth, halfLength, height }: Body): Tumble {
+  const corners = [-1, 1].flatMap((z) => [-1, 1].flatMap((x) => [
+    new THREE.Vector3(x * halfWidth, WHEEL, z * halfLength * 0.72), new THREE.Vector3(x * halfWidth * 0.8, height, z * halfLength * 0.6),
+  ]))
+  const ends = [-1, 1].map((z) => new THREE.Vector3(0, height * 0.4, z * halfLength))
+  return rigid([...corners, ...ends], [...corners.map((_, i) => (i % 2 ? 0.05 : WHEEL)), 0.1, 0.1], 0.5)
+}
+
+/** Rebuilds the place of a box from its wheels: front left, front right, rear left, rear right. */
+export function readBoxTumble({ points }: Tumble, out: THREE.Matrix4): void {
+  const [frontLeft, , frontRight, , rearLeft, , rearRight] = points
+  back.addVectors(rearLeft, rearRight).sub(frontLeft).sub(frontRight).normalize()
+  right.addVectors(frontRight, rearRight).sub(frontLeft).sub(rearLeft)
+  right.addScaledVector(back, -right.dot(back)).normalize()
+  up.crossVectors(back, right)
+  origin.addVectors(frontLeft, frontRight).add(rearLeft).add(rearRight).multiplyScalar(0.25).addScaledVector(up, -WHEEL)
   out.makeBasis(right, up, back).setPosition(origin)
 }

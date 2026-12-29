@@ -28,6 +28,20 @@ export const TWIN: EngineCharacter = {
   grit: 0.6,
 }
 
+/** Big V8: two uneven rows of four, which is where the burble comes from. */
+export const EIGHT: EngineCharacter = {
+  firing: [0, 90, 180, 270, 360, 450, 540, 630],
+  pipe: [[62, 1.3, 1.1], [138, 1.1, 1.4], [310, 0.7, 1.6], [760, 0.45, 1.8], [1700, 0.24, 1.8]],
+  grit: 0.55,
+}
+
+/** A truck's six: slow, even, and mostly felt rather than heard. */
+export const DIESEL: EngineCharacter = {
+  firing: [0, 120, 240, 360, 480, 600],
+  pipe: [[48, 1.5, 1.1], [104, 1.2, 1.3], [250, 0.6, 1.5], [1400, 0.35, 1.2], [2900, 0.22, 1.2]],
+  grit: 0.9,
+}
+
 export interface EngineLoop {
   buffer: AudioBuffer
   /** Engine speed the loop was made at. Playing it faster raises the revs. */
@@ -103,11 +117,12 @@ function level(data: Float32Array<ArrayBuffer>, loudness: number): Float32Array<
   return data.map((value) => Math.max(-1, Math.min(1, value * scale)))
 }
 
-export interface EngineSet {
+/** What the others on the road have under them. */
+export type EngineKind = 'four' | 'twin' | 'eight' | 'diesel'
+
+export interface EngineSet extends Record<EngineKind, EngineLoop> {
   /** Player's engine at rising speeds. The voice blends between them. */
   player: EngineLoop[]
-  four: EngineLoop
-  twin: EngineLoop
 }
 
 export function bakeEngines(): EngineSet {
@@ -115,5 +130,7 @@ export function bakeEngines(): EngineSet {
     player: [2600, 5600, 9400].map((rpm, i) => bakeLoop(FOUR, rpm, 11 + i)),
     four: bakeLoop(FOUR, 7000, 31),
     twin: bakeLoop(TWIN, 4200, 41),
+    eight: bakeLoop(EIGHT, 3600, 51),
+    diesel: bakeLoop(DIESEL, 1500, 61),
   }
 }

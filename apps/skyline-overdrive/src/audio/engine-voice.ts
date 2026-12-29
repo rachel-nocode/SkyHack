@@ -1,11 +1,19 @@
 import { clamp, clamp01, damp } from '../sim/math'
-import type { EngineLoop, EngineSet } from './engine-loops'
+import type { EngineKind, EngineLoop, EngineSet } from './engine-loops'
 import { glide, type Mixer } from './mixer'
 
 /** Metres a second where each gear runs out of revs. */
 const GEARS = [22, 36, 52, 68, 85, 106] as const
 const REDLINE = 11600
 const IDLE = 1900
+
+/** Revs standing still, how many more for every metre a second, and how much louder than a bike. */
+const OTHERS: Record<EngineKind, { idle: number; climb: number; loud: number }> = {
+  four: { idle: 5200, climb: 52, loud: 1 },
+  twin: { idle: 3100, climb: 24, loud: 1 },
+  eight: { idle: 2100, climb: 36, loud: 1.5 },
+  diesel: { idle: 1050, climb: 11, loud: 1.7 },
+}
 
 /** Works out what the engine would be doing at a given speed, gear changes included. */
 export class Gearbox {
@@ -96,7 +104,7 @@ export class RivalEngine {
   /** Whose engine this is right now. */
   owner = -1
   private readonly mixer: Mixer
-  private readonly layers: Record<'four' | 'twin', Layer>
+  private readonly layers: ReadonlyArray<readonly [EngineKind, Layer]>
   private readonly tone: BiquadFilterNode
   private readonly place: StereoPannerNode
 
@@ -105,17 +113,19 @@ export class RivalEngine {
     this.tone = new BiquadFilterNode(mixer.ctx, { type: 'lowpass', frequency: 1500, Q: 0.7 })
     this.place = new StereoPannerNode(mixer.ctx)
     this.tone.connect(this.place).connect(mixer.engines)
-    this.layers = { four: startLayer(mixer, engines.four, this.tone), twin: startLayer(mixer, engines.twin, this.tone) }
+    const kinds = Object.keys(OTHERS) as EngineKind[]
+    this.layers = kinds.map((kind) => [kind, startLayer(mixer, engines[kind], this.tone)] as const)
   }
 
   /** `closing` is how fast the gap is shrinking, which bends the pitch. */
-  update(kind: 'four' | 'twin', speed: number, closing: number, dx: number, distance: number, volume: number, pace: number): void {
+  update(kind: EngineKind, speed: number, closing: number, dx: number, distance: number, volume: number, pace: number): void {
     const { now } = this.mixer
     const near = 1 / (1 + (distance / 6.5) ** 2)
-    const rpm = (kind === 'twin' ? 3100 : 5200) + speed * (kind === 'twin' ? 24 : 52)
+    const { idle, climb, loud } = OTHERS[kind]
+    const rpm = idle + speed * climb
     const bend = 1 + clamp(closing / 343, -0.12, 0.12)
-    for (const [name, layer] of Object.entries(this.layers)) {
-      glide(layer.gain.gain, name === kind ? volume * near : 0, now, 0.06)
+    for (const [name, layer] of this.layers) {
+      glide(layer.gain.gain, name === kind ? volume * near * loud : 0, now, 0.06)
       glide(layer.source.playbackRate, (rpm / layer.rpm) * bend * (0.45 + 0.55 * pace), now, 0.04)
     }
     glide(this.tone.frequency, 600 + near * 4600, now, 0.06)
@@ -123,6 +133,6 @@ export class RivalEngine {
   }
 
   silence(): void {
-    for (const { gain } of Object.values(this.layers)) glide(gain.gain, 0, this.mixer.now, 0.05)
+    for (const [, { gain }] of this.layers) glide(gain.gain, 0, this.mixer.now, 0.05)
   }
 }
