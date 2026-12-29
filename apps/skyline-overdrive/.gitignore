@@ -10,15 +10,20 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-single
 *.local
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/workspace.xml
+.idea/shelf/
 .DS_Store
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# Python leftovers from the art pipeline
+__pycache__

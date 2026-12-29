@@ -1,19 +1,46 @@
 # SkyHack
 
-Monorepo for Rachel's Cloud9 x JetBrains "Sky's The Limit" Hackathon 2026 projects.
+One home for all of Rachel's hackathon projects. Each project has its own folder, its own checks and its own website.
 
-## Projects
+| Project | Play it | What it is | Hackathon |
+|---|---|---|---|
+| [Skyline Overdrive](apps/skyline-overdrive) | [skyline-overdrive.vercel.app](https://skyline-overdrive.vercel.app) | Motorcycle combat on a highway above the clouds. A browser game for event booths. | Cloud9 x JetBrains "Sky's The Limit" 2026, Category 3: Event Mini Game |
 
-- `apps/skyline-overdrive` — Category 3 (Event Mini Game): 60-second Three.js motorcycle combat sprint + offline dual-monitor booth leaderboard (`?view=leaderboard`).
+![Skyline Overdrive: two riders trade blows on a night highway](apps/skyline-overdrive/public/preview.jpg)
 
-## Quick Start (`skyline-overdrive`)
+## Run a project
 
 ```bash
-cd apps/skyline-overdrive
+git clone https://github.com/rachel-nocode/SkyHack.git
+cd SkyHack/apps/skyline-overdrive
 npm install
 npm run dev
 ```
 
-## License
+You need [Node](https://nodejs.org) 22.12 or newer.
 
-MIT — see [LICENSE](./LICENSE).
+## How this repo stays healthy
+
+- **Every project stands alone.** Projects share no code and no packages. Changing one can't break another, and any folder still works if you copy it out.
+- **Every change gets checked.** GitHub runs `npm run check` in every project, on every pull request. New projects are found automatically.
+- **Every website updates itself.** Each project is its own Vercel site. A site rebuilds when `main` changes.
+- **Every entry gets frozen.** A tag marks the exact version the judges saw, so later work never changes it.
+
+## Add a project
+
+1. Make a folder in `apps/` with a `package.json`, a `package-lock.json`, a `README.md` and a `LICENSE`.
+2. Give it these commands: `dev` to work on it, `build` to make the website, and `check` to test everything.
+3. In Vercel, choose **Add New → Project**, pick this repo, and set **Root Directory** to the new folder.
+4. Add a row to the table at the top, with the new address.
+
+## Send a project to a hackathon
+
+1. Merge everything, then open the live website and try it once.
+2. Freeze it: `git tag skyline-overdrive-cloud9-2026 && git push origin skyline-overdrive-cloud9-2026`
+3. Send the judges the website, this repo and the video.
+
+AI coding tools should read [AGENTS.md](AGENTS.md) before they change anything.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

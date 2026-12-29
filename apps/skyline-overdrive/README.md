@@ -1,84 +1,106 @@
-# SKYLINE OVERDRIVE
+# Skyline Overdrive
 
-60-second AAA 3D motorcycle combat sprint for **Category 3: Event Mini Game** of the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026.
+**[Play it now](https://skyline-overdrive.vercel.app)**
 
-Fans jump on a booth PC or tablet, carve a rain-slicked dusk highway, nitro past traffic, and KO rival bikers from P8 to P1. A second monitor shows a live offline leaderboard with no Wi-Fi required.
+Motorcycle combat on a highway above the clouds. Eight riders, one road, about 80 seconds. Knock the other seven off it.
 
-All bikes, cars, highway pieces, textures, sky, and sound are original and generated in-engine. Audio is synthesized with the Web Audio API.
+![Two riders trade blows on a night highway, with a neon bridge ahead](public/preview.jpg)
 
-## Install and run
+Made for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 3: Event Mini Game. It runs in a web browser, on computers and phones, with nothing to install.
 
-```bash
-npm install && npm run dev
-```
-
-Production build:
+## Run it on your computer
 
 ```bash
-npm run build
-npm run preview
+npm install
+npm run dev
 ```
 
-The player view is the default URL. The spectator board is the same app with `?view=leaderboard`.
+Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or newer.
 
 ## Controls
 
-- **A / D** or **Left / Right**: steer and lean. Mouse-X and touch-drag also steer.
-- **W / Up / Shift** or **right-click**: nitro boost.
-- **Space / Left-click**: strike the nearest rival in range. **J / K** force left/right strikes.
-- **S / Down**: brake / drift.
+| | Keyboard | Gamepad | Touch |
+|---|---|---|---|
+| Steer | A and D, or the arrows | Left stick | Left thumb, sideways |
+| Strike | Space or J | X | Strike button |
+| Kick | K or E | A | Kick button |
+| Nitro | W, Up or Shift | Right trigger | Nitro button |
+| Brake | S or Down | Left trigger | Left thumb, down |
+| Pause | Esc or P | Start | Pause button |
 
-## Booth dual-monitor setup
+## How to win
 
-1. Connect the event PC to two displays and extend the desktop (do not mirror).
-2. Open the player view fullscreen on monitor 1.
-3. Click **Open Booth Display**, or open `?view=leaderboard` on monitor 2.
-4. Fullscreen the spectator window. The **NOW PLAYING** ticker shows position, speed, KOs, and score.
-5. Sound toggle is on the start screen.
-6. After each run, the fan enters a 3-character tag. **NEXT PLAYER** (or `R`) resets the sprint for the next person.
+- **Let the road do the work.** Kick a rival into the barrier, over the edge or into traffic. A crash hurts them far more than a hit.
+- **Strike while they wind up.** That is a counter, and it does double damage.
+- **Grab better weapons.** Ride through the sledges and chains on the road.
+- **Stay stylish.** Near misses, jumps and hits build a chain, and the chain multiplies your points.
+- **Nobody gets thrown out.** A crash costs time and places, never the ride.
 
-No network is required after the page is loaded. Daily scores persist in `localStorage`.
+The road runs from a golden sunset, through a glass tower, down into a thunderstorm, and out into a neon night. The leader waits at the end.
 
-### Booth operator controls
+| | |
+|---|---|
+| ![The rider jumps past a bridge at sunset](src/ui/backdrops/golden.webp) | ![Boosting through a bright glass tower](src/ui/backdrops/atrium.webp) |
+| ![Leaping a broken bridge in a storm, with lightning behind](src/ui/backdrops/thunderhead.webp) | ![Chasing the leader under the moon](src/ui/backdrops/afterdark.webp) |
 
-On the spectator display:
+## At a booth
 
-- Click the subtle **OPS** corner button, or press `Shift+O`.
-- **Reset Daily Board** restores the five sample booth scores after confirmation.
-- **Export Scores CSV** downloads the current daily board.
+- **Crowd screen.** Press **Crowd screen** on the start page, or add `#crowd` to the address. Put that window on a second monitor. It shows who is riding and today's best scores. The view behind them follows the ride.
+- **No internet needed.** Scores and the crowd screen live on that one computer.
+- **One file.** `npm run build:single` folds the whole game into `dist-single/index.html`. Copy it to a USB stick and double-click it.
+- **Runs itself.** With nobody there, it plays a reel of its best moments. The results make way for the next rider by themselves.
+- **Staff panel.** Press Shift+O on the crowd screen to download the scores or clear the day.
+- **Something to take home.** Every finish makes a poster with the rider's photo, tag, place and time.
 
-## Rendering breakdown
+If a machine struggles, add `?quality=low` to the address. The game also lowers its own picture quality when it has to.
 
-SKYLINE OVERDRIVE implements twelve AAA 3D techniques in Three.js / WebGL2:
+## How it is built
 
-1. **Procedural noise** — Simplex/fBM textures for wet asphalt, carbon, paint, concrete, and terrain.
-2. **Normal maps** — Tangent-space maps for road grain, cracks, tire ruts, carbon weave, and concrete seams.
-3. **Roughness maps** — Puddles and painted fairings stay glossy; rubber and barriers stay rough.
-4. **Ambient occlusion** — AO maps plus contact-shadow planes under bikes, cars, and roadside props.
-5. **HDRI dusk sky** — Procedural equirectangular sky converted with `PMREMGenerator` for IBL.
-6. **Soft shadows** — `PCFShadowMap` sunset key light with long contact shadows.
-7. **Planar reflection** — Wet-road `Reflector` pass blended over the asphalt.
-8. **Translucent glow** — Horizon haze, neon barriers, and taillight/headlight halos.
-9. **Particles** — Rain, tire spray, combat sparks, and cyan nitro embers.
-10. **Volumetric light** — Additive headlight cones and gantry god-ray shafts.
-11. **Motion blur** — Speed/nitro radial blur, FOV kick, and edge speed-lines.
-12. **Color grade + bloom** — `EffectComposer`, `UnrealBloomPass`, ACES tone mapping, teal/warm grade, vignette.
+React draws the menus. Three.js draws the world. Everything else is written for this game, in TypeScript.
 
-## Methodology Write-up
+| Folder | What lives there |
+|---|---|
+| `src/sim` | The rules: road, riders, rivals, traffic, scoring. No graphics, so the tests ride 90 whole races in a few seconds |
+| `src/render` | The picture: sky, city, road, bikes, weather, cameras, effects |
+| `src/audio` | The sound: engines, impacts and music, all made from scratch in the browser |
+| `src/play` | One arcade machine: controls, sessions, scores, the link to the crowd screen |
+| `src/ui` | Menus, the race display, touch controls, the poster |
+| `art` | Python scripts that sculpt the bikes and riders with Blender, and paint the skies |
+| `dev` | Pages for looking at any spot on the road, hearing any sound, and checking for glitches on phones. Never part of the built game |
 
-Category 3 asks for an Event Mini Game that works in a live booth: instant pickup, short rounds, spectator energy, and reliable all-day operation.
+Every bike, rider, building, sound and song is original. No stock models, pictures or samples.
 
-SKYLINE OVERDRIVE solves that brief in four ways:
+| Command | What it does |
+|---|---|
+| `npm run dev` | Opens the game while you work on it |
+| `npm run check` | Runs every check: code style, tests, types and a full build |
+| `npm run build` | Makes the website in `dist` |
+| `npm run build:single` | Makes the one-file version in `dist-single` |
 
-1. **Zero tutorial loop.** One PLAY button, a 60-second P8→P1 sprint, then rank, tag, and Next Player.
-2. **Addictive combat racing.** Lean steering, nitro risk/reward, telegraphed rival swings, parry KOs, near-miss charges, and crash recovery keep a booth run intense without becoming frustrating.
-3. **Booth operations.** Dual-monitor `BroadcastChannel` plus `storage` fallback, daily `localStorage` scores, CSV export, and confirmed reset.
-4. **Original AAA presentation.** Three.js WebGL2, procedural assets, synthesized audio, DPR capping, pooled highway chunks, and clean disposal on reset.
+The plan, with "done when" checks for every part, is in [GAME_PLAN.md](GAME_PLAN.md). The story of how AI helped, bugs included, is in [AI_SHOWCASE.md](AI_SHOWCASE.md).
 
-## Tech
+## Checking it on phones
 
-- Vite, React, TypeScript, Three.js
-- WebGL2 renderer with post-processing
-- Web Audio API synthesized SFX
-- `localStorage` daily board
-- `BroadcastChannel` live booth sync
+Phones draw black dots and white glare where a computer hides the same mistake. So after any change to the picture or the sound:
+
+1. Run `npm run dev`.
+2. Open `/dev/phone-check.html` on the address it prints. A computer works, because the page makes it as strict as an iPhone. A real phone on the same Wi-Fi is better still.
+3. Wait while it rides the whole road twice. It counts broken pixels, shows where they are, times the pictures and tries the sound.
+
+## Changing the models and skies
+
+The finished ones are already in `src/render/sculptures` and `src/render/skies`, so you only need this to change them. Models need Python with `bpy`, `numpy` and `meshoptimizer`. Skies need `numba`, `numpy` and `pillow`.
+
+```bash
+cd art
+python preview.py bike           # take pictures of the model
+python export.py bike            # pack it for the game
+python sky.py golden --draft     # paint a quick small sky
+python sky.py golden             # paint it at full size, in a few minutes
+```
+
+The sky painter follows sunlight through every cloud, one dot at a time. That is far too slow for a phone, so the game loads the finished picture and lights it with its own colours.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE). The typeface is [Barlow Condensed](https://github.com/jpt/barlow), under the SIL Open Font License.

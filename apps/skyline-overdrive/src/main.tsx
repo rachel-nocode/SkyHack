@@ -1,10 +1,14 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.tsx'
+import './ui/base.css'
+import './ui/menus.css'
+import './ui/hud.css'
+import './ui/board.css'
+import { App } from './ui/app'
+import { Board } from './ui/board'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const crowdScreen = window.location.hash === '#crowd'
+window.addEventListener('hashchange', () => window.location.reload())
+document.documentElement.classList.toggle('crowd', crowdScreen)
+
+createRoot(document.getElementById('root')!).render(<StrictMode>{crowdScreen ? <Board /> : <App />}</StrictMode>)

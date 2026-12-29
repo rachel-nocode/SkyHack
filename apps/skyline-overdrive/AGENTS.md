@@ -1,0 +1,35 @@
+# Rules for changing Skyline Overdrive
+
+Read [README.md](README.md) for the layout and [GAME_PLAN.md](GAME_PLAN.md) for what the game is and is not. Suggest new features before building them.
+
+## Where code goes
+
+- `src/sim` holds the rules. It never touches the screen, the clock or `Math.random`: the same seed must always give the same race.
+- `src/render` and `src/audio` show what the rules say. They never change a race.
+- `src/play` runs the session. `src/ui` draws menus and only ever imports types from code that loads Three.js, so the menu appears before the world has loaded.
+- Use what exists before adding more. No repeated code, no new packages without a reason.
+
+## Tests
+
+- Any change to the rules needs a test in `src/sim`. `race.test.ts` rides 90 races with an autopilot, from beginner to expert, so balance problems show up there.
+- `npm run check` must pass.
+
+## The look
+
+- Metres, with bikes facing down −Z. Never edit the `.bin` models by hand: change the scripts in `art` and export again.
+- Nothing borrowed: no brands, no downloaded models, pictures or sounds.
+- Lines thinner than about three pixels break up into dots. `uPixel` tells a shader how wide a pixel is: keep the line that wide, and fade it instead.
+- Send directions along with the corners of a shape. Measured from one pixel to the next, with `dFdx`, they are too coarse out where the road ends.
+
+## What test computers hide
+
+After changing the picture or the sound, run `npm run dev` and open `/dev/phone-check.html`. It must say "No broken pixels", and that the sound works.
+
+**Sound.** Devices play at different rates: test browsers at 44,100 samples a second, many phones and computers at 48,000. Echoes only work when they are made at `ctx.sampleRate`.
+
+**Shaders.** Desktop graphics chips forgive these. iPhones draw black dots or bars.
+
+- Never raise a number that could be below zero to a power, or normalize a zero-length direction.
+- Clamp values that arrive from the vertex shader. They can overshoot at the edges.
+- Take derivatives outside `if` blocks, and use `textureLod` inside them.
+- Do not add lights while the game runs. Every shader would rebuild, and phones would freeze.

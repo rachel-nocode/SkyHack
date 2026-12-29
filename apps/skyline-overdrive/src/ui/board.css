@@ -1,0 +1,221 @@
+/* The crowd's screen. Read from across a hall, so everything is large. */
+.board {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 4vw;
+  padding: 5vh 3vw 5vh 4vw;
+  overflow: auto;
+  isolation: isolate;
+}
+
+.backdrop,
+.backdrop > img,
+.backdrop::after {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.backdrop {
+  z-index: -1;
+}
+
+.backdrop > img {
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1.6s;
+}
+
+.backdrop > .reached {
+  opacity: 1;
+}
+
+/* Shade behind the words, and none over the rider. */
+.backdrop::after {
+  background:
+    linear-gradient(101deg, rgb(12 19 34 / 0.88) 0%, rgb(12 19 34 / 0.6) 32%, rgb(12 19 34 / 0) 56%),
+    linear-gradient(0deg, rgb(12 19 34 / 0.55) 0%, rgb(12 19 34 / 0) 40%);
+  content: '';
+}
+
+.board-now {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.board .wordmark {
+  font-size: min(9.4vw, 20vh);
+}
+
+.invite {
+  color: var(--sun);
+  font: italic 800 min(6vw, 11vh) / 0.95 var(--font);
+}
+
+.riding {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  gap: 0 3vw;
+}
+
+.riding-label {
+  grid-column: 1 / -1;
+  color: var(--coral);
+  font-size: 2.2vw;
+}
+
+.riding-place {
+  font: italic 800 min(15vw, 30vh) / 0.8 var(--font);
+  letter-spacing: -0.03em;
+}
+
+.riding-place em {
+  margin-left: 0.12em;
+  color: var(--coral);
+  font-size: 0.36em;
+  letter-spacing: 0;
+  vertical-align: 1.1em;
+}
+
+.riding-score {
+  color: var(--sun);
+  font: italic 800 min(7vw, 14vh) / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+
+.riding dl {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 3vw;
+  margin: 3vh 0 4vh;
+}
+
+.riding dt {
+  color: var(--dim);
+  font-size: 1.4vw;
+}
+
+.riding dd {
+  font: 800 2.6vw/1.1 var(--font);
+}
+
+.riding .track {
+  grid-column: 1 / -1;
+  height: 6px;
+}
+
+.riding .track em {
+  border-width: 14px;
+  border-top-width: 20px;
+  transition: left 0.25s linear;
+}
+
+.board-best {
+  align-self: start;
+  padding: 2vh 1vw 1.4vh;
+  background: rgb(12 19 34 / 0.76);
+}
+
+.board-best h2 {
+  margin: 0 1vw 1.2vh;
+  font: italic 800 min(5vw, 9vh) / 1 var(--font);
+}
+
+.board .score-table li {
+  padding: 0.6vh 1vw;
+  font-size: min(2.5vw, 4.7vh);
+}
+
+.board .score-table li:nth-child(-n + 3):not(.you) > span {
+  color: var(--sun);
+}
+
+.operator {
+  position: fixed;
+  right: 14px;
+  bottom: 8px;
+  text-align: right;
+}
+
+.operator:not(.open) > .quiet {
+  opacity: 0.35;
+}
+
+.operator > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 16px 18px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px rgb(255 247 236 / 0.25);
+}
+
+.operator {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+}
+
+/* A screen turned on its side: everything goes in one column. */
+@media (max-aspect-ratio: 1 / 1) {
+  .board {
+    /* One hundredth of the width, unless the screen is too short for ten names. */
+    --part: min(1vw, 0.53vh);
+    grid-template-columns: 1fr;
+    align-content: space-between;
+    gap: 2.4vh;
+    padding: 4vw;
+  }
+
+  .backdrop > img {
+    object-position: 86% 50%;
+  }
+
+  .board-now {
+    gap: 4vh;
+  }
+
+  .board .wordmark {
+    font-size: calc(15 * var(--part));
+  }
+
+  .invite {
+    font-size: calc(11 * var(--part));
+  }
+
+  .riding-label {
+    font-size: calc(4.4 * var(--part));
+  }
+
+  .riding-place {
+    font-size: calc(24 * var(--part));
+  }
+
+  .riding-score {
+    font-size: calc(14 * var(--part));
+  }
+
+  .riding dt {
+    font-size: calc(2.8 * var(--part));
+  }
+
+  .riding dd {
+    font-size: calc(5 * var(--part));
+  }
+
+  .board-best h2 {
+    font-size: calc(8 * var(--part));
+  }
+
+  .board .score-table li {
+    font-size: calc(4.1 * var(--part));
+  }
+}
