@@ -2,7 +2,6 @@ import { useRef } from 'react'
 import type { Game } from '../../play/game'
 import { useFrame, useGameState } from '../hooks'
 import { Armour } from './armour'
-import { Arrival } from './arrival'
 import { BossBar } from './boss-bar'
 import { Callouts, Countdown, Feed } from './callouts'
 import { Coach } from './coach'
@@ -52,7 +51,6 @@ export function Hud({ game }: { game: Game }) {
         {story && <RadioLine game={game} />}
       </div>
       {device === 'touch' && <TouchControls game={game} />}
-      {story && <Arrival game={game} area={area} />}
     </div>
   )
 }

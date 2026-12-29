@@ -12,20 +12,16 @@ import stormFile from './skies/storm.webp?url'
  * them ahead of time. Each sky arrives as one black and white sheet with four pictures on it.
  */
 
-export type SkySheets = Record<CloudSheet, ImageBitmap>
-
 const FILES: Record<CloudSheet, string> = { golden: goldenFile, storm: stormFile, night: nightFile }
+export const SKIES = Object.keys(FILES) as CloudSheet[]
 
-export async function loadSkies(): Promise<SkySheets> {
-  const sheets = await Promise.all(Object.entries(FILES).map(async ([id, file]) => [id, await createImageBitmap(
-    new Blob([await download(file)], { type: 'image/webp' }),
-    // The sheets hold measurements, not colours, so nothing may tidy them up on the way in.
-    { colorSpaceConversion: 'none', premultiplyAlpha: 'none' },
-  )]))
-  return Object.fromEntries(sheets)
+export async function loadSky(id: CloudSheet): Promise<ImageBitmap> {
+  const picture = new Blob([await download(FILES[id])], { type: 'image/webp' })
+  // The sheets hold measurements, not colours, so nothing may tidy them up on the way in.
+  return createImageBitmap(picture, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
 }
 
-const UNPACK = /* glsl */ `
+const FOLD = /* glsl */ `
 uniform sampler2D uSheet;
 void main() {
   // Pictures count rows from the top, graphics cards from the bottom.
@@ -37,23 +33,17 @@ void main() {
 }
 `
 
-/** Folds each sheet's four pictures into the four channels of one texture. */
-export function unpackSkies(renderer: THREE.WebGLRenderer, sheets: SkySheets): Record<CloudSheet, THREE.WebGLRenderTarget> {
+/** Folds a sheet's four pictures into the four channels of one texture. */
+export function foldSky(renderer: THREE.WebGLRenderer, sheet: ImageBitmap): THREE.WebGLRenderTarget {
+  const from = new THREE.Texture(sheet)
+  Object.assign(from, { flipY: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, needsUpdate: true })
+  const target = new THREE.WebGLRenderTarget(sheet.width / 2, sheet.height / 2, { depthBuffer: false, generateMipmaps: false, wrapS: THREE.RepeatWrapping })
+  const material = screenMaterial(FOLD, { uSheet: { value: from } })
   const pass = new FullscreenPass()
-  const unpack = (sheet: ImageBitmap): THREE.WebGLRenderTarget => {
-    const from = new THREE.Texture(sheet)
-    Object.assign(from, { flipY: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, needsUpdate: true })
-    const target = new THREE.WebGLRenderTarget(sheet.width / 2, sheet.height / 2, { depthBuffer: false, generateMipmaps: false, wrapS: THREE.RepeatWrapping })
-    const material = screenMaterial(UNPACK, { uSheet: { value: from } })
-    pass.render(renderer, material, target)
-    material.dispose()
-    from.dispose()
-    return target
-  }
-  const skies = Object.fromEntries(Object.entries(sheets).map(([id, sheet]) => [id, unpack(sheet)])) as Record<CloudSheet, THREE.WebGLRenderTarget>
+  pass.render(renderer, material, target)
   renderer.setRenderTarget(null)
-  pass.dispose()
-  return skies
+  for (const used of [pass, material, from]) used.dispose()
+  return target
 }
 
 const number = (value: number) => value.toFixed(5)

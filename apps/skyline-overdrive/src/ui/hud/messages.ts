@@ -43,11 +43,11 @@ export function headline(event: RaceEvent, race: Race): Message | null {
     }
     case 'stretch':
       if (goal.kind === 'race') return { title: event.name, detail: AHEAD[event.id], tone: 'calm', wait: event.id === 'golden' ? 600 : 0 }
-      // The way in has already said where the story is.
+      // The first wave has already said where the story is.
       return race.time > 1 ? { title: event.name, tone: 'calm' } : null
     case 'wave': {
       if (goal.kind === 'race') return null
-      const { title, note, foes } = goal.current
+      const { title = goal.area.name, note, foes } = goal.current
       return { title, detail: note, tone: foes.some(({ foe }) => isBoss(foe)) ? 'boss' : 'calm' }
     }
     case 'waveCleared': {

@@ -1,5 +1,5 @@
 import { kicker } from '../courses'
-import type { Area } from '../delivery'
+import { AT_THE_GATE, type Area } from '../delivery'
 import { CRUSHER, LINK, RAZOR, RUNNER, VESPER } from '../foes'
 import { TRACK_START } from '../track'
 
@@ -11,7 +11,6 @@ export const NEON: Area = {
   tempo: 0.82,
   course: {
     length: 4050,
-    takeOver: 130,
     stretches: [{ id: 'neon', name: 'Neon Quarter', from: 0 }],
     bends: [
       { from: 170, to: 480, radius: -400 },
@@ -38,11 +37,11 @@ export const NEON: Area = {
   },
   waves: [
     {
-      from: 150, at: 230, title: 'From above', note: 'Razors block. Kick to break it', attackers: 1, crowd: 6,
+      ...AT_THE_GATE, note: 'Blades block. Kick to break it', attackers: 1, crowd: 6,
       foes: [{ foe: RAZOR, from: 'above', x: -1.8 }, { foe: LINK, from: 'behind', after: 2 }],
     },
     {
-      from: 640, at: 1000, title: 'Boxed in', note: 'Let them close in, then brake. They hit each other', attackers: 2, crowd: 2,
+      from: 440, at: 940, title: 'Boxed in', note: 'Let them close in, then brake. They hit each other', attackers: 2, crowd: 2,
       foes: [{ foe: CRUSHER, from: 'behind', x: -5.4 }, { foe: CRUSHER, from: 'behind', x: 5.4, after: 0.4 }],
     },
     {

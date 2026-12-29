@@ -3,14 +3,14 @@ import { clamp, damp, smoothstep } from '../sim/math'
 import { moveLength, type WeaponId } from '../sim/moves'
 import type { Rider, Side } from '../sim/rider'
 import type { Actor, Blow, RideContext } from './actor'
-import { bikeColors, createSmear, FRONT_AXLE, REAR_AXLE, STEER_AXIS, STEER_TOP } from './bike-model'
+import { createSmear, FRONT_AXLE, REAR_AXLE, STEER_AXIS, STEER_TOP, vehicleColors } from './bike-model'
 import type { Look } from './cast'
 import type { Outfit } from './wardrobe'
 import { createPaintMaterial, type PaintMaterial } from './materials'
 import { RiderPose, type PoseInput } from './pose'
 import { onScreen, roadMatrix, roadSpot, type RoadSpot } from './ribbon'
 import { suitColors } from './rider-model'
-import type { Sculptures } from './sculptures'
+import type { Art } from './art'
 import { createAim, createJoints, createSkeleton, JOINTS, poseBones, type Aim, type Joints } from './skeleton'
 import { Streamers } from './streamers'
 import {
@@ -19,7 +19,7 @@ import {
 import { buildWeapon, CHAIN_LINKS, WEAPON_COLORS, WEAPON_LENGTH } from './weapon-model'
 
 /** Models every racer shares. Only paint and body shape differ. */
-export interface Garage extends Sculptures {
+export interface Garage extends Pick<Art, 'bike' | 'rider' | 'machines'> {
   /** The sharpest models this device should draw: 0 is for close-ups, 1 is simpler. */
   sharpest: number
   smear: ReturnType<typeof createSmear>
@@ -27,9 +27,11 @@ export interface Garage extends Sculptures {
   weaponPaint: PaintMaterial
 }
 
-export function createGarage(sculptures: Sculptures, sharpest: number): Garage {
+export function createGarage({ bike, rider, machines }: Art, sharpest: number): Garage {
   return {
-    ...sculptures,
+    bike,
+    rider,
+    machines,
     sharpest,
     smear: createSmear(),
     weapons: { pipe: buildWeapon('pipe'), hammer: buildWeapon('hammer'), chain: buildWeapon('chain'), blade: buildWeapon('blade') },
@@ -104,7 +106,7 @@ export class Racer implements Actor {
     this.garage = garage
     const { livery, shape } = look
     this.level = garage.sharpest
-    this.bikePaint = createPaintMaterial(bikeColors(livery.paint, livery.accent), { grime: 0.5, motion: 0, decal: 'bike', fill: FILL, glossy: true, sculpted: true })
+    this.bikePaint = createPaintMaterial(vehicleColors(livery.paint, livery.accent), { grime: 0.5, motion: 0, decal: 'bike', fill: FILL, glossy: true, sculpted: true })
     this.bikePaint.paint.uDecal.value = outfit.bike
     this.suitPaint = createPaintMaterial(suitColors(livery.paint, livery.accent, livery.suit), { grime: 0.6, motion: 0, decal: 'suit', fill: FILL, glossy: true, sculpted: true })
     this.suitPaint.paint.uDecal.value = outfit.suit

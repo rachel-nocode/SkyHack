@@ -7,9 +7,10 @@ import { TAIL_RED, type Act, type Effects } from './act'
 import type { RideContext } from './actor'
 import { air, darkness } from './atmosphere'
 import { Machine } from './machine'
-import type { MachineId } from './machine-models'
+import type { Garage } from './racer'
 import type { RoadSpot } from './ribbon'
 import type { RoadGlow } from './road-glow'
+import type { MachineId } from './sculptures'
 import type { Sparks } from './sparks'
 import type { Solid } from './view'
 
@@ -26,8 +27,8 @@ export class MachineAct implements Act {
   readonly solid: Solid
   private readonly smoke: RoadSpot = { s: 0, x: 0, h: 0 }
 
-  constructor(fighter: Fighter, id: MachineId) {
-    this.actor = new Machine(fighter, id)
+  constructor(fighter: Fighter, id: MachineId, garage: Garage) {
+    this.actor = new Machine(fighter, id, garage)
     const { halfWidth, halfLength, height } = BODIES[id]
     this.solid = { s: -1e6, x: 0, halfWidth, halfLength, height }
   }

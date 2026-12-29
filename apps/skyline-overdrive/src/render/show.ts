@@ -10,6 +10,7 @@ import { PLAYER_COLORS } from '../sim/roster'
 import { ROAD_HALF_WIDTH } from '../sim/track'
 import type { Effects } from './act'
 import type { Actor, Blow, RideContext } from './actor'
+import type { Art } from './art'
 import { air, darkness } from './atmosphere'
 import { LAMP } from './bike-model'
 import { ChaseCamera, type Scene } from './chase-camera'
@@ -26,7 +27,6 @@ import type { Quality } from './quality'
 import type { Racer } from './racer'
 import { roadPoint, roadSpot, type RoadSpot } from './ribbon'
 import { RoadGlow } from './road-glow'
-import type { Sculptures } from './sculptures'
 import { Sparks } from './sparks'
 import type { Stage } from './stage'
 import type { Crash } from './takedown-shot'
@@ -74,9 +74,9 @@ export class Show {
   private celebrating = 0
   private untilFirework = 0
 
-  constructor(stage: Stage, quality: Quality, sculptures: Sculptures) {
+  constructor(stage: Stage, quality: Quality, art: Art) {
     this.stage = stage
-    this.crew = new Crew(sculptures, quality.id === 'low')
+    this.crew = new Crew(art, quality.id === 'low')
     this.crew.onScuff = (scuff) => this.scuff(scuff)
     this.gates.onSlam = (s) => this.slam(s)
     this.camera = new ChaseCamera(stage.camera)
@@ -399,6 +399,7 @@ export class Show {
     const racer = this.player
     if (camera.mode === 'chase' && player.state === 'down') camera.switchTo('wreck', false)
     else if (camera.mode === 'wreck' && player.state !== 'down') camera.switchTo('chase', true)
+    else if (camera.landed) camera.switchTo('chase', false)
     camera.update({
       subject: { spot: racer.spot, speed: player.v, drift: player.vx, lean: racer.lean, boost: this.crew.player.boost },
       fight: this.nearestFight(race),

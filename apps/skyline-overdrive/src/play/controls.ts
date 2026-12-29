@@ -25,9 +25,12 @@ const DEAD_ZONE = 0.16
 /** Phones only allow sound from the end of a tap, not the start of one. */
 const TAP_ENDS = ['pointerup', 'touchend', 'click'] as const
 
+/** What someone is probably holding, before they have touched anything. */
+export const likelyDevice = (): Device => (window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys')
+
 /** Keyboard, gamepad and touch, all turned into the same handful of numbers. */
 export class Controls {
-  device: Device = window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'
+  device = likelyDevice()
   onMenu: (key: MenuKey | SystemKey) => void = () => {}
   onDevice: (device: Device) => void = () => {}
   /** Any deliberate press at all. Used to switch sound on and to tell that someone is there. */

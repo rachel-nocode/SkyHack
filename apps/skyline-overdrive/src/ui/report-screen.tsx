@@ -1,11 +1,12 @@
 import type { Game } from '../play/game'
-import { SPEAKERS, STORY } from '../play/story'
+import { STORY } from '../play/story'
 import { AREAS } from '../sim/areas'
 import type { DeliveryStats } from '../sim/delivery'
 import { clock } from './format'
 import { useGameState } from './hooks'
 import { MenuList, type Choice } from './menu-list'
 import { Facts, FinalScore, Stamp } from './result-parts'
+import { Said } from './said'
 import { Stops } from './stops'
 import { useStamp } from './use-stamp'
 
@@ -23,7 +24,7 @@ function Report({ game, area, won, stats }: { game: Game; area: number; won: boo
   const home: Choice = { label: 'Home', act: () => void game.toTitle() }
   const again = () => void game.again()
   const choices = won
-    ? [{ label: `Next: ${AREAS[journey.area].name}`, act: () => void game.travel() }, { label: 'Ride it again', act: again }, home]
+    ? [{ label: `Next: ${AREAS[journey.area].name}`, act: () => void game.ride(journey.area) }, { label: 'Ride it again', act: again }, home]
     : [{ label: 'Try again', act: again }, home]
   return (
     <main className={won ? 'screen results report' : 'screen results report lost'}>
@@ -32,7 +33,7 @@ function Report({ game, area, won, stats }: { game: Game; area: number; won: boo
           <h2>{won ? name : 'The battery ran out'}</h2>
           {won && <Stamp rank={stats.rank} />}
         </header>
-        <p className="verdict">{won ? praise : <><strong>{SPEAKERS.doc.name}</strong>{advice}</>}</p>
+        <Said className="verdict" line={won ? { text: praise } : { who: 'doc', text: advice }} />
         <FinalScore game={game} score={stats.score} />
         <div className="result-more">
           <Facts

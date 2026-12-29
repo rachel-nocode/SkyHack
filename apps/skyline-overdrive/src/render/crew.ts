@@ -4,11 +4,11 @@ import type { Rival } from '../sim/rival'
 import type { Fighter } from '../sim/roster'
 import { BikeAct, type Act, type Effects } from './act'
 import type { RideContext } from './actor'
+import type { Art } from './art'
 import { lookOf, PLAYER_LOOK, type Look } from './cast'
 import { MachineAct } from './machine-act'
 import { createGarage, Racer, type Garage } from './racer'
 import { roadPoint, roadSpot, type RoadSpot } from './ribbon'
-import type { Sculptures } from './sculptures'
 import type { Impact } from './tumble'
 import type { Solid } from './view'
 import { Wardrobe } from './wardrobe'
@@ -44,9 +44,9 @@ export class Crew {
   /** Who is playing whom right now, by rider id. */
   private readonly parts = new Map<number, Act>()
 
-  constructor(sculptures: Sculptures, simple: boolean) {
-    this.garage = createGarage(sculptures, simple ? 1 : 0)
-    this.wardrobe = new Wardrobe(sculptures.rider.canvas, simple ? 512 : 1024)
+  constructor(art: Art, simple: boolean) {
+    this.garage = createGarage(art, simple ? 1 : 0)
+    this.wardrobe = new Wardrobe(art.rider.canvas, simple ? 512 : 1024)
     this.player = new BikeAct(this.createRacer(PLAYER_LOOK, CLOSE_UP, true))
   }
 
@@ -62,7 +62,7 @@ export class Crew {
 
   private create(fighter: Fighter, copy: number): Act {
     if (fighter.ride && fighter.ride !== 'bike') {
-      const act = new MachineAct(fighter, fighter.ride)
+      const act = new MachineAct(fighter, fighter.ride, this.garage)
       act.actor.onImpact = (impact) => this.scuff(act.actor.spot.s, impact, true, false)
       return act
     }

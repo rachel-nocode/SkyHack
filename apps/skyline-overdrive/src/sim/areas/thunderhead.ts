@@ -1,5 +1,5 @@
 import { brokenBridge, kicker } from '../courses'
-import type { Area } from '../delivery'
+import { AT_THE_GATE, type Area } from '../delivery'
 import { BRUISER, CRUSHER, FLARE, FUSE } from '../foes'
 import { TRACK_START } from '../track'
 
@@ -13,7 +13,6 @@ export const THUNDERHEAD: Area = {
   tempo: 0.94,
   course: {
     length: 3750,
-    takeOver: 130,
     stretches: [{ id: 'thunderhead', name: 'Thunderhead', from: 0 }],
     bends: [
       { from: 180, to: 520, radius: -460 },
@@ -38,11 +37,11 @@ export const THUNDERHEAD: Area = {
   },
   waves: [
     {
-      from: 150, at: 240, title: 'Watch the road', note: 'Fuses drop mines. Ride round them', attackers: 1, crowd: 6,
+      ...AT_THE_GATE, note: 'They drop mines. Ride round them', attackers: 1, crowd: 6,
       foes: [{ foe: FUSE, from: 'ahead' }, { foe: BRUISER, from: 'behind', after: 2 }],
     },
     {
-      from: 620, at: 1040, title: 'Crusher', note: 'When its lights flash, brake or boost', attackers: 1, crowd: 3,
+      from: 440, at: 960, title: 'Crusher', note: 'When its lights flash, brake or boost', attackers: 1, crowd: 3,
       foes: [{ foe: CRUSHER, from: 'behind', x: 5.4 }],
     },
     {

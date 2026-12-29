@@ -7,8 +7,7 @@ export type KnockoutCause = 'strike' | 'kick' | 'barrier' | 'traffic' | 'mine' |
 export type PickupKind = 'hammer' | 'chain' | 'repair' | 'nitro' | 'cell'
 /** What put a charge in the box. */
 export type ChargeSource = 'knockout' | 'tank' | 'cell' | 'wave'
-/** An arrival is a way in with no countdown: the bike rides itself until the player takes over. */
-export type Phase = 'grid' | 'arrival' | 'racing' | 'finished'
+export type Phase = 'grid' | 'racing' | 'finished'
 
 /** Things that happened this step. Graphics, sound and the HUD all listen to this one list. */
 export type RaceEvent =

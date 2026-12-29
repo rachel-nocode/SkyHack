@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { loadArt } from '../src/render/art'
+import { bringAll, loadArt } from '../src/render/art'
 import type { RideContext } from '../src/render/actor'
 import { lookOf, PLAYER_LOOK } from '../src/render/cast'
 import { QUALITY, type QualityId } from '../src/render/quality'
@@ -25,8 +25,9 @@ import { Playback, STEP } from './playback'
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!
 const params = new URLSearchParams(location.search)
 const quality = QUALITY[(params.get('quality') as QualityId) ?? 'high']
-const { sculptures, skies } = await loadArt()
-const stage = new Stage(canvas, { ...quality, pixelRatio: Number(params.get('ratio') ?? 1) }, skies)
+const art = await loadArt(new Race(1))
+await bringAll(art)
+const stage = new Stage(canvas, { ...quality, pixelRatio: Number(params.get('ratio') ?? 1) }, art)
 stage.resize(innerWidth, innerHeight)
 
 export interface Shot {
@@ -64,8 +65,8 @@ const rideThrough = (area?: string) => {
   return found ? deliveryThrough(found) : QUICK_RACE
 }
 const LOOKS = [PLAYER_LOOK, ...ROSTER.map(lookOf)]
-const garage = createGarage(sculptures, 0)
-const wardrobe = new Wardrobe(sculptures.rider.canvas, 2048)
+const garage = createGarage(art, 0)
+const wardrobe = new Wardrobe(art.rider.canvas, 2048)
 let show: Show | null = null
 const placed: THREE.Group[] = []
 let match: Playback | null = null
@@ -74,7 +75,7 @@ const inspector = {
   stage,
   /** Starts a ride that plays itself, one fixed step at a time. */
   start({ seed = 7, skill = 0.8, area }: { seed?: number; skill?: number; area?: string } = {}) {
-    show ??= new Show(stage, quality, sculptures)
+    show ??= new Show(stage, quality, art)
     match = new Playback(show, seed, skill, rideThrough(area))
   },
   /** Lays a road with nobody on it, for `look` and `ride`. */

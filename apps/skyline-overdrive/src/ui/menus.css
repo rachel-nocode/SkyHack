@@ -128,8 +128,11 @@
   text-wrap: balance;
 }
 
-.title .guide,
-.title .guide-touch {
+.title .pitch {
+  font-size: clamp(23px, 4vmin, 58px);
+}
+
+.title .guide {
   margin-top: clamp(20px, 4vmin, 40px);
   color: var(--paper);
 }
@@ -139,6 +142,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0 30px;
+  /* As high as its buttons, which come a moment after everything else. */
+  min-height: 44px;
   padding-left: clamp(0px, 3.4vw, 64px);
   font-size: calc(18 * var(--px));
 }
@@ -154,30 +159,11 @@
   }
 }
 
-/* Loading */
-.loading {
+/* No 3D on this device */
+.trouble {
   align-items: flex-start;
   justify-content: center;
   padding-left: clamp(20px, 7vw, 120px);
-  background: var(--ink);
-}
-
-.loading-road {
-  width: min(560px, 74vw);
-  height: 6px;
-  margin-top: 34px;
-  background: repeating-linear-gradient(90deg, rgb(255 247 236 / 0.22) 0 34px, transparent 34px 52px);
-  transform: skewX(-30deg);
-}
-
-.loading-road i {
-  display: block;
-  height: 100%;
-  background: repeating-linear-gradient(90deg, var(--coral) 0 34px, transparent 34px 52px);
-  background-size: 52px 100%;
-  clip-path: inset(0);
-  transform-origin: left;
-  transition: transform 0.35s ease-out;
 }
 
 /* Pause */

@@ -27,6 +27,13 @@ export class FullscreenPass {
     renderer.render(this.scene, this.camera)
   }
 
+  /** Has the graphics card build this material's program, without waiting for it. */
+  compile(renderer: THREE.WebGLRenderer, material: THREE.Material, target: THREE.WebGLRenderTarget | null): void {
+    this.quad.material = material
+    renderer.setRenderTarget(target)
+    renderer.compile(this.scene, this.camera)
+  }
+
   dispose(): void {
     this.quad.geometry.dispose()
   }

@@ -5,7 +5,6 @@ import { ALWAYS, secondsToRead, type Chapter, type Cue, type Line } from './stor
 
 /** Seconds from a big moment to the first word about it, so nobody has to read two things at once. */
 const HOLD = 1.8
-const FIRST = 0.9
 const PAUSE = 0.4
 /** These can wait until everyone else is done talking. */
 const POLITE: ReadonlySet<Cue> = new Set(['low', 'wreck'])
@@ -25,8 +24,8 @@ export class Radio {
   tune(chapter: Chapter | null): void {
     this.chapter = chapter
     this.said.clear()
-    this.queue = [...(chapter?.arrival ?? [])]
-    this.wait = FIRST
+    this.queue = []
+    this.wait = 0
     this.say(null)
   }
 

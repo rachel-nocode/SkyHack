@@ -26,7 +26,10 @@ export interface Scene {
   solids: readonly Solid[]
 }
 
-export type CameraMode = 'chase' | 'grid' | 'wreck' | 'finish' | 'side' | 'front' | 'sky' | 'kerb'
+export type CameraMode = 'chase' | 'grid' | 'gate' | 'wreck' | 'finish' | 'side' | 'front' | 'sky' | 'kerb'
+
+/** Shots that sweep from the front of the bike round to the riding position: when they set off and when they land, in seconds. */
+const SWEEPS: Partial<Record<CameraMode, readonly [from: number, to: number]>> = { grid: [0.35, 2.9], gate: [0.35, 1.3] }
 
 /** Metres of the world above and below the rider that the trackside camera keeps in the picture. */
 const KERB_FRAMING = 2.1
@@ -85,6 +88,12 @@ export class ChaseCamera {
     return this.picture.eye.s
   }
 
+  /** True once a sweep has landed, and there is nothing left to do but ride. */
+  get landed(): boolean {
+    const sweep = SWEEPS[this.mode]
+    return sweep !== undefined && this.modeTime > sweep[1]
+  }
+
   switchTo(mode: CameraMode, cut: boolean): void {
     if (mode === this.mode && !cut) return
     this.mode = mode
@@ -112,7 +121,7 @@ export class ChaseCamera {
   /** Sets up on the side with the most road, so there is never a wall right behind the camera. */
   private place({ spot, speed }: Subject): void {
     this.placed = true
-    this.flank = this.mode !== 'grid' && spot.x > 0 ? -1 : 1
+    this.flank = !SWEEPS[this.mode] && spot.x > 0 ? -1 : 1
     this.kerb.s = spot.s + speed * 1.5
     this.kerb.x = this.flank * 7.6
   }
@@ -153,9 +162,10 @@ export class ChaseCamera {
         goal.roll = lean * 0.2
         break
       }
-      case 'grid': {
-        // Sweeps from the front of the bike round to the riding position, landing on "go".
-        const t = smoothstep(0.35, 2.9, this.modeTime)
+      case 'grid':
+      case 'gate': {
+        const [from, to] = SWEEPS[this.mode]!
+        const t = smoothstep(from, to, this.modeTime)
         swing(lerp(-2.62, 0, t), lerp(3.3, 3.6, t), lerp(0.75, 1.84, t), lerp(1.02, 1.15, t))
         goal.fov = lerp(46, 60, t)
         break

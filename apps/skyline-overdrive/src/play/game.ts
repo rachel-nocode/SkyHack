@@ -1,5 +1,5 @@
 import type { Sound } from '../audio/sound'
-import type { Art } from '../render/art'
+import { bringFor, type Art } from '../render/art'
 import type { Photo } from '../render/photo'
 import type { Quality } from '../render/quality'
 import { Show } from '../render/show'
@@ -17,12 +17,11 @@ import { FramePacer } from './frame-pacer'
 import { afterLoss, afterWin, isLast, loadJourney, lossesIn, saveJourney, type Journey } from './journey'
 import { Radio } from './radio'
 import { addScore, loadPreferences, savePreferences } from './scores'
-import { ShotList, type Shots } from './shots'
 import { Signal } from './signal'
 import { STORY } from './story'
 
-/** 'card' is a page of the story before an area, and 'report' is how the ride through it went. */
-export type Screen = 'title' | 'card' | 'race' | 'results' | 'report' | 'ending'
+/** 'cover' hides a road that is still being laid, and 'report' is how the ride through an area went. */
+export type Screen = 'title' | 'cover' | 'race' | 'results' | 'report' | 'ending'
 
 /** The end of a ride through one area. */
 export interface Report {
@@ -42,27 +41,32 @@ export interface GameState {
   /** The rider at the finish line, for the poster. Arrives just after the results do. */
   photo: Photo | null
   journey: Journey
-  /** Which area of the story this is about. Null on the quick race. */
+  /** Which area of the story the road belongs to. Null on the quick race. */
   area: number | null
+  /** True when a road could not be laid, because part of it never arrived. */
+  stuck: boolean
   report: Report | null
 }
 
 /** A slow frame never lets the race jump further than this. */
 const LONGEST_STEP = 1 / 18
 /** Seconds from the finish to the menus. */
-const RESULTS_AFTER = 3.6
+const RESULTS_AFTER = { race: 3.6, delivery: 2.8 } as const
+/** How long a cover stays up, even if the road is ready sooner, so that its one sentence can be read. */
+const COVER_SECONDS = 1.7
 /** How long the winner has the screen before the reel takes over behind the results. */
 const REEL_AFTER = 13
 /** Seconds without a touch before a screen gives way to the next person, and once there is a poster to share. */
-const PATIENCE: Partial<Record<Screen, number>> = { results: 45, card: 150, report: 120, ending: 150 }
+const PATIENCE: Partial<Record<Screen, number>> = { results: 45, report: 120, ending: 150 }
 const SHARING_LIMIT = 150
 const BOOTH_EVERY = 0.2
 /** How far the picture slides over to make room for the menus: sideways on wide screens, up on tall ones. */
 const MENU_ROOM = { right: 0.17, up: 0.075 }
 /** How loud the world is behind each screen. */
 const VOLUME: Partial<Record<Screen, number>> = { race: 1, results: 0.3, report: 0.3 }
-/** The way into an area: a look back at the gate, a look at the bike, and off. */
-const ARRIVAL: Shots = [[0, 'front'], [2.4, 'side'], [4.3, 'chase']]
+
+/** Nothing left over from the ride before. */
+const FRESH = { paused: false, report: null, stats: null, photo: null } satisfies Partial<GameState>
 
 /** Lets the browser draw what is on the page between heavy jobs. */
 export const breathe = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)))
@@ -85,6 +89,7 @@ export class Game {
   readonly stage: Stage
   readonly show: Show
   readonly sound: Sound
+  private readonly art: Art
   race = new Race(1)
   state: GameState
 
@@ -97,20 +102,23 @@ export class Game {
   private idle = 0
   private patience = Infinity
   private sinceBooth = 0
-  private arrival: ShotList | null = null
+  /** When this screen came up, on the page's own clock. */
+  private openedAt = 0
   /** Roads are laid one at a time. Only the last one asked for gets used. */
   private laying: Promise<unknown> = Promise.resolve()
   private turn = 0
 
   constructor(canvas: HTMLCanvasElement, quality: Quality, art: Art, sound: Sound) {
     this.sound = sound
+    this.art = art
     const { muted } = loadPreferences()
+    const journey = loadJourney()
     this.state = {
-      screen: 'title', paused: false, muted, device: this.controls.device, ready: false, stats: null, photo: null, journey: loadJourney(), area: null, report: null,
+      screen: 'title', paused: false, muted, device: this.controls.device, ready: false, stats: null, photo: null, journey, area: journey.area, report: null, stuck: false,
     }
     sound.setMuted(muted)
-    this.stage = new Stage(canvas, quality, art.skies)
-    this.show = new Show(this.stage, quality, art.sculptures)
+    this.stage = new Stage(canvas, quality, art)
+    this.show = new Show(this.stage, quality, art)
     this.show.weather.onStrike = (distance) => this.live && sound.thunder(distance)
     this.show.onFirework = (distance) => this.live && sound.play('firework', Math.min(1, 34 / distance))
     this.radio.changes.listen((line) => this.live && sound.play(line ? 'radioOn' : 'radioOff'))
@@ -129,40 +137,25 @@ export class Game {
 
   // --- What the menus can ask for ------------------------------------------
 
-  /** Eight riders, 80 seconds, and a place on the board. */
-  async quickRace(): Promise<void> {
+  /**
+   * Off through an area of the story, or into the quick race when that is null. With the road already
+   * there the player is on the bike at once. Otherwise a cover goes up, and leaves by itself.
+   */
+  async ride(area: number | null): Promise<void> {
+    const race = area === null ? newRace() : newRace(deliveryThrough(AREAS[area], lossesIn(this.state.journey, area)))
     this.sound.play('uiConfirm')
-    if (await this.lay(newRace())) this.setOff(null)
-  }
-
-  /** Opens the story at the page before an area, and lays its road behind that page. */
-  async travel(area = this.state.journey.area): Promise<void> {
-    this.live = false
-    this.sound.play('uiConfirm')
-    this.sound.music('card')
-    this.change({ screen: 'card', area, paused: false, report: null, stats: null, photo: null })
-    await this.lay(this.raceThrough(area))
-  }
-
-  /** The page has been read, so off we go. */
-  depart(): void {
-    const { screen, ready, area } = this.state
-    if (screen !== 'card' || !ready) return
-    this.sound.play('uiConfirm')
-    this.setOff(area)
-  }
-
-  /** Takes the controls before the way in is over. */
-  skipArrival(): void {
-    if (this.live && this.race.phase === 'arrival') this.race.begin()
+    if (!this.stage.world.holds(race.track)) this.cover(area)
+    if ((await this.lay(race)) && this.state.screen !== 'cover') this.setOff(area)
   }
 
   /** The same ride once more. */
-  async again(): Promise<void> {
-    const { area } = this.state
-    if (area === null) return this.quickRace()
-    this.sound.play('uiConfirm')
-    if (await this.lay(this.raceThrough(area))) this.setOff(area)
+  again(): Promise<void> {
+    return this.ride(this.state.area)
+  }
+
+  /** Nobody has to wait for a cover that has been read. */
+  hurry(): void {
+    if (this.state.screen === 'cover') this.openedAt = -Infinity
   }
 
   pause(paused: boolean): void {
@@ -172,8 +165,10 @@ export class Game {
   }
 
   async toTitle(): Promise<void> {
+    const { area, journey } = this.state
     this.sound.music('title')
-    this.change({ screen: 'title', paused: false, area: null, report: null, stats: null, photo: null })
+    // The road behind the start screen is the one that will be asked for next, so that nobody has to wait for it.
+    this.change({ ...FRESH, screen: 'title', area: area === null ? null : journey.area })
     const laid = this.playReel()
     this.tellBooth()
     await laid
@@ -215,9 +210,9 @@ export class Game {
     cancelAnimationFrame(this.request)
   }
 
-  /** True when there is a road, and no page in front of it. */
+  /** True when there is a road, and nothing in front of it. */
   private get visible(): boolean {
-    return this.state.ready && this.state.screen !== 'card'
+    return this.state.ready && this.state.screen !== 'cover'
   }
 
   /** Moves everything on without drawing. */
@@ -241,13 +236,10 @@ export class Game {
       this.change({ photo: show.photograph(race.player.weapon) })
     }
     race.step(dt, input)
-    const angle = this.arrival?.next(dt)
-    if (angle) show.camera.switchTo(angle, true)
     for (const event of race.drainEvents()) {
       show.handle(event, race)
       sound.handle(event, race)
       radio.hear(event, race)
-      if (event.type === 'go') this.takeOver()
       this.shudder(event)
       this.events.emit(event)
     }
@@ -258,12 +250,6 @@ export class Game {
     sound.update(race, input, VOLUME[this.state.screen] ?? 0, dt)
     this.sinceBooth += dt
     if (this.sinceBooth > BOOTH_EVERY) this.tellBooth()
-  }
-
-  /** The player has the controls. A way in that was cut short ends with a cut. */
-  private takeOver(): void {
-    this.show.camera.switchTo('chase', this.arrival !== null && this.show.camera.mode !== 'chase')
-    this.arrival = null
   }
 
   private stepReel(dt: number): void {
@@ -280,13 +266,15 @@ export class Game {
 
   private async playReel(): Promise<void> {
     this.live = false
-    await this.lay(this.reel.next())
+    await this.lay(this.reel.next(this.state.area))
   }
 
   // --- From one ride to the next --------------------------------------------
 
-  private raceThrough(area: number): Race {
-    return newRace(deliveryThrough(AREAS[area], lossesIn(this.state.journey, area)))
+  private cover(area: number | null): void {
+    this.live = false
+    this.sound.music('grid')
+    this.change({ ...FRESH, screen: 'cover', area })
   }
 
   /** Puts a ride on its road. Says no if something else was asked for in the meantime. */
@@ -298,8 +286,12 @@ export class Game {
       if (wanted()) await this.build(race)
       if (wanted()) this.change({ ready: true })
       return wanted()
+    }).catch((problem: unknown) => {
+      console.error(problem)
+      this.change({ stuck: true })
+      return false
     })
-    this.laying = job.catch((problem: unknown) => console.error(problem))
+    this.laying = job
     return job
   }
 
@@ -310,7 +302,7 @@ export class Game {
     if (fresh) {
       this.change({ ready: false })
       this.sound.holdOn()
-      await breathe()
+      await Promise.all([breathe(), bringFor(race, this.art)])
     }
     this.race = race
     show.enter(race)
@@ -320,16 +312,14 @@ export class Game {
   }
 
   private setOff(area: number | null): void {
-    const { show, sound, race } = this
-    const arriving = race.phase === 'arrival'
+    const { show, sound } = this
     this.live = true
     this.sinceFinish = 0
-    this.arrival = arriving ? new ShotList(ARRIVAL) : null
-    show.camera.switchTo(arriving ? ARRIVAL[0][1] : 'grid', true)
+    show.camera.switchTo(area === null ? 'grid' : 'gate', true)
     sound.reset()
     sound.music('grid')
     this.radio.tune(area === null ? null : STORY[AREAS[area].id])
-    this.change({ screen: 'race', area, paused: false, report: null, stats: null, photo: null })
+    this.change({ ...FRESH, screen: 'race', area })
   }
 
   private wrapUp(): void {
@@ -359,9 +349,10 @@ export class Game {
   /** Changes screen when it is time to, without anyone pressing anything. */
   private moveOn(dt: number): void {
     const { race, state } = this
+    if (state.screen === 'cover' && state.ready && performance.now() - this.openedAt > COVER_SECONDS * 1000) this.setOff(state.area)
     if (this.live && race.phase === 'finished') {
       this.sinceFinish += dt
-      if (state.screen === 'race' && this.sinceFinish > RESULTS_AFTER) this.wrapUp()
+      if (state.screen === 'race' && this.sinceFinish > RESULTS_AFTER[race.goal.kind]) this.wrapUp()
       if (state.screen === 'results' && this.sinceFinish > REEL_AFTER) void this.playReel()
     }
     // Nobody is here any more, so get ready for the next person.
@@ -385,7 +376,6 @@ export class Game {
     const system = key === 'escape' || key === 'start'
     if (screen === 'race' && !paused) {
       if (system) this.pause(true)
-      else if (key === 'confirm') this.skipArrival()
       return
     }
     // Start means go on the start screen, and carry on when paused.
@@ -415,6 +405,7 @@ export class Game {
     this.state = { ...this.state, ...part }
     if (this.state.screen !== screen) {
       this.idle = 0
+      this.openedAt = performance.now()
       this.patience = PATIENCE[this.state.screen] ?? Infinity
       this.makeRoom()
     }

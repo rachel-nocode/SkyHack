@@ -6,20 +6,19 @@ import type { Rival } from '../sim/rival'
 import type { Fighter } from '../sim/roster'
 import type { Actor, Blow, RideContext } from './actor'
 import { darkness } from './atmosphere'
-import { machineModel, tankModel, type Axle, type MachineId, type MachineModel } from './machine-models'
+import { vehicleColors } from './bike-model'
 import { createPaintMaterial, type PaintMaterial } from './materials'
+import type { Garage } from './racer'
 import { roadMatrix, roadSpot, type RoadSpot } from './ribbon'
+import type { Axle, MachineId, MachineSculpture } from './sculptures'
 import { createBoxTumble, readBoxTumble, standTumble, type Impact, type Tumble } from './tumble'
 
-/** Metres from the camera where the next simpler model takes over. */
-const FARTHEST = [28, 80] as const
+/** How many times its own length away the next simpler model takes over. */
+const FARTHEST = [5, 15] as const
 const MOST_ROLL = 0.09
 /** Radians a second it rolls over with when it goes down. The heavier, the slower. */
 const ROLL_OVER: Record<MachineId, number> = { car: 4.4, hauler: 1.9, rig: 1.4 }
-const FUEL = ['#ffffff', '#1a1c1f', '#2a2d31', '#8f979e', '#ff7a1a', '#ffd9a0'] as const
-
-const colorsOf = ([paint, accent, trim]: Fighter['colors']): string[] =>
-  [paint, trim, '#0b1016', '#0e0f11', '#ff2a18', '#fff1d8', '#aab1b8', accent]
+const PAINT = { grime: 1.2, motion: 0, fill: 0.34, glossy: true, sculpted: true } as const
 
 const TURN = new THREE.Matrix4()
 const SPIN = new THREE.Matrix4()
@@ -38,7 +37,7 @@ export class Machine implements Actor {
   /** It goes down in one piece. */
   readonly wreckSpot = this.spot
   readonly weaponTip = null
-  readonly model: MachineModel
+  readonly model: MachineSculpture
   lean = 0
   crashed = false
   /** 0 to 1, how brightly the lights flash before it swings. */
@@ -47,10 +46,11 @@ export class Machine implements Actor {
 
   private readonly id: MachineId
   private readonly body: THREE.Mesh<THREE.BufferGeometry, PaintMaterial>
-  private readonly wheels: THREE.InstancedMesh<THREE.BufferGeometry, PaintMaterial> | null
+  private readonly wheels: THREE.InstancedMesh<THREE.BufferGeometry, PaintMaterial>
   private readonly tanks: THREE.Mesh<THREE.BufferGeometry, PaintMaterial>[]
   private readonly wreck: Tumble
-  private level = 0
+  private readonly sharpest: number
+  private level: number
   private yaw = 0
   private pitch = 0
   private bounce = 0
@@ -59,31 +59,35 @@ export class Machine implements Actor {
   private rolling = 0
   private flash = 0
 
-  constructor({ colors, style }: Fighter, id: MachineId) {
+  constructor({ colors, style }: Fighter, id: MachineId, { machines, sharpest }: Garage) {
+    const model = machines.get(id)
     this.id = id
-    this.model = machineModel(id)
-    const paint = createPaintMaterial(colorsOf(colors), { grime: 1.2, motion: 0, fill: 0.34, glossy: true })
-    this.body = solid(this.model.body[0], paint)
-    this.wheels = this.model.wheel && new THREE.InstancedMesh(this.model.wheel, paint, this.model.axles.length * 2)
-    this.tanks = style === 'warlord' ? Array.from({ length: 4 }, () => solid(tankModel(), createPaintMaterial(FUEL, { motion: 0, fill: 0.3 }))) : []
-    this.group.add(this.body, ...this.tanks)
-    if (this.wheels) {
-      this.wheels.frustumCulled = false
-      this.wheels.castShadow = true
-      this.wheels.receiveShadow = true
-      this.group.add(this.wheels)
-    }
+    this.model = model
+    this.sharpest = sharpest
+    this.level = sharpest
+    const { pieces, axles } = model
+    const paint = createPaintMaterial(vehicleColors(...colors), PAINT)
+    this.body = solid(pieces.body[sharpest], paint)
+    this.wheels = new THREE.InstancedMesh(pieces.wheel[sharpest], paint, axles.length * 2)
+    this.wheels.frustumCulled = false
+    this.wheels.castShadow = true
+    this.wheels.receiveShadow = true
+    this.tanks = style === 'warlord' ? Array.from({ length: 4 }, () => solid(pieces.tank[sharpest], createPaintMaterial(vehicleColors(...colors), PAINT))) : []
+    this.group.add(this.body, this.wheels, ...this.tanks)
     this.wreck = createBoxTumble(BODIES[id])
   }
 
   setDistance(metres: number): void {
-    const { body: levels } = this.model
+    const { body, wheel, tank } = this.model.pieces
+    const lengths = metres / (BODIES[this.id].halfLength * 2)
     let { level } = this
-    while (level < levels.length - 1 && metres > FARTHEST[level] * 1.08) level += 1
-    while (level > 0 && metres < FARTHEST[level - 1] * 0.92) level -= 1
+    while (level < FARTHEST.length && lengths > FARTHEST[level] * 1.08) level += 1
+    while (level > this.sharpest && lengths < FARTHEST[level - 1] * 0.92) level -= 1
     if (level === this.level) return
     this.level = level
-    this.body.geometry = levels[level]
+    this.body.geometry = body[level]
+    this.wheels.geometry = wheel[level]
+    for (const mesh of this.tanks) mesh.geometry = tank[level]
   }
 
   jolt(side: Side, power: number): void {
@@ -163,7 +167,6 @@ export class Machine implements Actor {
     this.spin -= this.rolling * dt
     this.body.matrix.multiply(TURN.makeRotationZ(-this.lean)).multiply(TURN.makeTranslation(0, this.bounce, 0))
     const { wheels } = this
-    if (!wheels) return
     const steer = clamp(-rival.vx * 0.03 - this.yaw, -0.45, 0.45)
     this.model.axles.forEach((axle, i) => {
       for (const side of [1, -1] as const) wheels.setMatrixAt(i * 2 + (side === 1 ? 0 : 1), this.wheelAt(axle, side, steer))
@@ -193,7 +196,7 @@ export class Machine implements Actor {
 
   dispose(): void {
     this.body.material.dispose()
-    this.wheels?.dispose()
+    this.wheels.dispose()
     for (const { material } of this.tanks) material.dispose()
   }
 }

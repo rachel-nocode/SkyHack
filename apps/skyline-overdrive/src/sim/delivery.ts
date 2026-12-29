@@ -24,7 +24,8 @@ export interface Wave {
   /** Metres from the start line. With the road already clear, a wave comes early, but never before `from`. */
   from: number
   at: number
-  title: string
+  /** The first wave has none, and goes by the name of the area. */
+  title?: string
   note: string
   foes: readonly Entrance[]
   /** Called in when a rig is down to its last tanks. */
@@ -34,6 +35,9 @@ export interface Wave {
   /** How many other vehicles share the road. */
   crowd: number
 }
+
+/** When the first wave of an area comes: it is already there as the player rides in. */
+export const AT_THE_GATE = { from: TRACK_START, at: TRACK_START } as const
 
 /** One area of the story: a road, and everyone waiting on it. */
 export interface Area {
@@ -64,8 +68,13 @@ const WRECK_COST = 0.17
 export const CHARGE_LOW = 0.3
 /** Every time an area is lost, the next try is a little kinder. */
 const MERCY = [1, 0.78, 0.6]
-const ARRIVAL_SPEED = 50
-const APPEAR = { ahead: 270, behind: 62, above: 62 } as const
+const START_SPEED = 50
+/** How many metres away the gang turns up, and how far on they meet the player. The first of them are close from the start. */
+const APPEAR = {
+  start: { ahead: 26, behind: 16, above: 24, meet: 120 },
+  later: { ahead: 185, behind: 58, above: 55, meet: 170 },
+} as const
+const START_SECONDS = 0.5
 const DROP_HEIGHT = 11
 /** Heartbeats a minute, with the battery full and with it empty. */
 const PULSE = { full: 72, empty: 150 } as const
@@ -133,9 +142,9 @@ export class Delivery implements Goal {
   }
 
   setUp(race: Race): void {
-    race.phase = 'arrival'
     race.traffic.crowd = this.current.crowd
-    Object.assign(race.player, { s: TRACK_START + 15, x: LANES[1], v: ARRIVAL_SPEED })
+    Object.assign(race.player, { s: TRACK_START + 15, x: LANES[1], v: START_SPEED })
+    race.begin()
   }
 
   attackers(): number {
@@ -268,15 +277,17 @@ function gainFor({ profile, body }: Rival): number {
   return isHeavy(body) ? GAIN.heavy : profile.minor ? GAIN.minor : GAIN.usual
 }
 
-/** Puts one of the gang on the road, out of sight until they reach the player. */
+/** Puts one of the gang on the road. */
 function enter(race: Race, { foe, from, x }: Entrance, tempo: number): void {
   const { player, track } = race
-  const rival = race.addRival({ ...foe, tell: foe.tell * tempo, rest: foe.rest * tempo }, { meetAt: player.s + 240, leaveAt: Infinity, spacing: 4, hunts: true })
+  const starting = race.time < START_SECONDS
+  const appear = APPEAR[starting ? 'start' : 'later']
+  const rival = race.addRival({ ...foe, tell: foe.tell * tempo, rest: foe.rest * tempo }, { meetAt: player.s + appear.meet, leaveAt: Infinity, spacing: 4, hunts: true })
   const spread = race.rivals.filter((other) => other.state !== 'down').length * 7
   const behind = from === 'behind'
-  rival.s = behind ? player.s - APPEAR.behind - spread : Math.min(player.s + APPEAR[from] + spread, track.end - 200)
+  rival.s = behind ? player.s - appear.behind - spread : Math.min(player.s + appear[from] + spread, track.end - 200)
   rival.x = Math.max(-rival.body.edge, Math.min(rival.body.edge, x ?? LANES[rival.id % LANES.length]))
-  rival.v = behind ? player.v + 14 : from === 'above' ? player.v + 2 : 30
+  rival.v = behind ? player.v + 14 : from === 'above' ? player.v + 2 : starting ? player.v : 30
   if (behind) setMode(rival, 'chase')
   if (from === 'above') {
     rival.h = DROP_HEIGHT

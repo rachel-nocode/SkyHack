@@ -1,10 +1,17 @@
-/* Covers the road while it is being laid. */
+/* Who is talking */
+.who {
+  margin-right: 0.5em;
+  color: var(--tone);
+  font-weight: 800;
+}
+
+/* Hides the road while it is being laid. */
 .curtain {
   position: fixed;
   inset: 0;
   visibility: hidden;
   opacity: 0;
-  transition: opacity 0.7s ease-in, visibility 0s 0.7s;
+  transition: opacity 0.45s ease-in, visibility 0s 0.45s;
 }
 
 .curtain.drawn {
@@ -13,12 +20,22 @@
   transition: none;
 }
 
-.curtain img,
-.page-photo img {
+.curtain img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Creeps closer, so even a slow phone shows that something is going on. */
+.curtain.drawn img {
+  animation: push-in 14s linear both;
+}
+
+@keyframes push-in {
+  to {
+    scale: 1.17;
+  }
 }
 
 /* The way to the hospital, on one line */
@@ -102,51 +119,30 @@
   background: #333e58;
 }
 
-/* A page of the story */
-.page {
+/* Where the next ride goes, in one sentence */
+.cover {
   justify-content: flex-end;
-  gap: clamp(14px, 2.6vmin, 34px);
+  gap: clamp(10px, 1.8vmin, 24px);
   padding-left: calc(var(--left) + clamp(0px, 3.4vw, 64px));
-  isolation: isolate;
+  padding-bottom: calc(var(--bottom) + 5vh);
+  background: linear-gradient(8deg, rgb(12 19 34 / 0.94) 0%, rgb(12 19 34 / 0.66) 34%, rgb(12 19 34 / 0) 66%);
 }
 
-.card {
-  background: var(--ink);
-}
-
-.page-photo {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  overflow: hidden;
-}
-
-.page-photo img {
-  animation: push-in 36s linear both;
-}
-
-.page-photo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(101deg, rgb(12 19 34 / 0.95) 0%, rgb(12 19 34 / 0.8) 38%, rgb(12 19 34 / 0.12) 78%);
-}
-
-@keyframes push-in {
-  from {
-    scale: 1.01;
-  }
-  to {
-    scale: 1.17;
-  }
-}
-
-.page h2 {
-  font: italic 800 clamp(54px, 12.5vmin, 176px) / 0.86 var(--font);
+.cover h2 {
+  font: italic 800 clamp(54px, 14vmin, 190px) / 0.86 var(--font);
   letter-spacing: -0.015em;
-  animation: arrive 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: arrive 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.cover p {
+  max-width: 24em;
+  font-size: clamp(23px, 4vmin, 58px);
+  line-height: 1.18;
+  text-wrap: balance;
+  animation: arrive 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+/* A page of the story */
 .telling {
   display: grid;
   gap: 0.6em;
@@ -163,12 +159,6 @@
   animation: tell 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.telling strong {
-  margin-right: 0.45em;
-  color: var(--tone);
-  font-weight: 800;
-}
-
 @keyframes tell {
   from {
     opacity: 0;
@@ -179,22 +169,11 @@
   }
 }
 
-.page footer {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  margin-top: clamp(4px, 1.4vmin, 18px);
-  font-size: clamp(18px, 2.4vmin, 32px);
-}
-
-.page .button:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
 /* The ending plays over the road itself. */
 .scene {
   align-items: center;
+  justify-content: flex-end;
+  gap: clamp(14px, 2.6vmin, 34px);
   padding-bottom: calc(var(--bottom) + 2vh);
   background: linear-gradient(0deg, rgb(12 19 34 / 0.84) 0%, rgb(12 19 34 / 0.5) 26%, rgb(12 19 34 / 0) 52%);
   cursor: pointer;
@@ -225,12 +204,6 @@
   max-width: 21em;
 }
 
-.report .verdict strong {
-  margin-right: 0.45em;
-  color: #8fe4ff;
-  font-weight: 800;
-}
-
 .report .stops {
   margin-top: calc(22 * var(--px));
   font-size: calc(15 * var(--px));
@@ -243,6 +216,29 @@
 /* Keeps its height while it is empty, so nothing moves when the buttons turn up. */
 .wakes {
   min-height: calc(20 * var(--px) + clamp(22px, 3.4vmin, 48px) * 1.72);
+}
+
+/* Pressed before the road was there. The button fills up while it comes. */
+.button.filling {
+  position: relative;
+  overflow: hidden;
+  background: #8f3b28;
+  color: var(--paper);
+  translate: none;
+}
+
+.filling i {
+  position: absolute;
+  inset: 0;
+  background: var(--coral);
+  transform-origin: 0 50%;
+  /* On its own layer it keeps moving while the page is busy. */
+  will-change: transform;
+  transition: transform 1.2s ease-out;
+}
+
+.filling span {
+  position: relative;
 }
 
 /* Two ways to ride */
@@ -274,11 +270,6 @@
     align-items: baseline;
     justify-content: space-between;
   }
-
-  .page .button.big {
-    flex: 1;
-    min-width: 0;
-  }
 }
 
 /* Phones on their side */
@@ -287,15 +278,10 @@
     font-size: 14px;
   }
 
-  /* The ride itself shows where the thumbs go. */
-  .title .guide-touch {
-    display: none;
-  }
-
   .title .pitch {
     max-width: none;
-    margin: 12px 0;
-    font-size: clamp(17px, 5vh, 21px);
+    margin: 2.8vh 0;
+    font-size: clamp(19px, 6vh, 24px);
   }
 
   .title-rides {
@@ -306,28 +292,8 @@
     font-size: 21px;
   }
 
-  /* The way to go moves up beside the name of the area. */
-  .page {
-    gap: clamp(8px, 2.8vh, 14px);
-  }
-
-  .page .stops {
-    position: absolute;
-    top: var(--top);
-    right: var(--right);
-    width: 45%;
-  }
-
   .telling {
     font-size: clamp(16px, 5vh, 22px);
-  }
-
-  .page footer {
-    margin-top: 0;
-  }
-
-  .page .button.big {
-    font-size: 30px;
   }
 
   .report .result-card {

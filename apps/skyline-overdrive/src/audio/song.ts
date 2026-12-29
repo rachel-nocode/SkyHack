@@ -9,7 +9,7 @@ export const TEMPO = 146
 export const STEPS_PER_BAR = 16
 
 /** Every stretch of road has a part of the song with the same name. */
-export type SectionId = 'title' | 'card' | 'grid' | StretchId | 'boss' | 'finish' | 'results' | 'lost' | 'home'
+export type SectionId = 'title' | 'grid' | StretchId | 'boss' | 'finish' | 'results' | 'lost' | 'home'
 
 export interface Chord {
   bass: number
@@ -90,15 +90,6 @@ export const SONG: Record<SectionId, Section> = {
     arp: '0-1-2-3-2-1-2-3-',
     arpLevel: 0.7,
     pad: 1, open: 760,
-  },
-  /** Between the areas: a heartbeat, and somebody talking on the radio. */
-  card: {
-    chords: [EM, C],
-    drums: { kick: 'x--.------------' },
-    bass: '0===============',
-    arp: '0---2---1---3---',
-    arpLevel: 0.6,
-    pad: 1.1, open: 620,
   },
   grid: {
     chords: [LOW_EM],

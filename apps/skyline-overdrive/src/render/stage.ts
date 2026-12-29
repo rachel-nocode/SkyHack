@@ -1,10 +1,13 @@
 import * as THREE from 'three'
+import type { Art } from './art'
 import { air } from './atmosphere'
 import { createFilm, develop, hide, type Photo } from './photo'
 import { Post } from './post'
 import type { Quality } from './quality'
-import type { SkySheets } from './skies'
 import { World } from './world'
+
+/** Pixels along each side of the picture that is only drawn to warm up. */
+const REHEARSAL = 64
 
 /** The renderer, the camera and the world, ready to draw one frame at a time. */
 export class Stage {
@@ -17,7 +20,7 @@ export class Stage {
   private readonly size = new THREE.Vector2(1, 1)
   private readonly aside = new THREE.Vector2()
 
-  constructor(canvas: HTMLCanvasElement, quality: Quality, skies: SkySheets) {
+  constructor(canvas: HTMLCanvasElement, quality: Quality, art: Art) {
     this.quality = quality
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false })
     this.renderer.toneMapping = THREE.NoToneMapping
@@ -26,7 +29,7 @@ export class Stage {
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     // Counted per frame rather than per pass, so the numbers mean something.
     this.renderer.info.autoReset = false
-    this.world = new World(this.renderer, quality, skies)
+    this.world = new World(this.renderer, quality, art)
     this.post = new Post(quality)
   }
 
@@ -70,6 +73,7 @@ export class Stage {
   async rehearse(): Promise<void> {
     const { renderer, post, world: { scene }, camera } = this
     // All together first, because many graphics cards can build several at the same time.
+    post.compile(renderer)
     renderer.setRenderTarget(post.scene)
     await renderer.compileAsync(scene, camera)
     const before: Array<[THREE.Object3D, Pick<THREE.Object3D, 'visible' | 'frustumCulled'>]> = []
@@ -78,7 +82,10 @@ export class Stage {
       before.push([thing, { visible, frustumCulled }])
       Object.assign(thing, { visible: true, frustumCulled: false })
     })
+    // As small as a stamp. The programs do not mind, and drawing everything at once in full size takes far longer.
+    post.resize(REHEARSAL, REHEARSAL)
     this.render()
+    this.fitPost()
     for (const [thing, was] of before) Object.assign(thing, was)
   }
 

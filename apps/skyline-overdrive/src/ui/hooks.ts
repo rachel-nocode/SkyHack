@@ -7,9 +7,13 @@ import type { Line } from '../play/story'
 /** A quick bounce for a number that went up. */
 export const POP: Keyframe[] = [{ transform: 'scale(1.28)' }, { transform: 'scale(0.96)', offset: 0.6 }, { transform: 'scale(1)' }]
 
-/** The parts of the game that change what is on screen, but not sixty times a second. */
-export function useGameState(game: Game): GameState {
-  return useSyncExternalStore((changed) => game.changes.listen(changed), () => game.state)
+const NEVER = () => () => {}
+
+/** The parts of the game that change what is on screen, but not sixty times a second. There are none until it has loaded. */
+export function useGameState(game: Game): GameState
+export function useGameState(game: Game | null): GameState | null
+export function useGameState(game: Game | null): GameState | null {
+  return useSyncExternalStore(game ? (changed) => game.changes.listen(changed) : NEVER, () => game?.state ?? null)
 }
 
 /** What somebody is saying over the radio right now. */
@@ -31,10 +35,17 @@ export function useRaceEvent(game: Game, handle: (event: RaceEvent) => void): vo
   useEffect(() => game.events.listen((event) => onEvent(event)), [game])
 }
 
-/** Arrow keys, Enter and Escape, or the same buttons on a gamepad. */
-export function useMenu(game: Game, handle: (key: MenuKey) => void): void {
+/** Arrow keys, Enter and Escape, or the same buttons on a gamepad. Until the game is here to listen to all of them, Enter has to do. */
+export function useMenu(game: Game | null, handle: (key: MenuKey) => void): void {
   const onKey = useEffectEvent(handle)
-  useEffect(() => game.menu.listen((key) => onKey(key)), [game])
+  useEffect(() => {
+    if (game) return game.menu.listen((key) => onKey(key))
+    const early = ({ key }: KeyboardEvent) => {
+      if (key === 'Enter') onKey('confirm')
+    }
+    window.addEventListener('keydown', early)
+    return () => window.removeEventListener('keydown', early)
+  }, [game])
 }
 
 /** Writes text only when it changed, because touching the page costs time. */

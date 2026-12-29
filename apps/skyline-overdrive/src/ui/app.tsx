@@ -1,7 +1,10 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import type { Game, Screen } from '../play/game'
+import { loadJourney } from '../play/journey'
+import { prefetchModels } from '../play/prefetch'
+import { AREAS } from '../sim/areas'
 import { BACKDROPS } from './backdrops'
-import { CardScreen } from './card-screen'
+import { CoverScreen } from './cover-screen'
 import { EndingScreen } from './ending-screen'
 import { useGameState } from './hooks'
 import { Hud } from './hud/hud'
@@ -15,41 +18,70 @@ let loading: Promise<Game> | null = null
 
 /** Loads once, however many times React asks. */
 function load(progress: (share: number) => void): Promise<Game> {
-  loading ??= import('../play/loading').then(({ loadGame }) => loadGame(document.querySelector<HTMLCanvasElement>('#stage')!, progress))
+  if (!loading) {
+    prefetchModels()
+    loading = import('../play/loading').then(({ loadGame }) => loadGame(document.querySelector<HTMLCanvasElement>('#stage')!, progress))
+  }
   return loading
 }
 
 export function App() {
   const [game, setGame] = useState<Game | null>(null)
   const [share, setShare] = useState(0.04)
+  const [starting, setStarting] = useState(false)
   const [broken, setBroken] = useState(false)
+  /** The ride somebody picked before the game was here. It starts the moment it can. */
+  const early = useRef<number | null | undefined>(undefined)
   useEffect(() => {
     load(setShare).then((loaded) => {
       // Lets test scripts drive the real page one step at a time.
       if (import.meta.env.DEV) Object.assign(window, { game: loaded })
+      if (early.current !== undefined) void loaded.ride(early.current)
       setGame(loaded)
+      setStarting(false)
     }, (problem: unknown) => {
       console.error(problem)
       setBroken(true)
     })
   }, [])
-  if (broken) return <Trouble />
-  return game ? <Machine game={game} /> : <Loading share={share} />
-}
-
-const SCREENS: Record<Screen, ComponentType<{ game: Game }>> = {
-  title: TitleScreen, card: CardScreen, race: RaceScreen, results: ResultsScreen, report: ReportScreen, ending: EndingScreen,
-}
-
-function Machine({ game }: { game: Game }) {
-  const { screen, ready } = useGameState(game)
-  const Current = SCREENS[screen]
+  if (broken) return <Trouble>This browser could not start the game. Update it, or try Chrome, Edge, Firefox or Safari on another device.</Trouble>
+  const ride = (area: number | null) => {
+    if (game) void game.ride(area)
+    else {
+      early.current = area
+      setStarting(true)
+    }
+  }
   return (
     <>
-      <div className={ready ? 'curtain' : 'curtain drawn'}><img src={BACKDROPS.golden} alt="" /></div>
-      <Current game={game} />
+      <Curtain game={game} />
+      <CurrentScreen game={game} title={<TitleScreen game={game} share={share} starting={starting} onRide={ride} />} />
     </>
   )
+}
+
+/** A photo of the road, whenever the road itself is not there to be seen. */
+function Curtain({ game }: { game: Game | null }) {
+  const [first] = useState(() => loadJourney().area)
+  const { ready, screen, area } = useGameState(game) ?? { ready: false, screen: 'title', area: first }
+  const drawn = !ready || screen === 'cover'
+  return (
+    <div className={drawn ? 'curtain drawn' : 'curtain'}>
+      <img src={area === null ? BACKDROPS.thunderhead : BACKDROPS[AREAS[area].id]} alt="" />
+    </div>
+  )
+}
+
+const SCREENS: Record<Exclude<Screen, 'title'>, ComponentType<{ game: Game }>> = {
+  cover: CoverScreen, race: RaceScreen, results: ResultsScreen, report: ReportScreen, ending: EndingScreen,
+}
+
+function CurrentScreen({ game, title }: { game: Game | null; title: ReactNode }) {
+  const state = useGameState(game)
+  if (state?.stuck) return <Trouble>The road did not load. Check your connection, then try again.</Trouble>
+  if (!game || !state || state.screen === 'title') return title
+  const Current = SCREENS[state.screen]
+  return <Current game={game} />
 }
 
 function RaceScreen({ game }: { game: Game }) {
@@ -62,22 +94,12 @@ function RaceScreen({ game }: { game: Game }) {
   )
 }
 
-function Loading({ share }: { share: number }) {
+function Trouble({ children }: { children: string }) {
   return (
-    <main className="screen loading">
+    <main className="screen trouble">
       <Wordmark />
-      <div className="loading-road" role="progressbar" aria-label="Loading" aria-valuenow={Math.round(share * 100)}>
-        <i style={{ transform: `scaleX(${share})` }} />
-      </div>
-    </main>
-  )
-}
-
-function Trouble() {
-  return (
-    <main className="screen loading">
-      <Wordmark />
-      <p className="pitch">This browser could not start the 3D graphics. Update it, or try Chrome, Edge, Firefox or Safari on another device.</p>
+      <p className="pitch">{children}</p>
+      <button type="button" className="button big" onClick={() => window.location.reload()}>Try again</button>
     </main>
   )
 }

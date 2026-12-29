@@ -1,5 +1,5 @@
 import { kicker } from '../courses'
-import type { Area } from '../delivery'
+import { AT_THE_GATE, type Area } from '../delivery'
 import { ANVIL, BRUISER, HAULER, LINK, MAUL } from '../foes'
 import { TRACK_START } from '../track'
 
@@ -11,7 +11,6 @@ export const RUSTWORKS: Area = {
   tempo: 0.88,
   course: {
     length: 3900,
-    takeOver: 130,
     stretches: [
       { id: 'rustworks', name: 'Rustworks', from: 0 }, { id: 'foundry', name: 'The Foundry', from: 1880 }, { id: 'rustworks', name: 'Rustworks', from: 2300 },
     ],
@@ -38,11 +37,11 @@ export const RUSTWORKS: Area = {
   },
   waves: [
     {
-      from: 150, at: 240, title: 'Shift change', note: 'Mauls charge. Swerve at the last second', attackers: 1, crowd: 6,
+      ...AT_THE_GATE, note: 'Hammers charge. Swerve at the last second', attackers: 1, crowd: 6,
       foes: [{ foe: MAUL, from: 'ahead' }, { foe: LINK, from: 'behind', after: 1.5 }],
     },
     {
-      from: 660, at: 1040, title: 'Hauler', note: 'Swing at the barrels to send them back', attackers: 1, crowd: 2,
+      from: 440, at: 960, title: 'Hauler', note: 'Swing at the barrels to send them back', attackers: 1, crowd: 2,
       foes: [{ foe: HAULER, from: 'ahead', x: 0 }],
     },
     {

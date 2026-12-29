@@ -1,5 +1,5 @@
 import { kicker } from '../courses'
-import type { Area } from '../delivery'
+import { AT_THE_GATE, type Area } from '../delivery'
 import { BRUISER, PEPPER, RUNNER, SALT } from '../foes'
 import { TRACK_START } from '../track'
 
@@ -11,7 +11,6 @@ export const GOLDEN: Area = {
   tempo: 1,
   course: {
     length: 3500,
-    takeOver: 130,
     stretches: [{ id: 'golden', name: 'Golden Mile', from: 0 }, { id: 'atrium', name: 'The Atrium', from: 1560 }],
     bends: [
       { from: 220, to: 600, radius: 500 },
@@ -36,11 +35,11 @@ export const GOLDEN: Area = {
   },
   waves: [
     {
-      from: 150, at: 240, title: 'They know', note: 'Two riders behind you', attackers: 1, crowd: 7,
-      foes: [{ foe: RUNNER, from: 'behind', x: 1.8 }, { foe: RUNNER, from: 'behind', x: -5.4, after: 3 }],
+      ...AT_THE_GATE, note: 'Every knockout charges the heart', attackers: 1, crowd: 6,
+      foes: [{ foe: RUNNER, from: 'ahead', x: 1.8 }, { foe: RUNNER, from: 'behind', x: -5.4, after: 4 }],
     },
     {
-      from: 640, at: 980, title: 'Road block', note: 'Two more, waiting ahead', attackers: 1, crowd: 8,
+      from: 360, at: 900, title: 'Road block', note: 'Two more, waiting ahead', attackers: 1, crowd: 8,
       foes: [{ foe: RUNNER, from: 'ahead' }, { foe: RUNNER, from: 'ahead', after: 0.4 }],
     },
     {

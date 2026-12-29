@@ -1,5 +1,5 @@
 import { brokenBridge, kicker } from '../courses'
-import type { Area } from '../delivery'
+import { AT_THE_GATE, type Area } from '../delivery'
 import { BRUISER, MAUL, RAZOR, TOLLKEEPER } from '../foes'
 import { TRACK_START } from '../track'
 
@@ -13,7 +13,6 @@ export const DAWN: Area = {
   tempo: 0.82,
   course: {
     length: 4850,
-    takeOver: 130,
     stretches: [{ id: 'dawn', name: 'First Light', from: 0 }],
     bends: [
       { from: 220, to: 620, radius: 520 },
@@ -40,11 +39,11 @@ export const DAWN: Area = {
   },
   waves: [
     {
-      from: 150, at: 230, title: 'Everyone he has left', note: 'Get through them', attackers: 2, crowd: 5,
+      ...AT_THE_GATE, note: 'One last stretch of road', attackers: 2, crowd: 5,
       foes: [{ foe: RAZOR, from: 'behind', x: 1.8 }, { foe: MAUL, from: 'ahead' }, { foe: BRUISER, from: 'behind', x: -5.4, after: 4 }],
     },
     {
-      from: 860, at: 1320, title: 'The Tollkeeper', note: 'Smash the four glowing tanks', attackers: 1, crowd: 0,
+      from: 640, at: 1200, title: 'The Tollkeeper', note: 'Smash the four glowing tanks', attackers: 1, crowd: 0,
       foes: [{ foe: TOLLKEEPER, from: 'behind', x: 4.6 }],
       backup: [{ foe: BRUISER, from: 'behind', after: 2 }, { foe: BRUISER, from: 'behind', after: 6 }],
     },

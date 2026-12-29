@@ -62,8 +62,6 @@ export interface Bend extends Span {
 export interface Course {
   /** Metres from the start line to the finish. */
   length: number
-  /** Where the player gets the controls, on a road that starts with a way in instead of a countdown. */
-  takeOver?: number
   stretches: readonly Stretch[]
   bends: readonly Bend[]
   /** Distance and height pairs. */

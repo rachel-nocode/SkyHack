@@ -41,7 +41,7 @@ function Results({ game, stats }: { game: Game; stats: RaceStats }) {
               <ScoreTable entries={loadScores().slice(0, 5)} highlight={signed.position - 1} />
               <MenuList
                 game={game} onBack={home}
-                choices={[{ label: 'Ride again', act: () => void game.quickRace() }, ...(poster ? [poster.choice] : []), { label: 'Done', act: home }]}
+                choices={[{ label: 'Ride again', act: () => void game.again() }, ...(poster ? [poster.choice] : []), { label: 'Done', act: home }]}
               />
             </>
           ) : (

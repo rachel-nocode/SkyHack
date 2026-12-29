@@ -30,14 +30,14 @@ export const VESPER = known('Vesper', { health: 210, tell: 0.46 })
 
 export const CRUSHER: Fighter = {
   name: 'Crusher', style: 'crusher', ride: 'car', weapon: 'pipe', health: 230, weight: 1, guards: false,
-  tell: 0.95, rest: 1.7, damage: 26, bounty: 2200, colors: ['#1d1f24', '#ff4a2a', '#1b1b1d'],
+  tell: 0.95, rest: 1.7, damage: 26, bounty: 2200, colors: ['#b8321c', '#ffb52e', '#efe2c6'],
 }
 export const HAULER: Fighter = {
   name: 'Hauler', style: 'hauler', ride: 'hauler', weapon: 'pipe', health: 240, weight: 1, guards: false,
-  tell: 1.05, rest: 2.6, damage: 28, bounty: 2800, colors: ['#8c3b1c', '#f2c14e', '#2a2523'],
+  tell: 1.05, rest: 2.6, damage: 28, bounty: 2800, colors: ['#2f6f78', '#ffb52e', '#d8452a'],
 }
 /** The gang's boss, in the truck he had built for tonight. */
 export const TOLLKEEPER: Fighter = {
   name: 'The Tollkeeper', style: 'warlord', ride: 'rig', weapon: 'pipe', health: 600, weight: 1, guards: false,
-  tell: 1.15, rest: 2.4, damage: 34, bounty: 12000, colors: ['#17181c', '#ffb02e', '#0f1013'],
+  tell: 1.15, rest: 2.4, damage: 34, bounty: 12000, colors: ['#5a1424', '#ffb02e', '#e9d6a8'],
 }

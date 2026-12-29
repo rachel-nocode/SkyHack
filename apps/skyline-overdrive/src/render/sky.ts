@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS, MOODS, setMood, type CloudSheet, type MoodBlend, type MoodId } from './atmosphere'
 import { HASH } from './glsl'
-import { CLOUDS, unpackSkies, type SkySheets } from './skies'
+import type { Shelf } from './shelf'
+import { CLOUDS, foldSky } from './skies'
 
 const SKY_VERTEX = /* glsl */ `
 varying vec3 vDir;
@@ -100,14 +101,17 @@ function skyMaterial(detail: number): THREE.ShaderMaterial {
 
 export class Sky {
   readonly mesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
-  private readonly clouds: Record<CloudSheet, THREE.WebGLRenderTarget>
+  private readonly renderer: THREE.WebGLRenderer
+  private readonly sheets: Shelf<CloudSheet, ImageBitmap>
+  private readonly folded = new Map<CloudSheet, THREE.WebGLRenderTarget>()
   /** Films the sky for reflections, without its stars and its sun. */
   private readonly studio: { generator: THREE.PMREMGenerator; scene: THREE.Scene; material: THREE.ShaderMaterial }
   private readonly reflections = new Map<MoodId, THREE.WebGLRenderTarget>()
 
-  constructor(renderer: THREE.WebGLRenderer, sheets: SkySheets) {
+  constructor(renderer: THREE.WebGLRenderer, sheets: Shelf<CloudSheet, ImageBitmap>) {
+    this.renderer = renderer
+    this.sheets = sheets
     const geometry = new THREE.SphereGeometry(1, 40, 24)
-    this.clouds = unpackSkies(renderer, sheets)
     this.mesh = new THREE.Mesh(geometry, skyMaterial(1))
     this.mesh.frustumCulled = false
     // Drawn after everything solid, so hidden sky costs nothing.
@@ -118,10 +122,17 @@ export class Sky {
     this.studio = { generator: new THREE.PMREMGenerator(renderer), scene: new THREE.Scene().add(dome), material }
   }
 
+  private cloudsOf(mood: MoodId): THREE.Texture {
+    const { clouds } = MOODS[mood]
+    const target = this.folded.get(clouds) ?? foldSky(this.renderer, this.sheets.get(clouds))
+    this.folded.set(clouds, target)
+    return target.texture
+  }
+
   /** Shows the clouds that go with the light. */
   show({ from, to, t }: MoodBlend): void {
-    air.uClouds.value = this.clouds[MOODS[from].clouds].texture
-    air.uCloudsNext.value = this.clouds[MOODS[to].clouds].texture
+    air.uClouds.value = this.cloudsOf(from)
+    air.uCloudsNext.value = this.cloudsOf(to)
     air.uCloudTurn.value = t
   }
 
@@ -145,6 +156,6 @@ export class Sky {
     this.mesh.material.dispose()
     this.studio.material.dispose()
     this.studio.generator.dispose()
-    for (const target of [...this.reflections.values(), ...Object.values(this.clouds)]) target.dispose()
+    for (const target of [...this.reflections.values(), ...this.folded.values()]) target.dispose()
   }
 }

@@ -11,13 +11,11 @@ import { Telling } from './telling'
 import { useStamp } from './use-stamp'
 import { useTelling } from './use-telling'
 
-const PAGES: ReadonlyArray<readonly Line[]> = [ENDING.hospital, ENDING.later]
-
 /** After the last gate: two short scenes, and then the whole journey added up. */
 export function EndingScreen({ game }: { game: Game }) {
   const [page, setPage] = useState(0)
-  if (page === PAGES.length) return <Journey game={game} />
-  return <Scene key={page} game={game} lines={PAGES[page]} onDone={() => setPage(page + 1)} />
+  if (page === ENDING.length) return <Journey game={game} />
+  return <Scene key={page} game={game} lines={ENDING[page]} onDone={() => setPage(page + 1)} />
 }
 
 function Scene({ game, lines, onDone }: { game: Game; lines: readonly Line[]; onDone: () => void }) {
@@ -25,7 +23,7 @@ function Scene({ game, lines, onDone }: { game: Game; lines: readonly Line[]; on
   const next = told ? onDone : hurry
   useMenu(game, (key) => key === 'confirm' && next())
   return (
-    <main className="screen page scene" onClick={next}>
+    <main className="screen scene" onClick={next}>
       <Telling lines={lines} shown={shown} />
       <footer><button type="button" className="quiet">Next</button></footer>
     </main>

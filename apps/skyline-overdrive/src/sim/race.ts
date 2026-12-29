@@ -171,7 +171,7 @@ export class Race {
     return rival
   }
 
-  /** The lights go green, or the way in is over. */
+  /** Gives the player the controls. */
   begin(): void {
     const { goal }: { goal: Goal } = this
     this.phase = 'racing'
@@ -181,7 +181,7 @@ export class Race {
 
   /** Advances by real time. Slow motion and small physics steps are handled inside. */
   step(realDt: number, input: RaceInput): void {
-    this.input = this.phase === 'arrival' ? NEUTRAL_INPUT : input
+    this.input = input
     if (this.input.strike) this.buffered = { kind: 'strike', age: 0 }
     if (this.input.kick) this.buffered = { kind: 'kick', age: 0 }
     this.pace = this.slow.tick(realDt)
@@ -257,7 +257,6 @@ export class Race {
     this.checkPickups()
     const { goal }: { goal: Goal } = this
     goal.tick?.(this, dt)
-    if (this.phase === 'arrival' && this.player.s >= (this.track.course.takeOver ?? 0)) this.begin()
     if (this.phase !== 'racing') return
     this.checkStretch()
     this.goal.step(this, dt)

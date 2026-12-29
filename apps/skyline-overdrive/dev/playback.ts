@@ -28,10 +28,7 @@ export class Playback {
     const input = controls ? { ...NEUTRAL_INPUT, ...controls } : this.pilot.drive(race, STEP)
     race.step(STEP, input)
     const events = race.drainEvents()
-    for (const event of events) {
-      show.handle(event, race)
-      if (event.type === 'go') show.camera.switchTo('chase', false)
-    }
+    for (const event of events) show.handle(event, race)
     show.update(race, input, STEP)
     return events
   }

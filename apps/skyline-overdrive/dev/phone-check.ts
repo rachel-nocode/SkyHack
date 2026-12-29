@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { Mixer } from '../src/audio/mixer'
-import { loadArt } from '../src/render/art'
+import { bringAll, loadArt } from '../src/render/art'
 import { FullscreenPass, screenMaterial } from '../src/render/bake'
 import { guessQuality, QUALITY, type QualityId } from '../src/render/quality'
 import { Show } from '../src/render/show'
 import { Stage } from '../src/render/stage'
 import type { RaceEventType } from '../src/sim/events'
+import { Race } from '../src/sim/race'
 import { Playback, STEP } from './playback'
 import { beStrict } from './strict-maths'
 
@@ -69,13 +70,14 @@ const [title] = document.getElementsByTagName('h1')
 const [note] = document.getElementsByTagName('p')
 const [facts] = document.getElementsByTagName('dl')
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!
-const { sculptures, skies } = await loadArt()
+const art = await loadArt(new Race(1))
+await bringAll(art)
 const asked = new URLSearchParams(location.search).get('quality') as QualityId
 const quality = QUALITY[asked] ?? guessQuality()
-const stage = new Stage(canvas, quality, skies)
+const stage = new Stage(canvas, quality, art)
 stage.resize(innerWidth, innerHeight)
 const { renderer } = stage
-const show = new Show(stage, quality, sculptures)
+const show = new Show(stage, quality, art)
 const times: number[] = []
 const troubles: Trouble[] = []
 

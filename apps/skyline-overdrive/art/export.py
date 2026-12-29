@@ -11,7 +11,7 @@ import importlib
 import json
 import sys
 import zlib
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import meshoptimizer
@@ -27,7 +27,8 @@ OUT = Path(__file__).parent.parent / 'src' / 'render' / 'sculptures'
 GLOW = 12.0
 # Marks corners that take their colour from the painted canvas.
 PAINTED = 128
-WHEELS = {'front': (0, 0.3, -0.71), 'rear': (0, 0.318, 0.7)}
+# How far away something can be and still cast shade, in metres.
+REACH = {'bike': 0.35, 'rider': 0.24, 'car': 0.8}
 
 
 @dataclass
@@ -75,37 +76,41 @@ def finish_bytes(finish: Finish) -> np.ndarray:
 
 # ---- Shade ---------------------------------------------------------------------------------------
 
-def standing(name: str, mesh: Mesh) -> Mesh:
-    """Wheels are sculpted around their axle. This puts them on the bike."""
-    return Mesh(mesh.points + np.array(WHEELS.get(name.partition('.')[0], (0, 0, 0)), np.float32), mesh.normals, mesh.faces)
+Group = dict[str, list[Mesh]]
 
 
-def scenes(level: Level, beside: Level) -> list[tuple[list[str], dict[str, Mesh]]]:
+def stood(name: str, level: Level) -> Group:
+    """Every piece where it stands on the finished model."""
+    module = importlib.import_module(name)
+    return {piece: parts.standing(module, piece, made.mesh) for piece, made in level.items()}
+
+
+def scenes(name: str, level: Level, beside: Group) -> list[tuple[list[str], Group]]:
     """What to shade together, and everything that stands near it. Spinning parts only count what spins with them."""
-    everything = {name: standing(name, piece.mesh) for name, piece in level.items()}
-    turning = [name for name in level if name.endswith(('spokes', 'disc'))]
-    options = [name for name in level if name.startswith('crest.')]
-    still = [name for name in level if name not in turning + options]
-    around = {f'beside {name}': standing(name, piece.mesh) for name, piece in beside.items() if not name.startswith('crest.')}
-    out = [(still, {name: everything[name] for name in level if name not in options} | around)]
-    out += [(wanted, {name: everything[name] for name in level if name.startswith(wheel)}) for wheel in WHEELS if (wanted := [name for name in turning if name.startswith(wheel)])]
-    return out + [([name], {n: everything[n] for n in (*still, name)}) for name in options]
+    everything = stood(name, level)
+    turning = [piece for piece in level if piece.endswith(('spokes', 'disc', 'wheel'))]
+    options = [piece for piece in level if piece.startswith('crest.')]
+    still = [piece for piece in level if piece not in turning + options]
+    out = [(still, {piece: everything[piece] for piece in level if piece not in options} | beside)]
+    for wheel in sorted({piece.partition('.')[0] for piece in turning}):
+        out.append(([piece for piece in turning if piece.startswith(wheel)], {piece: [level[piece].mesh] for piece in level if piece.startswith(wheel)}))
+    return out + [([piece], {near: everything[near] for near in (*still, piece)}) for piece in options]
 
 
-def shade(level: Level, beside: Level, samples: int, reach: float) -> None:
+def shade(name: str, level: Level, beside: Group, samples: int) -> None:
     """Measures in Blender how hidden from the sky each corner is."""
     import bpy
 
     import studio
 
-    for wanted, present in scenes(level, beside):
+    for wanted, present in scenes(name, level, beside):
         studio.open_studio(64, 64, samples)
         for light in [thing for thing in bpy.data.objects if thing.type == 'LIGHT']:
             bpy.data.objects.remove(light)
-        bpy.context.scene.world.light_settings.distance = reach
-        things = {name: studio.add_mesh(name, mesh, bpy.data.materials.new(name)) for name, mesh in present.items()}
-        for name in wanted:
-            thing = things[name]
+        bpy.context.scene.world.light_settings.distance = REACH[name]
+        things = {piece: [studio.add_mesh(piece, mesh, bpy.data.materials.new(piece)) for mesh in meshes][0] for piece, meshes in present.items()}
+        for piece in wanted:
+            thing = things[piece]
             layer = thing.data.color_attributes.new('shade', 'FLOAT_COLOR', 'POINT')
             thing.data.color_attributes.active_color = layer
             bpy.ops.object.select_all(action='DESELECT')
@@ -114,7 +119,16 @@ def shade(level: Level, beside: Level, samples: int, reach: float) -> None:
             bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
             values = np.empty(len(thing.data.vertices) * 4, np.float32)
             thing.data.color_attributes['shade'].data.foreach_get('color', values)
-            level[name].shade = 1 - values.reshape(-1, 4)[:, 0]
+            level[piece].shade = 1 - values.reshape(-1, 4)[:, 0]
+
+
+def neighbours(name: str) -> Group:
+    """The bike shades the rider, and the rider shades the bike. Cars and trucks stand alone."""
+    other = {'bike': 'rider', 'rider': 'bike'}.get(name)
+    if not other:
+        return {}
+    pieces = stood(other, gather(sculpt(other)[1], False))
+    return {f'beside {piece}': meshes for piece, meshes in pieces.items() if not piece.startswith('crest.')}
 
 
 # ---- Packing -------------------------------------------------------------------------------------
@@ -168,19 +182,22 @@ def pack(levels: list[Level], more: dict[str, object]) -> bytes:
     return zlib.compress(len(head).to_bytes(4, 'little') + head + b''.join(body), 9)
 
 
-def main(name: str, samples: str = '48') -> None:
-    worn = name == 'rider'
-    levels = [gather(items, worn) for items in sculpt(name)]
-    # The bike shades the rider, and the rider shades the bike.
-    beside = gather(sculpt('bike' if worn else 'rider')[1], False)
-    for level in levels:
-        shade(level, beside, int(samples), 0.24 if worn else 0.35)
-    more: dict[str, object] = {}
-    if worn:
+def details(name: str) -> dict[str, object]:
+    """What the game needs to know about a model besides its shape."""
+    if name == 'rider':
         import rig
         import skin
-        more = {'pose': {joint: [round(float(v), 5) for v in at] for joint, at in rig.POSE.items()}, 'bones': rig.BONES, 'canvas': skin.CANVAS}
-    data = pack(levels, more)
+        return {'pose': {joint: [round(float(v), 5) for v in at] for joint, at in rig.POSE.items()}, 'bones': rig.BONES, 'canvas': skin.CANVAS}
+    module = importlib.import_module(name)
+    return {'machine': {'axles': [asdict(axle) for axle in module.AXLES], **module.SPOTS}} if hasattr(module, 'AXLES') else {}
+
+
+def main(name: str, samples: str = '48') -> None:
+    levels = [gather(items, name == 'rider') for items in sculpt(name)]
+    beside = neighbours(name)
+    for level in levels:
+        shade(name, level, beside, int(samples))
+    data = pack(levels, details(name))
     OUT.mkdir(exist_ok=True)
     (OUT / f'{name}.bin').write_bytes(data)
     for number, level in enumerate(levels):

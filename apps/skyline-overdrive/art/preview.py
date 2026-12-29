@@ -35,9 +35,14 @@ VIEWS = {
     'boot': (around(70, 1.0, 0.75, (0.2, 0.5, 0.36)), (0.2, 0.5, 0.36), 70),
     'heel': (around(20, 1.0, 0.75, (0.2, 0.5, 0.36)), (0.2, 0.52, 0.36), 70),
     'knee': (around(120, 1.1, 0.95, (0.27, 0.7, 0.08)), (0.27, 0.7, 0.08), 75),
+    'corner': (around(35, 3.4, 1.15, (0, 0.2, 0)), (0, 0.26, 0), 48),
+    'behind': (around(0, 3.4, 0.95, (0, 0.3, 0)), (0, 0.3, 0), 62),
+    'above': (around(24, 1.7, 2.6, (0, 0.2, 0)), (0, 0.2, 0), 44),
+    'ahead': (around(146, 3.4, 0.75, (0, 0.25, 0)), (0, 0.25, 0), 48),
+    'flank': (around(90, 3.6, 0.5, (0, 0.28, 0)), (0, 0.28, 0), 56),
+    'close': (around(62, 2.2, 0.62, (0, 0.25, 0.1)), (0, 0.22, 0.1), 50),
     'arm': (around(65, 1.2, 1.35, (0.33, 1.12, -0.06)), (0.33, 1.12, -0.06), 75),
 }
-WHEELS = {'front': (0, 0.3, -0.71), 'rear': (0, 0.318, 0.7)}
 
 
 def place(name: str, only: str, level: int) -> int:
@@ -47,27 +52,25 @@ def place(name: str, only: str, level: int) -> int:
     module = importlib.import_module(name)
     count = 0
     for i, item in enumerate(parts.build(module, name.upper(), only)[level]):
-        wheel, _, piece = item.piece.partition('.')
-        if piece in WHEELS:
-            continue
-        if wheel in WHEELS:
-            item.mesh.points = item.mesh.points + WHEELS[wheel]
-        count += len(item.mesh.faces)
-        studio.add_mesh(f'{name}.{item.piece}{i}', item.mesh, studio.material_for(item.finish, module.COLORS))
+        for mesh in parts.standing(module, item.piece, item.mesh):
+            count += len(mesh.faces)
+            studio.add_mesh(f'{name}.{item.piece}{i}', mesh, studio.material_for(item.finish, module.COLORS))
     return count
 
 
 def main(name: str, only: str = '', level: str = '0', views: str = 'back,side', size: str = '1000x700', samples: str = '24', beside: str = '') -> None:
     import studio
 
-    studio.open_studio(*map(int, size.split('x')), int(samples))
+    # Bigger models say how much bigger than a bike they are, and the camera steps back.
+    scale = getattr(importlib.import_module(name), 'SCALE', 1)
+    studio.open_studio(*map(int, size.split('x')), int(samples), scale)
     count = place(name, '' if only == '-' else only, int(level))
     if beside:
         place(beside, '', 1)
     print('triangles', count, flush=True)
     for view in views.split(','):
         eye, look, lens = VIEWS[view]
-        studio.shoot(f'/tmp/blender/{name}-{view}.png', eye, look, lens)
+        studio.shoot(f'/tmp/blender/{name}-{view}.png', *(tuple(scale * v for v in spot) for spot in (eye, look)), lens)
 
 
 if __name__ == '__main__':

@@ -54,7 +54,8 @@ def material_for(finish: Finish, colors: dict[int, tuple[float, float, float]], 
     return material
 
 
-def open_studio(width: int, height: int, samples: int) -> None:
+def open_studio(width: int, height: int, samples: int, scale: float = 1) -> None:
+    """`scale` is 1 for a bike. Everything in the room grows with the model."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
@@ -72,7 +73,8 @@ def open_studio(width: int, height: int, samples: int) -> None:
     world.node_tree.nodes['Background'].inputs[0].default_value = (0.16, 0.18, 0.23, 1)
     world.node_tree.nodes['Background'].inputs[1].default_value = 0.8
     floor = bpy.data.meshes.new('floor')
-    floor.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)])
+    wall = 9 * scale
+    floor.from_pydata([(-wall, -wall, 0), (wall, -wall, 0), (wall, wall, 0), (-wall, wall, 0)], [], [(0, 1, 2, 3)])
     ground = bpy.data.objects.new('floor', floor)
     dark = bpy.data.materials.new('floor')
     dark.use_nodes = True
@@ -85,9 +87,9 @@ def open_studio(width: int, height: int, samples: int) -> None:
         ('back', (1.2, -4.2, 2.6), 2.4, 300, (1, 0.86, 0.72)), ('top', (0, 0, 4.2), 2.6, 150, (1, 1, 1)),
     ):
         light = bpy.data.lights.new(name, 'AREA')
-        light.size, light.energy, light.color = size, power, tint
+        light.size, light.energy, light.color = size * scale, power * scale ** 2, tint
         lamp = bpy.data.objects.new(name, light)
-        lamp.location = at
+        lamp.location = Vector(at) * scale
         lamp.rotation_euler = (Vector((0, 0, 0.6)) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
         scene.collection.objects.link(lamp)
 

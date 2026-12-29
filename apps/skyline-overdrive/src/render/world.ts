@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clamp01 } from '../sim/math'
 import { presence, type Track } from '../sim/track'
+import type { Art } from './art'
 import { air, CLOUD_TOP, darkness, keyDirection, MOODS, moodAt, setMood, type LightState, type MoodId } from './atmosphere'
 import { bakeTextures, type BakedTextures } from './bake'
 import { CloudSea } from './cloud-sea'
@@ -11,7 +12,6 @@ import { lampStands } from './places/roadside'
 import { createSurfaces, type Surfaces } from './places/surfaces'
 import type { Quality } from './quality'
 import { layRoad, roadPoint } from './ribbon'
-import type { SkySheets } from './skies'
 import { Sky } from './sky'
 
 /** Metres around the action that get shadows. */
@@ -38,7 +38,7 @@ export class World {
   /** Metres covered by one dot of the shadow map. */
   private shadowDot = 1
 
-  constructor(renderer: THREE.WebGLRenderer, quality: Quality, skies: SkySheets) {
+  constructor(renderer: THREE.WebGLRenderer, quality: Quality, { skies }: Art) {
     this.quality = quality
     this.textures = bakeTextures(renderer, quality.textureSize)
     air.uNoise.value = this.textures.noise
