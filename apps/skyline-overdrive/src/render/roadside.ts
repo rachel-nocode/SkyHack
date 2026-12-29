@@ -65,7 +65,7 @@ function lamps(structure: THREE.Material): { copies: RoadCopies[]; cone: THREE.M
         vec3 ray = vWorld - cameraPosition;
         float dist = length(ray);
         float soft = pow(abs(dot(ray / dist, normalize(vFace))), 2.2);
-        float fall = pow(1.0 - vDrop, 1.7);
+        float fall = pow(clamp(1.0 - vDrop, 0.0, 1.0), 1.7);
         float power = max(uStorm * 0.42, uNight * 0.13) * smoothstep(1.5, 9.0, dist) * exp(-dist * uFog * 0.55);
         gl_FragColor = vec4(vec3(1.0, 0.72, 0.42) * soft * fall * power, 1.0);
       }

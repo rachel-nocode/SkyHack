@@ -103,8 +103,10 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
           vec3 stepX = dFdx(vWorld), stepY = dFdy(vWorld);
           vec2 roadX = dFdx(vRoad), roadY = dFdy(vRoad);
           float turn = sign(roadX.x * roadY.y - roadX.y * roadY.x);
-          acrossRoad = normalize(stepX * roadY.y - stepY * roadX.y) * turn;
-          alongRoad = normalize(stepY * roadX.x - stepX * roadY.x) * turn;
+          acrossRoad = stepX * roadY.y - stepY * roadX.y;
+          acrossRoad *= turn / max(length(acrossRoad), 1e-9);
+          alongRoad = stepY * roadX.x - stepX * roadY.x;
+          alongRoad *= turn / max(length(alongRoad), 1e-9);
         }
         vec4 nearTex = texture2D(uAsphalt, vRoad / 4.0);
         vec4 wideTex = texture2D(uAsphalt, vRoad.yx / 19.0 + 0.31);
@@ -171,8 +173,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
         totalEmissiveRadiance += roadStud * mix(1.2, 7.0, max(uNight, uStorm)) * smoothstep(120.0, 30.0, length(vWorld - cameraPosition));
         if (uNight + uStorm > 0.02) {
           vec3 toEye = normalize(cameraPosition - vWorld);
-          vec3 deckUp = normalize(cross(acrossRoad, -alongRoad));
-          deckUp *= sign(deckUp.y);
+          vec3 deckUp = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
           vec3 eye = vec3(dot(toEye, acrossRoad), dot(toEye, deckUp), dot(toEye, alongRoad));
           totalEmissiveRadiance += roadLights(eye, diffuseColor.rgb, roughnessFactor);
         }

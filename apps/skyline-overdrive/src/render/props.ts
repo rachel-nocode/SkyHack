@@ -94,7 +94,7 @@ uniform vec3 uTone;
 uniform float uPower;
 varying float vUp;
 varying float vRim;
-void main() { gl_FragColor = vec4(uTone, pow(1.0 - vUp, 2.2) * vRim * vRim * uPower); }
+void main() { gl_FragColor = vec4(uTone, pow(clamp(1.0 - vUp, 0.0, 1.0), 2.2) * vRim * vRim * uPower); }
 `
 
 /** Seen well before they can be reached, so there is time to steer for them. */

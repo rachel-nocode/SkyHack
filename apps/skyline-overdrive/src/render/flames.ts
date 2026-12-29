@@ -19,7 +19,7 @@ uniform float uTime;
 varying vec2 vUv;
 varying vec4 vHeat;
 void main() {
-  float along = vUv.y;
+  float along = clamp(vUv.y, 0.0, 1.0);
   float across = abs(vUv.x * 2.0 - 1.0);
   float seed = vHeat.w;
   float lick = texture2D(uNoise, vec2(vUv.x * 0.35 + seed, along * 0.55 - uTime * 3.4)).g;
@@ -27,7 +27,8 @@ void main() {
   float shape = smoothstep(body, body * 0.25, across) * (1.0 - smoothstep(0.55 + lick * 0.4, 1.0, along));
   float core = smoothstep(body * 0.6, 0.0, across) * smoothstep(0.75, 0.0, along);
   // Shock diamonds: the bright beads in a fast exhaust.
-  float beads = pow(0.5 + 0.5 * cos(along * 34.0 - 0.6), 3.0) * core;
+  float bead = 0.5 + 0.5 * cos(along * 34.0 - 0.6);
+  float beads = bead * bead * bead * core;
   vec3 color = mix(vHeat.rgb, vec3(1.0, 0.42, 0.1), smoothstep(0.35, 0.95, along)) * shape * 2.4 + vec3(0.75, 0.9, 1.0) * (core * 2.6 + beads * 4.0);
   gl_FragColor = vec4(color, shape);
 }

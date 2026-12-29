@@ -151,7 +151,8 @@ export function createStructureMaterial(colors: readonly string[], concrete: THR
     shader.fragmentShader = shader.fragmentShader
       .replace('uniform float uShine;', 'uniform sampler2D uConcrete;\nuniform float uShine;')
       .replace('diffuseColor.rgb = vPaint *', /* glsl */ `
-        vec3 facing = abs(normalize(cross(dFdx(vWorld), dFdy(vWorld))));
+        vec3 facing = abs(cross(dFdx(vWorld), dFdy(vWorld)));
+        facing /= max(length(facing), 1e-9);
         vec2 flatUv = facing.y > 0.6 ? vWorld.xz : (facing.x > facing.z ? vWorld.zy : vWorld.xy);
         vec4 stone = texture2D(uConcrete, flatUv * 0.16);
         float stoneness = (1.0 - vFinish.y) * step(vFinish.z, 0.01);

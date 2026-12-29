@@ -122,7 +122,7 @@ float keyShade(vec3 world) {
 vec3 skyGradient(vec3 dir) {
   vec2 flatDir = normalize(dir.xz + vec2(1e-5));
   vec2 flatKey = normalize(uKeyDir.xz + vec2(1e-5));
-  float facing = dot(flatDir, flatKey) * 0.5 + 0.5;
+  float facing = max(dot(flatDir, flatKey) * 0.5 + 0.5, 0.0);
   vec3 low = mix(uHorizon, uGlow, pow(facing, 5.0));
   vec3 c = mix(low, uMid, smoothstep(0.0, 0.30, dir.y));
   c = mix(c, uZenith, smoothstep(0.08, 0.72, dir.y));
@@ -210,7 +210,8 @@ export function withAir<T extends THREE.Material>(material: T, { key = 'air', mo
       .replace('#include <lights_fragment_begin>', LIGHTS_WITH_SHADE)
       .replace('#include <lights_fragment_end>', lamps ? LAMP_LIGHT : '#include <lights_fragment_end>')
       .replace('#include <fog_fragment>', /* glsl */ `
-        gl_FragColor.rgb = throughAir(gl_FragColor.rgb, vWorld, cameraPosition);
+        // A mirror-smooth surface can bounce back more sun than the picture can store, so it is capped.
+        gl_FragColor.rgb = throughAir(min(gl_FragColor.rgb, vec3(60.0)), vWorld, cameraPosition);
         gl_FragColor.a = ${motion === 0 ? HELD_SHARP : `streak(vWorld, cameraPosition) * ${motion.toFixed(3)}`};
       `)
   }

@@ -33,14 +33,24 @@ export function createLens(): Lens {
   }
 }
 
+/**
+ * One sum gone wrong in any shader leaves a pixel that is not a number. Phones draw it as a black dash and
+ * the glow around it as a white blaze. The check reads the raw bits, because graphics compilers assume
+ * that broken numbers never happen and throw ordinary checks away. Nothing healthy is brighter than 1000.
+ */
+const BROKEN = /* glsl */ `
+bool broken(vec3 c) { return any(greaterThan(floatBitsToUint(c) & uvec3(0x7fffffffu), uvec3(0x447a0000u))); }
+`
+
 const DOWNSAMPLE = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D uFrom;
 uniform vec2 uTexel;
 uniform float uFirst;
+${BROKEN}
 vec3 grab(vec2 offset) {
-  vec3 c = min(texture2D(uFrom, vUv + offset * uTexel).rgb, vec3(60.0));
-  return c;
+  vec3 c = texture2D(uFrom, vUv + offset * uTexel).rgb;
+  return broken(c) ? vec3(0.0) : min(c, vec3(60.0));
 }
 float weigh(vec3 c) { return mix(1.0, 1.0 / (1.0 + max(c.r, max(c.g, c.b))), uFirst); }
 void main() {
@@ -122,6 +132,24 @@ uniform float uHurtEdge;
 uniform float uWhite;
 uniform float uSaturation;
 uniform float uClock;
+${BROKEN}
+vec4 look(vec2 at) {
+  vec4 c = texture2D(uScene, at);
+  return broken(c.rgb) ? vec4(0.0) : c;
+}
+/** Fills a broken pixel from the healthy ones above and below it. */
+vec4 mend(vec2 at) {
+  float row = 1.0 / float(textureSize(uScene, 0).y);
+  vec4 sum = vec4(0.0);
+  float healthy = 0.0;
+  for (int i = -3; i <= 3; i++) {
+    vec4 c = texture2D(uScene, at + vec2(0.0, float(i) * row));
+    if (broken(c.rgb)) continue;
+    sum += c;
+    healthy += 1.0;
+  }
+  return sum / max(healthy, 1.0);
+}
 
 float noise(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
@@ -138,6 +166,7 @@ void main() {
   vec2 ray = vUv - uFocus;
   float edge = dot(ray * vec2(uAspect, 1.0), ray * vec2(uAspect, 1.0));
   vec4 here = texture2D(uScene, vUv);
+  if (broken(here.rgb)) here = mend(vUv);
   float reach = min(here.a, 0.30) + edge * uRushed * 0.012 * step(0.0001, here.a);
   float jitter = noise(gl_FragCoord.xy + fract(uClock) * 61.0) - 0.5;
   vec3 sum = here.rgb;
@@ -145,7 +174,7 @@ void main() {
   if (reach > 0.002) {
     for (int i = 0; i < BLUR_STEPS; i++) {
       float t = (float(i) + 0.5 + jitter) / float(BLUR_STEPS) - 0.35;
-      vec4 tap = texture2D(uScene, vUv - ray * reach * t);
+      vec4 tap = look(vUv - ray * reach * t);
       // Sharp things in front never smear into the world behind them.
       float keep = smoothstep(0.0, 0.004, tap.a);
       vec3 w = keep * mix(vec3(1.0), vec3(1.0 + t * 0.9, 1.0, 1.0 - t * 0.9), uRushed);

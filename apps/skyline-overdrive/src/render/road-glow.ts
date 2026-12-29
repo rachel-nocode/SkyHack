@@ -26,9 +26,9 @@ void main() {
     power = smoothstep(0.16, 0.0, abs(r - 0.8)) + smoothstep(0.85, 0.0, r) * 0.22;
   } else if (vShape == 2) {
     // A headlight: narrow at the bike, wide and soft ahead.
-    float ahead = vUv.y * 0.5 + 0.5;
-    float spread = mix(0.12, 0.85, ahead);
-    power = exp(-pow(vUv.x / spread, 2.0) * 2.2) * smoothstep(0.0, 0.16, ahead) * pow(1.0 - ahead, 1.3) * 1.8;
+    float ahead = clamp(vUv.y * 0.5 + 0.5, 0.0, 1.0);
+    float off = vUv.x / mix(0.12, 0.85, ahead);
+    power = exp(-off * off * 2.2) * smoothstep(0.0, 0.16, ahead) * pow(1.0 - ahead, 1.3) * 1.8;
   } else if (vShape == 3) {
     // Light smeared towards the viewer on wet tarmac.
     power = exp(-vUv.x * vUv.x * 5.0) * smoothstep(-1.0, 0.7, vUv.y) * smoothstep(1.0, 0.7, vUv.y);
