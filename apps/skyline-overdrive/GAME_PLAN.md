@@ -76,9 +76,9 @@ Rachel's note after the second playtest: make it look more like a big-studio gam
 
 - **Hero bike.** ✓ Sculpted in Blender, with race graphics, made-up sponsors and glossy paint.
 - **Riders.** ✓ Sculpted race leathers, armour and gloves, and a different helmet for every rival.
-- **Skies.** Clouds painted ahead of time by working out how light passes through them. *Done when* each stretch has its own sky, reflections match it, and phones lose no speed.
-- **Light and mist.** *Done when* shaded sides look cool instead of brown, and no rider or road gets lost in the dark.
-- **Road, towers and tunnel.** *Done when* close-ups of all three hold up on a big screen.
+- **Skies.** ✓ Clouds painted ahead of time by working out how light passes through them. *Done when* each stretch has its own sky, reflections match it, and phones lose no speed.
+- **Light and mist.** ✓ *Done when* shaded sides look cool instead of brown, and no rider or road gets lost in the dark.
+- **Road, towers and tunnel.** ✓ *Done when* close-ups of all three hold up on a big screen.
 
 ## Not in this version
 

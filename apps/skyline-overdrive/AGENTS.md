@@ -18,6 +18,8 @@ Read [README.md](README.md) for the layout and [GAME_PLAN.md](GAME_PLAN.md) for 
 
 - Metres, with bikes facing down −Z. Never edit the `.bin` models by hand: change the scripts in `art` and export again.
 - Nothing borrowed: no brands, no downloaded models, pictures or sounds.
+- Lines thinner than about three pixels break up into dots. `uPixel` tells a shader how wide a pixel is: keep the line that wide, and fade it instead.
+- Send directions along with the corners of a shape. Measured from one pixel to the next, with `dFdx`, they are too coarse out where the road ends.
 
 ## Shader traps on iPhones
 

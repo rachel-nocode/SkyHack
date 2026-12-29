@@ -58,7 +58,7 @@ React draws the menus. Three.js draws the world. Everything else is written for 
 | `src/audio` | The sound: engines, impacts and music, all made from scratch in the browser |
 | `src/play` | One arcade machine: controls, sessions, scores, the link to the crowd screen |
 | `src/ui` | Menus, the race display, touch controls, the poster |
-| `art` | Python scripts that sculpt the bikes and riders with Blender |
+| `art` | Python scripts that sculpt the bikes and riders with Blender, and paint the skies |
 | `dev` | Pages for looking at any spot on the road, or hearing any sound. Never part of the built game |
 
 Every bike, rider, building, sound and song is original. No stock models, pictures or samples.
@@ -72,15 +72,19 @@ Every bike, rider, building, sound and song is original. No stock models, pictur
 
 The plan, with "done when" checks for every part, is in [GAME_PLAN.md](GAME_PLAN.md).
 
-## Sculpting the models
+## Changing the models and skies
 
-The finished models are already in `src/render/sculptures`, so you only need this to change them. It needs Python with `bpy`, `numpy` and `meshoptimizer`.
+The finished ones are already in `src/render/sculptures` and `src/render/skies`, so you only need this to change them. Models need Python with `bpy`, `numpy` and `meshoptimizer`. Skies need `numba`, `numpy` and `pillow`.
 
 ```bash
 cd art
-python preview.py bike     # take pictures of the model
-python export.py bike      # pack it for the game
+python preview.py bike           # take pictures of the model
+python export.py bike            # pack it for the game
+python sky.py golden --draft     # paint a quick small sky
+python sky.py golden             # paint it at full size, in a few minutes
 ```
+
+The sky painter follows sunlight through every cloud, one dot at a time. That is far too slow for a phone, so the game loads the finished picture and lights it with its own colours.
 
 ## Licence
 
