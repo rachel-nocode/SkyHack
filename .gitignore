@@ -3,3 +3,7 @@ dist/
 .DS_Store
 .env
 .env.*
+
+# Editor settings are shared, but not one person's open tabs.
+.idea/workspace.xml
+.idea/shelf/
