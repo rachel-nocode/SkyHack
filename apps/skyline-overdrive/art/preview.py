@@ -1,4 +1,4 @@
-"""Photographs a model: python preview.py bike [parts] [level] [views] [WxH] [samples]"""
+"""Photographs a model: python preview.py bike [parts] [level] [views] [WxH] [samples] [model to show beside it]"""
 
 import importlib
 import math
@@ -23,25 +23,47 @@ VIEWS = {
     'tail': (around(24, 1.35, 1.25, (0, 0.85, 0.7)), (0, 0.83, 0.7), 75),
     'high': (around(35, 2.4, 2.1, (0, 0.8, 0)), (0, 0.8, 0), 62),
     'low': (around(60, 1.9, 0.45, (0, 0.45, 0.4)), (0, 0.45, 0.4), 60),
+    'chase': (around(0, 3.4, 2.2, (0, 0.9, 0)), (0, 0.95, 0), 62),
+    'spine': (around(18, 1.7, 1.95, (0, 1.15, 0.15)), (0, 1.15, 0.12), 60),
+    'rider': (around(90, 2.7, 1.2, (0, 0.95, 0.05)), (0, 0.95, 0.05), 70),
+    'hero': (around(140, 2.3, 1.35, (0, 1.0, 0)), (0, 1.0, 0), 62),
+    'head': (around(135, 1.1, 1.5, (0, 1.46, -0.12)), (0, 1.45, -0.12), 85),
+    'nape': (around(28, 1.1, 1.75, (0, 1.45, -0.1)), (0, 1.44, -0.1), 85),
+    'cheek': (around(90, 1.1, 1.46, (0, 1.45, -0.12)), (0, 1.45, -0.12), 85),
+    'hand': (around(150, 0.75, 1.25, (0.34, 0.95, -0.33)), (0.34, 0.95, -0.33), 85),
+    'fist': (around(60, 0.75, 1.1, (0.34, 0.95, -0.33)), (0.34, 0.95, -0.33), 85),
+    'boot': (around(70, 1.0, 0.75, (0.2, 0.5, 0.36)), (0.2, 0.5, 0.36), 70),
+    'heel': (around(20, 1.0, 0.75, (0.2, 0.5, 0.36)), (0.2, 0.52, 0.36), 70),
+    'knee': (around(120, 1.1, 0.95, (0.27, 0.7, 0.08)), (0.27, 0.7, 0.08), 75),
+    'arm': (around(65, 1.2, 1.35, (0.33, 1.12, -0.06)), (0.33, 1.12, -0.06), 75),
 }
 WHEELS = {'front': (0, 0.3, -0.71), 'rear': (0, 0.318, 0.7)}
 
 
-def main(name: str, only: str = '', level: str = '0', views: str = 'back,side', size: str = '1000x700', samples: str = '24') -> None:
+def place(name: str, only: str, level: int) -> int:
+    """Puts a model in the studio and counts its triangles."""
     import studio
 
-    levels = parts.build(importlib.import_module(name), name.upper(), '' if only == '-' else only)
-    shown = levels[int(level)]
-    studio.open_studio(*map(int, size.split('x')), int(samples))
+    module = importlib.import_module(name)
     count = 0
-    for i, item in enumerate(shown):
+    for i, item in enumerate(parts.build(module, name.upper(), only)[level]):
         wheel, _, piece = item.piece.partition('.')
         if piece in WHEELS:
             continue
         if wheel in WHEELS:
             item.mesh.points = item.mesh.points + WHEELS[wheel]
         count += len(item.mesh.faces)
-        studio.add_mesh(f'{item.piece}{i}', item.mesh, studio.material_for(item.finish))
+        studio.add_mesh(f'{name}.{item.piece}{i}', item.mesh, studio.material_for(item.finish, module.COLORS))
+    return count
+
+
+def main(name: str, only: str = '', level: str = '0', views: str = 'back,side', size: str = '1000x700', samples: str = '24', beside: str = '') -> None:
+    import studio
+
+    studio.open_studio(*map(int, size.split('x')), int(samples))
+    count = place(name, '' if only == '-' else only, int(level))
+    if beside:
+        place(beside, '', 1)
     print('triangles', count, flush=True)
     for view in views.split(','):
         eye, look, lens = VIEWS[view]

@@ -13,9 +13,12 @@ export const STEER_TOP = new THREE.Vector3(0, 0.94, -0.4)
 /** The line the front end turns around. */
 export const STEER_AXIS = STEER_TOP.clone().sub(FRONT_AXLE).normalize()
 
-/** Where a rider's hands and feet go. */
-export const GRIP = new THREE.Vector3(0.34, 0.93, -0.345)
-export const PEG = new THREE.Vector3(0.2, 0.4, 0.34)
+/** Middle of the right handlebar grip, and which way the bar runs, outwards. */
+export const GRIP = new THREE.Vector3(0.345, 0.9272, -0.3456)
+export const BAR = new THREE.Vector3(0.12, -0.0126, 0.0422).normalize()
+/** Middle of the right foot peg, a round bar this thick. */
+export const PEG = new THREE.Vector3(0.222, 0.4, 0.34)
+export const PEG_RADIUS = 0.0115
 /** Ends of the two exhausts, where flames come from. */
 export const EXHAUSTS = [new THREE.Vector3(0.085, 0.8, 1.034), new THREE.Vector3(-0.085, 0.8, 1.034)] as const
 

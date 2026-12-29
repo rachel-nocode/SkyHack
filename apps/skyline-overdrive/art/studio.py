@@ -8,13 +8,8 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
-from finishes import ACCENT, CARBON, GOLD, HEAT, LAMP, PAINT, RUBBER, STEEL, TAIL, Finish
+from finishes import CARBON, Finish
 from meshing import Mesh
-
-COLORS = {
-    PAINT: (0.82, 0.82, 0.8), ACCENT: (0.75, 0.045, 0.012), RUBBER: (0.0055, 0.006, 0.0075), STEEL: (0.4, 0.44, 0.47),
-    GOLD: (0.52, 0.25, 0.042), TAIL: (1.0, 0.02, 0.005), LAMP: (1.0, 0.9, 0.72), HEAT: (1.0, 0.2, 0.02),
-}
 
 
 def to_blender(p: np.ndarray) -> np.ndarray:
@@ -39,18 +34,18 @@ def add_mesh(name: str, mesh: Mesh, material: bpy.types.Material) -> bpy.types.O
     return thing
 
 
-def material_for(finish: Finish, clay: bool = False) -> bpy.types.Material:
-    key = f'{finish}-{clay}'
+def material_for(finish: Finish, colors: dict[int, tuple[float, float, float]], clay: bool = False) -> bpy.types.Material:
+    key = f'{finish}-{colors[finish.slot]}-{clay}'
     if key in bpy.data.materials:
         return bpy.data.materials[key]
     material = bpy.data.materials.new(key)
     material.use_nodes = True
     shader = material.node_tree.nodes['Principled BSDF']
-    colour = (0.35, 0.35, 0.36) if clay else COLORS[finish.slot]
+    colour = (0.35, 0.35, 0.36) if clay else colors[finish.slot]
     shader.inputs['Base Color'].default_value = (*colour, 1)
     shader.inputs['Roughness'].default_value = 0.42 if clay else finish.rough
     shader.inputs['Metallic'].default_value = 0 if clay else finish.metal
-    if not clay and finish.slot in (PAINT, ACCENT) or finish.weave == CARBON:
+    if not clay and finish.rough < 0.3 and finish.metal < 0.3 or finish.weave == CARBON:
         shader.inputs['Coat Weight'].default_value = 1
         shader.inputs['Coat Roughness'].default_value = 0.04
     if finish.glow and not clay:

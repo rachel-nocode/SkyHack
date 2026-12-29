@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { clamp, clamp01, damp, lerp, smoothstep } from '../sim/math'
 import type { WeaponId } from '../sim/moves'
 import type { AttackKind, Side } from '../sim/rider'
-import { GRIP, PEG } from './bike-model'
+import { BAR, GRIP, PEG, PEG_RADIUS } from './bike-model'
 import { bendLimb, createAim, createJoints, LIMBS, type Aim, type Joints } from './skeleton'
 
 /**
@@ -163,8 +163,8 @@ export class RiderPose {
     const rise = now.rise * armed + air * 0.13 - tuck * 0.012 + input.cheer * 0.2
 
     // Hips slide off the seat towards the inside of the bend.
-    j.pelvis.set(hang * 0.13 + out * 0.4 + shock.x * 0.2, 0.93 + rise + buzz, 0.33 - tuck * 0.015 + air * 0.05 - input.cheer * 0.06)
-    const forward = lerp(0.86, 0.5, clamp01(armed * 0.6 + kick * 0.7 + input.cheer)) + tuck * 0.2 - air * 0.12 + shock.y * 0.8
+    j.pelvis.set(hang * 0.13 + out * 0.4 + shock.x * 0.2, 0.968 + rise + buzz, 0.325 - tuck * 0.015 + air * 0.05 - input.cheer * 0.06)
+    const forward = lerp(0.97, 0.52, clamp01(armed * 0.6 + kick * 0.7 + input.cheer)) + tuck * 0.2 - air * 0.12 + shock.y * 0.8
     const sway = hang * 0.17 + out * 0.95 + shock.x * 1.5
     const spine = SPINE.set(sway, 0.78 - Math.max(0, tuck) * 0.24, -forward).normalize()
     const twist = now.twist * armed * hand - kick * kickSide * 0.3 + shock.x * 0.8 - this.look * 0.08
@@ -187,7 +187,7 @@ export class RiderPose {
     const { joints: j, aim, now, armed, hand, kick, kickSide, shock } = this
     const glance = this.look * 0.3 + armed * hand * 0.55 + kick * kickSide * 0.6 - (armed * hand * now.twist) * 0.1
     aim.face.set(Math.sin(glance) + shock.x * 2.2, 0.02 - shock.y * 1.6 - Math.max(0, this.tuck) * 0.05, -Math.cos(glance)).normalize()
-    HEAD_LINE.copy(spine).lerp(UP, 0.62).addScaledVector(SIDEWAYS, -input.lean * 0.18 + shock.x * 1.1).normalize()
+    HEAD_LINE.copy(spine).lerp(UP, 0.5).addScaledVector(SIDEWAYS, -input.lean * 0.18 + shock.x * 1.1).normalize()
     j.head.copy(j.neck).addScaledVector(HEAD_LINE, LIMBS.neck)
   }
 
@@ -199,8 +199,13 @@ export class RiderPose {
         ? [j.shoulderR, j.elbowR, j.wristR, j.handR] : [j.shoulderL, j.elbowL, j.wristL, j.handL]
       const grip = right ? aim.fistR : aim.fistL
       const holding = side === hand
-      const onBar = TARGET.set(side * GRIP.x, GRIP.y + 0.012, GRIP.z)
-      grip.set(-side * 0.95, 0.05, -0.28)
+      const onBar = TARGET.set(side * GRIP.x, GRIP.y, GRIP.z)
+      grip.set(-side * BAR.x, -BAR.y, -BAR.z)
+      if (holding) {
+        // The fist closes around the weapon and the bar together, and lifts the weapon clear of the road in a bend.
+        this.weapon.set(side * 0.82, -0.2 + Math.max(0, input.lean * side) * 0.95 + Math.sin(time * 23) * 0.02 * wind, 0.6).normalize()
+        grip.copy(this.weapon).negate()
+      }
       if (holding && armed > 0.001) {
         onBar.lerp(SWUNG.copy(now.hand).setX(now.hand.x * side), armed)
         grip.lerp(SWUNG.copy(now.weapon).setX(now.weapon.x * side), armed).normalize()
@@ -216,9 +221,6 @@ export class RiderPose {
       bendLimb(shoulder, elbow, fist, LIMBS.upperArm, LIMBS.foreArm + LIMBS.hand, POLE)
       wrist.lerpVectors(elbow, fist, LIMBS.foreArm / (LIMBS.foreArm + LIMBS.hand))
       if (!holding) continue
-      // At rest the weapon trails back beside the leg.
-      const flutter = Math.sin(time * 23) * 0.02 * wind
-      this.weapon.set(side * 0.42, -0.16 + flutter, 0.9)
       this.weapon.lerp(SWUNG.copy(now.weapon).setX(now.weapon.x * side), armed)
       if (input.cheer > 0) this.weapon.lerp(SWUNG.set(side * 0.25, 0.95, 0.1), input.cheer)
       this.weapon.normalize()
@@ -230,8 +232,11 @@ export class RiderPose {
     for (const side of [1, -1] as const) {
       const right = side === 1
       const [hip, knee, ankle, toe] = right ? [j.hipR, j.kneeR, j.ankleR, j.toeR] : [j.hipL, j.kneeL, j.ankleL, j.toeL]
-      ankle.set(side * (PEG.x + 0.035), PEG.y + 0.075, PEG.z + 0.055)
-      TOE.set(side * 0.12, -0.32, -0.94)
+      // The ball of the foot rests on the peg, heel up.
+      TOE.set(side * 0.1, -Math.sin(HEEL_UP), -Math.cos(HEEL_UP))
+      SOLE.set(0, Math.cos(HEEL_UP), -Math.sin(HEEL_UP))
+      ankle.set(side * PEG.x, PEG.y, PEG.z).addScaledVector(SOLE, ANKLE_HEIGHT + PEG_RADIUS).addScaledVector(TOE, -BALL)
+      TOE.addScaledVector(SOLE, -TOE_DROP)
       // One foot down on the grid.
       if (side === -1 && input.parked > 0) {
         ankle.lerp(SWUNG.set(-0.4, 0.09, 0.12), input.parked)
@@ -244,12 +249,20 @@ export class RiderPose {
         TOE.lerp(SWUNG.set(side * 0.35, 0.72, -0.6), strike)
       }
       const inside = clamp01(hang * side)
-      POLE.copy(hip).add(SWUNG.set(side * (0.42 + inside * 0.9), 0.2 - inside * 0.25, -1))
+      POLE.copy(hip).add(SWUNG.set(side * (0.3 + inside * 1.02), 0.2 - inside * 0.25, -1))
       bendLimb(hip, knee, ankle, LIMBS.thigh, LIMBS.shin, POLE)
       toe.copy(ankle).addScaledVector(TOE.normalize(), LIMBS.foot)
     }
   }
 }
+
+/** Metres from the ankle down to the sole, and along the sole to the ball of the foot. */
+const ANKLE_HEIGHT = 0.085
+const BALL = 0.115
+/** The toe joint sits this much lower for every metre in front of the ankle. */
+const TOE_DROP = 0.298
+/** How far the feet tip forward on the pegs, in radians. */
+const HEEL_UP = 0.35
 
 const GUARD = key([0.36, 1.28, -0.3], [-0.35, 0.92, -0.1], -0.25, 0)
 const UP = v(0, 1, 0)
@@ -262,6 +275,7 @@ const TARGET = v(0, 0, 0)
 const SWUNG = v(0, 0, 0)
 const POLE = v(0, 0, 0)
 const TOE = v(0, 0, 0)
+const SOLE = v(0, 0, 0)
 
 function copyKey(out: Key, from: Key): void {
   mixKeys(out, from, from, 0)

@@ -19,7 +19,7 @@ import numpy as np
 import parts
 from finishes import Finish
 from meshing import Mesh, merge
-from parts import Skinned
+from parts import Item
 
 OUT = Path(__file__).parent.parent / 'src' / 'render' / 'sculptures'
 # Brightest glow a corner can store.
@@ -27,9 +27,9 @@ GLOW = 12.0
 PIECES = {'bike': {'front': (0, 0.3, -0.71), 'rear': (0, 0.318, 0.7)}}
 
 
-def gather(items: list[Skinned]) -> dict[str, tuple[Mesh, np.ndarray]]:
+def gather(items: list[Item]) -> dict[str, tuple[Mesh, np.ndarray]]:
     """Joins everything that moves together into one mesh, with a finish for every corner."""
-    pieces: dict[str, list[Skinned]] = {}
+    pieces: dict[str, list[Item]] = {}
     for item in items:
         pieces.setdefault(item.piece, []).append(item)
     return {name: (merge([i.mesh for i in group]), np.concatenate([np.tile(finish_bytes(i.finish), (len(i.mesh.points), 1)) for i in group]))

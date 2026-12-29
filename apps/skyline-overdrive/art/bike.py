@@ -10,7 +10,7 @@ from functools import lru_cache
 import numpy as np
 
 from finishes import (
-    ALLOY, ANODISED, BLACK, BRONZE, CASE, CHROME, DAYLIGHT, EMBER, FORGED, GAUZE, GLASS, GRIP, HEADLIGHT, HIDE,
+    ALLOY, ANODISED, BLACK, BRONZE, CASE, CHROME, COLORS, DAYLIGHT, EMBER, FORGED, GAUZE, GLASS, GRIP, HEADLIGHT, HIDE,
     PAINTED, SATIN, SCREEN, TAIL_LIGHT, TRIM, TYRE, WOVEN,
 )
 from meshing import Mesh, merge, mirror, studs, turned

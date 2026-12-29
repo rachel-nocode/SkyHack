@@ -7,7 +7,7 @@ from dataclasses import dataclass
 PAINT, ACCENT, RUBBER, STEEL, GOLD, TAIL, LAMP, HEAT = range(8)
 
 # Fine texture the game draws on top.
-PLAIN, CARBON, LEATHER, MESH, BRUSHED, KNURLED, CAST = range(7)
+PLAIN, CARBON, LEATHER, MESH, BRUSHED, KNURLED, CAST, PERFORATED = range(8)
 
 
 @dataclass(frozen=True)
@@ -40,3 +40,9 @@ HEADLIGHT = Finish(LAMP, 0.3, 0, 9)
 DAYLIGHT = Finish(LAMP, 0.3, 0, 2.5)
 SCREEN = Finish(LAMP, 0.4, 0, 0.7)
 EMBER = Finish(HEAT, 0.7, 0, 0.35)
+
+# Colours for judging the bike in Blender.
+COLORS = {
+    PAINT: (0.82, 0.82, 0.8), ACCENT: (0.75, 0.045, 0.012), RUBBER: (0.0055, 0.006, 0.0075), STEEL: (0.4, 0.44, 0.47),
+    GOLD: (0.52, 0.25, 0.042), TAIL: (1.0, 0.02, 0.005), LAMP: (1.0, 0.9, 0.72), HEAT: (1.0, 0.2, 0.02),
+}

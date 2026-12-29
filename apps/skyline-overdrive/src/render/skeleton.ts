@@ -15,7 +15,7 @@ export type Joints = Record<JointId, THREE.Vector3>
 
 /** Standing straight, arms a little out, facing -Z. The body model is built around this. */
 const REST: Record<JointId, readonly [number, number, number]> = {
-  pelvis: [0, 0.96, 0], waist: [0, 1.12, 0], neck: [0, 1.48, 0.01], head: [0, 1.66, -0.01],
+  pelvis: [0, 0.96, 0], waist: [0, 1.12, 0], neck: [0, 1.48, 0.01], head: [0, 1.645, -0.01],
   shoulderL: [-0.185, 1.415, 0.01], elbowL: [-0.35, 1.177, 0.01], wristL: [-0.498, 0.963, 0.01], handL: [-0.549, 0.889, 0.01],
   shoulderR: [0.185, 1.415, 0.01], elbowR: [0.35, 1.177, 0.01], wristR: [0.498, 0.963, 0.01], handR: [0.549, 0.889, 0.01],
   hipL: [-0.095, 0.92, 0], kneeL: [-0.105, 0.49, 0], ankleL: [-0.11, 0.085, 0.015], toeL: [-0.115, 0.03, -0.17],
