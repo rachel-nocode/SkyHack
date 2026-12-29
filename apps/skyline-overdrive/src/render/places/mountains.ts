@@ -3,6 +3,7 @@ import { clamp, clamp01, lerp, smoothstep, TAU } from '../../sim/math'
 import { createFrame } from '../../sim/track'
 import { CLOUD_TOP, withAir } from '../atmosphere'
 import { roadMatrix } from '../ribbon'
+import { shapeFrom } from '../shape'
 import type { Reserved } from './city'
 import type { Site } from './site'
 
@@ -79,9 +80,6 @@ function peakShape(site: Site, peak: Peak, middle: THREE.Vector3): THREE.BufferG
     }
   }
   const top = Math.max(...spots.map(([, , height]) => height))
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots.flatMap(([x, z, height]) => [x, CLOUD_TOP - FOOT + (height / top) * (peak.height + FOOT), z]), 3))
-  geometry.setAttribute('aCrest', new THREE.Float32BufferAttribute(spots.map(([, , , crest]) => crest), 1))
   const index: number[] = []
   const at = (ring: number, spoke: number) => ring * spokes + ((spoke + spokes) % spokes)
   for (let ring = 0; ring < rings; ring += 1) {
@@ -90,7 +88,10 @@ function peakShape(site: Site, peak: Peak, middle: THREE.Vector3): THREE.BufferG
       index.push(at(ring, spoke), at(ring, spoke + 1), at(ring + 1, spoke + lean), at(ring, spoke + 1), at(ring + 1, spoke + 1 + lean), at(ring + 1, spoke + lean))
     }
   }
-  geometry.setIndex(index)
+  const geometry = shapeFrom({
+    position: [spots.flatMap(([x, z, height]) => [x, CLOUD_TOP - FOOT + (height / top) * (peak.height + FOOT), z]), 3],
+    aCrest: [spots.map(([, , , crest]) => crest), 1],
+  }, index)
   geometry.computeVertexNormals()
   geometry.computeBoundingSphere()
   return geometry

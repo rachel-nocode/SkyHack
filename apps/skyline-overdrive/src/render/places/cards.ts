@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { shapeFrom } from '../shape'
 
 /**
  * A bucket for things that are drawn as many flat cards at once: smoke, flames, sparks and the glow around lamps.
@@ -36,9 +37,6 @@ export class Cards {
 
 /** A strip of `steps` squares. It runs from -1 to 1 across, and from `low` to 1 along. */
 export function strip(steps: number, low = 0): THREE.BufferGeometry {
-  const geometry = new THREE.BufferGeometry()
   const rows = Array.from({ length: steps + 1 }, (_, i) => low + (1 - low) * (i / steps))
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(rows.flatMap((up) => [-1, up, 0, 1, up, 0]), 3))
-  geometry.setIndex(rows.slice(1).flatMap((_, i) => [i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2]))
-  return geometry
+  return shapeFrom({ position: [rows.flatMap((up) => [-1, up, 0, 1, up, 0]), 3] }, rows.slice(1).flatMap((_, i) => [i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2]))
 }

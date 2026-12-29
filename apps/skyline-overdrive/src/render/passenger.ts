@@ -4,6 +4,7 @@ import type { Art } from './art'
 import type { Look } from './cast'
 import { Figure } from './figure'
 import { heartCard, heartMaterial } from './heart-light'
+import { scrap } from './shape'
 import type { Joints } from './skeleton'
 import { bendLimb, createAim, createJoints, JOINTS, LIMBS } from './skeleton'
 
@@ -94,8 +95,7 @@ export class Passenger {
 
   dispose(): void {
     this.figure.dispose()
-    this.heart.geometry.dispose()
-    this.heart.material.dispose()
+    scrap(this.heart)
   }
 }
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS, MOODS, setMood, type CloudSheet, type MoodBlend, type MoodId } from './atmosphere'
 import { HASH } from './glsl'
+import { scrap } from './shape'
 import type { Shelf } from './shelf'
 import { CLOUDS, foldSky } from './skies'
 
@@ -152,8 +153,7 @@ export class Sky {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
+    scrap(this.mesh)
     this.studio.material.dispose()
     this.studio.generator.dispose()
     for (const target of [...this.reflections.values(), ...this.folded.values()]) target.dispose()

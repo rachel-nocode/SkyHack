@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { withAir } from '../atmosphere'
+import { carryFacade } from './facade'
 
 /** Walls for the halls of a steel mill: ribbed steel with bands of dirty windows, and fire behind them. */
 
@@ -45,9 +46,7 @@ const PATTERN = /* glsl */ `
 export function millWallMaterial(): THREE.Material {
   const material = new THREE.MeshStandardMaterial({ metalness: 0, roughness: 0.8 })
   return withAir(material, { key: 'mill-walls', extend: (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 facade;\nflat varying vec3 vFacade;\nvarying vec2 vWall;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacade = facade;\nvWall = uv;')
+    carryFacade(shader)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${HEADER}`)
       .replace('#include <map_fragment>', PATTERN)

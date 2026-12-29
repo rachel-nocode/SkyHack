@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { withAir } from '../atmosphere'
-import { WINDOW_KIT } from './facade'
+import { carryFacade, WINDOW_KIT } from './facade'
 import { NEON_GLSL } from './neon-tubes'
 import type { Painted } from './painted'
 import { ROOM_GLSL } from './room-art'
@@ -150,9 +150,7 @@ export function streetWallMaterial(rooms: Painted): THREE.Material {
     glsl.replace(new RegExp(`\\b${name}\\b`, 'g'), name === 'STREET' || name === 'SHOPS_TOP' ? value.toFixed(1) : String(value)), PATTERN)
   return withAir(material, { key: 'street-walls', extend: (shader) => {
     shader.uniforms.uRooms = { value: rooms.texture }
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 facade;\nflat varying vec3 vFacade;\nvarying vec2 vWall;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacade = facade;\nvWall = uv;')
+    carryFacade(shader)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${HEADER}`)
       .replace('#include <emissivemap_fragment>', filled)

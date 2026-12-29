@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { createFrame } from '../sim/track'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS } from './atmosphere'
 import { onScreen } from './ribbon'
+import { scrap } from './shape'
 
 /**
  * Sparks, smoke, flashes and chips. They live in road space (s along, x across, h above),
@@ -275,8 +276,7 @@ class Pool {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
+    scrap(this.mesh)
   }
 }
 

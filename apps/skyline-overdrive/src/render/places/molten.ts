@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS } from '../atmosphere'
+import { shapeFrom } from '../shape'
 
 /** Metal so hot that it runs: rivers of it beside the road, streams out of a ladle, slag down a slope. */
 
@@ -88,11 +89,6 @@ export class Molten {
   }
 
   build(): THREE.BufferGeometry {
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
-    geometry.setAttribute('aSpot', new THREE.Float32BufferAttribute(this.spots, 2))
-    geometry.setAttribute('aFlow', new THREE.Float32BufferAttribute(this.flows, 2))
-    geometry.setIndex(this.index)
-    return geometry
+    return shapeFrom({ position: [this.positions, 3], aSpot: [this.spots, 2], aFlow: [this.flows, 2] }, this.index)
   }
 }

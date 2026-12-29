@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { withAir } from '../atmosphere'
+import { shapeFrom } from '../shape'
 import { SIGNS, type SignId } from './sign-art'
 
 const SIZE = 2048
@@ -113,13 +114,7 @@ export class SignFaces {
   }
 
   build(): THREE.BufferGeometry {
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3))
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
-    geometry.setAttribute('shine', new THREE.Float32BufferAttribute(this.shine, 1))
-    geometry.setIndex(this.index)
-    return geometry
+    return shapeFrom({ position: [this.positions, 3], normal: [this.normals, 3], uv: [this.uvs, 2], shine: [this.shine, 1] }, this.index)
   }
 }
 

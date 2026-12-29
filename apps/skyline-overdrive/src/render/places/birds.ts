@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { Rng } from '../../sim/rng'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS } from '../atmosphere'
+import { shapeFrom } from '../shape'
 import { Cards } from './cards'
 
 /** Flocks of white birds that wheel over the clouds in the first light of the day. */
@@ -48,10 +49,7 @@ export const birdMaterial = (): THREE.Material => new THREE.ShaderMaterial({ ver
 /** Nose, tail and two bent wings, one wing long to each side. */
 function birdShape(): THREE.BufferGeometry {
   const spots = [[0, 0.42], [0, -0.44], [0.4, 0.2], [0.42, -0.1], [1, -0.16], [-0.4, 0.2], [-0.42, -0.1], [-1, -0.16], [0.09, -0.12], [-0.09, -0.12]]
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots.flatMap(([x, z]) => [x, 0, z]), 3))
-  geometry.setIndex([0, 2, 3, 0, 3, 8, 2, 4, 3, 0, 5, 6, 0, 6, 9, 5, 7, 6, 0, 8, 1, 0, 1, 9])
-  return geometry
+  return shapeFrom({ position: [spots.flatMap(([x, z]) => [x, 0, z]), 3] }, [0, 2, 3, 0, 3, 8, 2, 4, 3, 0, 5, 6, 0, 6, 9, 5, 7, 6, 0, 8, 1, 0, 1, 9])
 }
 
 export class Birds extends Cards {

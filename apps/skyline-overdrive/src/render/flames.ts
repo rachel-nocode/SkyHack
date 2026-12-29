@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { air } from './atmosphere'
 import { STEADY_LIGHT } from './materials'
+import { scrap, shapeFrom } from './shape'
 
 const VERTEX = /* glsl */ `
 attribute vec4 aHeat;
@@ -61,10 +62,7 @@ export class Flames {
       const base = sheet * 4
       index.push(base, base + 1, base + 2, base, base + 2, base + 3)
     }
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-    geometry.setIndex(index)
+    const geometry = shapeFrom({ position: [positions, 3], uv: [uvs, 2] }, index)
     this.heat = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage)
     geometry.setAttribute('aHeat', this.heat)
     const material = new THREE.ShaderMaterial({
@@ -96,8 +94,6 @@ export class Flames {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
-    this.mesh.dispose()
+    scrap(this.mesh)
   }
 }

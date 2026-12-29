@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS } from './atmosphere'
+import { scrap, shapeFrom } from './shape'
 
 /**
  * An endless floor of cloud. It is one round sheet that follows the camera, with rings that
@@ -94,14 +95,11 @@ function ringSheet(rings: number, spokes: number, inner: number, outer: number):
       index.push(at(r, k + 1), at(r + 1, k + 1 + shift), at(r + 1, k + shift))
     }
   }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geometry.setIndex(index)
-  return geometry
+  return shapeFrom({ position: [positions, 3] }, index)
 }
 
 export class CloudSea {
-  readonly mesh: THREE.Mesh
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
 
   constructor(level: number, detail: number) {
     const geometry = ringSheet(Math.round(74 * detail), Math.round(150 * detail), 5, 3400)
@@ -122,7 +120,6 @@ export class CloudSea {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
-    ;(this.mesh.material as THREE.Material).dispose()
+    scrap(this.mesh)
   }
 }

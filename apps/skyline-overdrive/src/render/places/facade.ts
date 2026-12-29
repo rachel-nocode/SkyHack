@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CLOUD_TOP, withAir } from '../atmosphere'
+import { shapeFrom } from '../shape'
 import { CLOUDS } from '../skies'
 
 /** Walls for towers, and one shared material that draws the windows itself. */
@@ -68,12 +69,7 @@ export class WallBuilder {
   }
 
   build(): THREE.BufferGeometry {
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3))
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2))
-    geometry.setAttribute('facade', new THREE.Float32BufferAttribute(this.facades, 3))
-    geometry.setIndex(this.index)
+    const geometry = shapeFrom({ position: [this.positions, 3], normal: [this.normals, 3], uv: [this.uvs, 2], facade: [this.facades, 3] }, this.index)
     geometry.computeBoundingSphere()
     return geometry
   }
@@ -126,17 +122,17 @@ vec3 mirrored(vec3 dir) {
 }
 `
 
+/** Hands every spot on a wall its building's dice, and its place on the pattern of windows. */
+export function carryFacade(shader: { vertexShader: string }): void {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec3 facade;\nflat varying vec3 vFacade;\nvarying vec2 vWall;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacade = facade;\nvWall = uv;')
+}
+
 export function facadeMaterial(): THREE.Material {
   const material = new THREE.MeshStandardMaterial({ metalness: 0, roughness: 0.85 })
   return withAir(material, { key: 'facade', extend: (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', /* glsl */ `
-        #include <common>
-        attribute vec3 facade;
-        flat varying vec3 vFacade;
-        varying vec2 vWall;
-      `)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacade = facade;\nvWall = uv;')
+    carryFacade(shader)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${CLOUDS}\n${FACADE}\nvec3 windows = vec3(0.0);`)
       .replace('#include <fog_fragment>', /* glsl */ `

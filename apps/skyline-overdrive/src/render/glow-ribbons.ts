@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { STEADY_LIGHT } from './materials'
+import { scrap } from './shape'
 
 const VERTEX = /* glsl */ `
 attribute vec4 aGlow;
@@ -99,7 +100,6 @@ export class GlowRibbons {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
+    scrap(this.mesh)
   }
 }

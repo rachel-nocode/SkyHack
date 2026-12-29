@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { TAU } from '../../sim/math'
 import { createFrame, PAD_HALF_WIDTH, PAD_LENGTH, ROAD_HALF_WIDTH, type Span } from '../../sim/track'
 import { eachChunk, onScreen, roadPoint, sweep, type SweepPart } from '../ribbon'
+import { shapeFrom } from '../shape'
 import { CONCRETE, DARK_STEEL, WHITE } from './paint'
 import type { Site } from './site'
 
@@ -25,11 +26,7 @@ function patchOnRoad(from: number, length: number, x: number, halfWidth: number,
       index.push(a, a + 1, a + 3, a, a + 3, a + 2)
     }
   }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-  geometry.setIndex(index)
-  return geometry
+  return shapeFrom({ position: [positions, 3], uv: [uvs, 2] }, index)
 }
 
 const FRAME = createFrame()

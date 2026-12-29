@@ -3,6 +3,7 @@ import { ROAD_HALF_WIDTH } from '../sim/track'
 import { createPaintMaterial, type PaintMaterial } from './materials'
 import { Modeler } from './modeling'
 import { onScreen, roadMatrix } from './ribbon'
+import { scrap } from './shape'
 
 interface Piece {
   live: boolean
@@ -126,8 +127,6 @@ export class Debris {
   }
 
   dispose(): void {
-    this.mesh.geometry.dispose()
-    this.mesh.material.dispose()
-    this.mesh.dispose()
+    scrap(this.mesh)
   }
 }
