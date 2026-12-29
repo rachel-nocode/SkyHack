@@ -37,7 +37,7 @@ Two things made that possible:
 
 The robot also showed where it was dull. In the first area, an everyday rider spent 27 seconds alone, most of them right before the gate. So now a last wave of four turns up there.
 
-## Five bugs worth telling
+## Six bugs worth telling
 
 ### The black lines only a phone could see
 
@@ -52,6 +52,14 @@ The pickups, the nitro and the lamps used the same kind of sum. All of them are 
 Then the story came, and the heart on the bike got its glow. That glow used the very same kind of sum. The phone check should have shouted, but it only ever rode the old road, and there is no heart on it.
 
 So the check now rides every road and the last scene. That is how the black dots around the heart came out, before anybody saw them on a phone.
+
+Later, Codex pointed at one more sum like it, in the chimney fire. We could not make that one show, but it made us ask what else the check might miss. Computers also tidy a bad number away when it meets a limit. The check no longer lets them, and right away it found single dark dots on the edges of bikes and riders. Those are gone too.
+
+### The film that raced down the road
+
+A film of the game plays behind the start screen. When starting a ride became one tap, the camera there began to make its cuts one picture too early. The rider only then jumped to the next clip, and the camera flew after them, up to 1,853 metres.
+
+Every test passed, and Claude had looked at pictures of that screen without catching the moment. Codex found it by reading the code. Claude measured it, fixed it and measured again: never more than 7 metres. Now a test makes sure the camera cuts to a rider who turns up somewhere else.
 
 ### The city built inside out
 

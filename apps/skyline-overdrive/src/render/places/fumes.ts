@@ -80,7 +80,7 @@ void main() {
 const FIRE = /* glsl */ `
 ${HEADER}
 void main() {
-  float up = vCard.y;
+  float up = clamp(vCard.y, 0.0, 1.0);
   float climb = uTime * 0.75;
   float lick = textureLod(uNoise, vec2(vCard.x * 0.22 + vLook.x * 5.1, up * 0.32 - climb), 0.0).g;
   float fork = textureLod(uNoise, vec2(vCard.x * 0.6 + vLook.x * 2.3, up * 0.8 - climb * 1.7), 0.0).r;
