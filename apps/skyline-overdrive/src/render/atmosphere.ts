@@ -23,6 +23,8 @@ export interface Mood {
   cloudShade: string
   cloudBase: string
   fog: number
+  /** Metres after which nothing is left to see but haze. */
+  sight: number
   /** Strength of light bounced from the sky. */
   ambient: number
   exposure: number
@@ -37,26 +39,36 @@ export interface Mood {
 
 /** The painted skies. More than one mood can share the same clouds, lit in another way. */
 export type CloudSheet = 'golden' | 'storm' | 'night'
-export type MoodId = 'golden' | 'storm' | 'night'
+export type MoodId = 'golden' | 'storm' | 'night' | 'forge'
+
+/** Nothing is ever drawn further away than this, in metres. */
+export const FURTHEST = 4200
 
 export const MOODS: Record<MoodId, Mood> = {
   golden: {
     azimuth: 0.62, elevation: 0.17, key: '#ffa766', keyPower: 6,
     zenith: '#1f3f85', mid: '#c27693', horizon: '#dd8a74', glow: '#ffb565', glowPower: 1.45,
-    cloudLit: '#ffb878', cloudShade: '#5f6fa6', cloudBase: '#a8604f', fog: 0.00086, ambient: 1.5, exposure: 0.98,
+    cloudLit: '#ffb878', cloudShade: '#5f6fa6', cloudBase: '#a8604f', fog: 0.00086, sight: FURTHEST, ambient: 1.5, exposure: 0.98,
     storm: 0, night: 0, wet: 0.16, veil: 0, clouds: 'golden',
   },
   storm: {
     azimuth: 0.7, elevation: 1.1, key: '#b4c7d6', keyPower: 1,
     zenith: '#36444f', mid: '#4d5e6a', horizon: '#5c6d78', glow: '#93b0ab', glowPower: 1,
-    cloudLit: '#b4c2ca', cloudShade: '#46566b', cloudBase: '#b5dccf', fog: 0.0085, ambient: 1.15, exposure: 1.05,
+    cloudLit: '#b4c2ca', cloudShade: '#46566b', cloudBase: '#b5dccf', fog: 0.0085, sight: 1000, ambient: 1.15, exposure: 1.05,
     storm: 1, night: 0.55, wet: 1, veil: 1, clouds: 'storm',
   },
   night: {
     azimuth: 0.98, elevation: 0.4, key: '#a9c4ff', keyPower: 2,
     zenith: '#050817', mid: '#101c42', horizon: '#2a3b70', glow: '#5a70ab', glowPower: 1.15,
-    cloudLit: '#7b92cc', cloudShade: '#151d3c', cloudBase: '#4a2b52', fog: 0.00095, ambient: 0.8, exposure: 1.2,
+    cloudLit: '#7b92cc', cloudShade: '#151d3c', cloudBase: '#4a2b52', fog: 0.00095, sight: FURTHEST, ambient: 0.8, exposure: 1.2,
     storm: 0, night: 1, wet: 0.62, veil: 0, clouds: 'night',
+  },
+  /** Smoke from horizon to horizon, lit from below by the furnaces. */
+  forge: {
+    azimuth: -0.7, elevation: 0.24, key: '#ff9a5c', keyPower: 2.2,
+    zenith: '#120d0f', mid: '#3b1f1c', horizon: '#8a3b22', glow: '#ff8a3c', glowPower: 1.2,
+    cloudLit: '#7d5548', cloudShade: '#2b2226', cloudBase: '#ff6d2c', fog: 0.0024, sight: 2600, ambient: 1.1, exposure: 1.12,
+    storm: 0, night: 0.9, wet: 0.34, veil: 1, clouds: 'storm',
   },
 }
 
@@ -77,6 +89,7 @@ export const air = {
   uCloudShade: { value: color('#000000') },
   uCloudBase: { value: color('#000000') },
   uFog: { value: 0.001 },
+  uSight: { value: FURTHEST },
   uStorm: { value: 0 },
   uNight: { value: 0 },
   uWet: { value: 0 },
@@ -99,6 +112,8 @@ export const air = {
   uBeamDir: { value: new THREE.Vector3(0, 0, -1) },
   /** 1 while the player is under the roof of the hall. */
   uRoof: { value: 0 },
+  /** The light that fills that hall, and in w how much more of it comes from above than from below. */
+  uRoofGlow: { value: new THREE.Vector4(1, 1, 1, 0) },
   /** How wide one pixel is, one metre from the camera. Lines thinner than about three pixels break up into dots. */
   uPixel: { value: 0.003 },
 }
@@ -118,6 +133,7 @@ uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
 uniform vec3 uCloudBase;
 uniform float uFog;
+uniform float uSight;
 uniform float uStorm;
 uniform float uNight;
 uniform float uWet;
@@ -131,6 +147,7 @@ uniform vec3 uLampTone;
 uniform vec4 uBeam;
 uniform vec3 uBeamDir;
 uniform float uRoof;
+uniform vec4 uRoofGlow;
 uniform float uPixel;
 #define CLOUD_TOP ${CLOUD_TOP.toFixed(1)}
 `
@@ -181,6 +198,8 @@ float thickness(float from, float to) {
 }
 /** How much haze lies between the eye and a point. */
 float hazeTo(vec3 world, vec3 eye, float dist) { return pow(dist * uFog * mix(thickness(eye.y, world.y), 1.0, uStorm), 1.25); }
+/** Lights carry much further through haze than walls do. This is what is left of one that the haze on its wall does not show. */
+float gleam(float haze, float dist) { return (exp(-haze * 0.28) - exp(-haze)) * smoothstep(uSight, uSight * 0.75, dist); }
 vec3 throughAir(vec3 surface, vec3 world, vec3 eye) {
   vec3 ray = world - eye;
   float dist = length(ray);
@@ -295,7 +314,7 @@ export interface LightState {
 export function setMood(from: Mood, to: Mood, t: number): LightState {
   const blend = (target: THREE.Color, a: string, b: string, scale = 1) =>
     target.set(a).lerp(tint.set(b), t).multiplyScalar(scale)
-  const mix = (key: 'keyPower' | 'glowPower' | 'fog' | 'ambient' | 'exposure' | 'storm' | 'night' | 'wet' | 'veil') =>
+  const mix = (key: 'keyPower' | 'glowPower' | 'fog' | 'sight' | 'ambient' | 'exposure' | 'storm' | 'night' | 'wet' | 'veil') =>
     lerp(from[key], to[key], t)
   air.uKeyDir.value
     .copy(keyDirection(from, scratchA))
@@ -310,6 +329,7 @@ export function setMood(from: Mood, to: Mood, t: number): LightState {
   blend(air.uCloudShade.value, from.cloudShade, to.cloudShade)
   blend(air.uCloudBase.value, from.cloudBase, to.cloudBase)
   air.uFog.value = mix('fog')
+  air.uSight.value = mix('sight')
   air.uStorm.value = mix('storm')
   air.uNight.value = mix('night')
   air.uWet.value = mix('wet')

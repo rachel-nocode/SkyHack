@@ -109,7 +109,7 @@ export class World {
     place.update(s)
     this.placeLamps(place, s)
     // Street lights and signs come up as the daylight goes.
-    this.surfaces.structure.paint.uShine.value = 0.45 + darkness() * 0.75
+    for (const { paint } of [this.surfaces.structure, this.surfaces.mill]) paint.uShine.value = 0.45 + darkness() * 0.75
   }
 
   /** Hands the four lamps around the player to every material, fading each in and out with distance. */
@@ -128,7 +128,10 @@ export class World {
       uLampTone.value.lerp(TONE.setRGB(...hall.tone), roof)
       const { from } = halls[0]
       const first = Math.floor((s - from) / hall.gap) - 1
-      uLamps.value.forEach((lamp, i) => place(lamp, from + (first + i) * hall.gap, 0, hall.height, hall.gap * 2, hall.power * roof))
+      uLamps.value.forEach((lamp, i) => {
+        const at = first + i
+        place(lamp, from + at * hall.gap, at % 2 ? hall.aside : -hall.aside, hall.height, hall.gap * 2, hall.power * roof)
+      })
       return
     }
     const first = Math.floor((s - FIRST_LAMP) / LAMP_GAP)

@@ -126,11 +126,10 @@ export function facadeMaterial(): THREE.Material {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFacade = facade;\nvWall = uv;')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${CLOUDS}\n${FACADE}\nvec3 windows = vec3(0.0);`)
-      // Lights carry much further through haze than walls do.
       .replace('#include <fog_fragment>', /* glsl */ `
         #include <fog_fragment>
-        float haze = hazeTo(vWorld, cameraPosition, length(vWorld - cameraPosition));
-        gl_FragColor.rgb += windows * (exp(-haze * 0.28) - exp(-haze));
+        float dist = length(vWorld - cameraPosition);
+        gl_FragColor.rgb += windows * gleam(hazeTo(vWorld, cameraPosition, dist), dist);
       `)
       .replace('#include <map_fragment>', /* glsl */ `
         int style = int(vFacade.x + 0.5);

@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import type { Track } from '../../sim/track'
+import { air } from '../atmosphere'
 import type { Quality } from '../quality'
 import { launchAirships } from './airships'
 import { buildBridges } from './bridges'
@@ -15,9 +16,10 @@ import type { Surfaces } from './surfaces'
 const NOWHERE = { from: 1e6, to: 1e6 + 100 }
 
 /** Tells the road surface where its lamps are, and which colours they have. */
-function lightRoad({ course }: Track, { lights: { street, cables, strips } }: Scenery): void {
+function lightRoad({ course }: Track, { lights: { street, cables, strips }, hall: lamps }: Scenery): void {
   const [hall = NOWHERE] = course.halls
   ground.uHall.value.set(hall.from, hall.to)
+  if (lamps) air.uRoofGlow.value.set(...lamps.glow, lamps.lift)
   ground.uCabled.value.forEach((span, i) => {
     const { from, to } = course.bridges[i] ?? NOWHERE
     span.set(from, to)
@@ -50,7 +52,7 @@ export class Place {
     buildBridges(site, scenery.lights.cablePaint)
     scenery.furnish(site)
     launchAirships(site, scenery.airships)
-    site.add(site.signs.build(), surfaces.sign, { receive: true })
+    site.finish()
   }
 
   update(s: number): void {

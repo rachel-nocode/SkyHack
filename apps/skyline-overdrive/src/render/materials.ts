@@ -230,15 +230,30 @@ const BAKED_SHADE = /* glsl */ `
   #endif
 `
 
-/** Under a roof there is no sky, only warm light from the lamps above and the shops at both sides. */
+/** Under a roof there is no sky, only light from the hall itself. */
 const HALL_LIGHT = /* glsl */ `
   float upward = inverseTransformDirection(normal, viewMatrix).y;
-  reflectedLight.indirectDiffuse = vec3(1.0, 0.74, 0.48) * (0.6 + 0.3 * upward) * material.diffuseContribution;
-  reflectedLight.indirectSpecular = vec3(1.0, 0.72, 0.45) * dot(reflectedLight.indirectSpecular, vec3(0.5));
+  reflectedLight.indirectDiffuse = uRoofGlow.rgb * (0.6 + uRoofGlow.w * upward) * material.diffuseContribution;
+  reflectedLight.indirectSpecular = uRoofGlow.rgb * dot(reflectedLight.indirectSpecular, vec3(0.5));
 `
 
+/** Steel plates that are each a shade lighter or darker than the next, with rust running down over them. */
+const RUST = /* glsl */ `
+  float rust = smoothstep(0.44, 0.74, texture2D(uNoise, flatUv * vec2(0.11, 0.017)).a * 0.55 + texture2D(uNoise, flatUv * 0.043 + 0.31).a * 0.55) * step(vFinish.z, 0.01);
+  vec2 plate = flatUv / vec2(3.1, 2.3);
+  plate.x += mod(floor(plate.y), 2.0) * 0.5;
+  tone *= mix(1.0, 0.82 + 0.36 * fract(sin(dot(floor(plate), vec2(12.9898, 78.233))) * 43758.5453), step(0.05, vFinish.y));
+  tone = mix(tone, vec3(0.23, 0.085, 0.035), rust * 0.62);
+`
+
+export interface StructureOptions {
+  /** Under a roof, where there is no sky to light it. */
+  indoors?: boolean
+  rusty?: boolean
+}
+
 /** Concrete, steel and signs: static things beside the road, with real-world sized texture. */
-export function createStructureMaterial(colors: readonly string[], concrete: THREE.Texture, indoors = false): PaintMaterial {
+export function createStructureMaterial(colors: readonly string[], concrete: THREE.Texture, { indoors = false, rusty = false }: StructureOptions = {}): PaintMaterial {
   const material = createPaintMaterial(colors)
   const base = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
@@ -253,10 +268,13 @@ export function createStructureMaterial(colors: readonly string[], concrete: THR
         vec4 stone = texture2D(uConcrete, flatUv * 0.16);
         float stoneness = (1.0 - vFinish.y) * step(vFinish.z, 0.01);
         wear += (stone.a - 0.55) * 1.1 * stoneness;
-        diffuseColor.rgb = vPaint *`)
+        vec3 tone = vPaint;
+        ${rusty ? RUST : ''}
+        diffuseColor.rgb = tone *`)
+    if (rusty) shader.fragmentShader = shader.fragmentShader.replace('float metalnessFactor = vFinish.y;', 'roughnessFactor += rust * 0.3;\nfloat metalnessFactor = vFinish.y * (1.0 - rust);')
     if (indoors) shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', HALL_LIGHT)
   }
-  material.customProgramCacheKey = () => (indoors ? 'hall' : 'structure')
+  material.customProgramCacheKey = () => ['structure', indoors, rusty].join()
   return material
 }
 

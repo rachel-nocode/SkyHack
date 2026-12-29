@@ -113,7 +113,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
           return on;
         }
 
-        /** The three long lamps under that roof, mirrored in the road, and the warm light they give. */
+        /** The three long lamps under that roof, mirrored in the road, and the light that fills the hall. */
         vec3 hallLights(vec3 toEye, vec3 albedo) {
           vec3 bounce = reflect(-toEye, normalize(vec3(roadTilt.x, 10.0, roadTilt.y)));
           float t = 27.9 / max(bounce.y, 0.02);
@@ -122,7 +122,7 @@ function deckMaterial(textures: BakedTextures): THREE.Material {
           vec3 miss = (vec3(-7.5, 0.0, 7.5) - at.x) / blur;
           vec3 lamps = exp(-miss * miss);
           float mirror = mix(0.05, 0.5, pow(1.0 - clamp(toEye.y, 0.0, 1.0), 3.0));
-          return vec3(1.0, 0.86, 0.66) * (lamps.x + lamps.y + lamps.z) * roofed(at.y) * mirror * 1.6 / blur + albedo * vec3(1.0, 0.74, 0.48) * 0.85;
+          return mix(uRoofGlow.rgb, vec3(1.0), 0.4) * (lamps.x + lamps.y + lamps.z) * roofed(at.y) * mirror * 1.6 / blur + albedo * uRoofGlow.rgb * 0.85;
         }
 
         /** Lamps and light strips, worked out in road space so every pool of light is drawn, near or far. */

@@ -1,5 +1,5 @@
 import { SKYLINE } from '../../sim/courses'
-import { ATRIUM_LAMPS, buildAtrium } from './atrium'
+import { ATRIUM_LIGHT, buildAtrium } from './atrium'
 import { COOL_LAMP, WARM_LAMP } from './paint'
 import { finishLine } from './road'
 import type { Scenery } from './scenery'
@@ -16,7 +16,7 @@ export const skyline: Scenery = {
     cablePaint: [WARM_LAMP, COOL_LAMP],
     strips: { day: [1, 0.46, 0.14], storm: [1, 0.62, 0.2], dark: [0.1, 0.66, 1], late: [1, 0.14, 0.4], turn: [3700, 4300] },
   },
-  hall: ATRIUM_LAMPS,
+  hall: ATRIUM_LIGHT,
   // Open views at sunset, a forest of glass around the atrium, bright canyons at night.
   city: {
     seed: 20260,

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Art } from './art'
-import { air } from './atmosphere'
+import { air, FURTHEST } from './atmosphere'
 import { createFilm, develop, hide, type Photo } from './photo'
 import { Post } from './post'
 import type { Quality } from './quality'
@@ -12,7 +12,7 @@ const REHEARSAL = 64
 /** The renderer, the camera and the world, ready to draw one frame at a time. */
 export class Stage {
   readonly renderer: THREE.WebGLRenderer
-  readonly camera = new THREE.PerspectiveCamera(65, 1, 0.12, 4200)
+  readonly camera = new THREE.PerspectiveCamera(65, 1, 0.12, FURTHEST)
   readonly post: Post
   readonly world: World
   private readonly quality: Quality
@@ -63,6 +63,11 @@ export class Stage {
 
   render(): void {
     this.renderer.info.reset()
+    // What is lost in the haze does not have to be drawn.
+    if (this.camera.far !== air.uSight.value) {
+      this.camera.far = air.uSight.value
+      this.camera.updateProjectionMatrix()
+    }
     this.shoot(this.camera, null)
   }
 

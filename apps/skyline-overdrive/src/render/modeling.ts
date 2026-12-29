@@ -92,6 +92,11 @@ export class Modeler {
     return this.at(new THREE.Matrix4().makeTranslation(x, y, z), draw)
   }
 
+  /** Where a point of the space being drawn in ends up in the finished model. */
+  spot(x: number, y: number, z: number): THREE.Vector3 {
+    return v(x, y, z).applyMatrix4(this.matrix)
+  }
+
   /** Position plus rotation in radians (X, then Y, then Z). */
   place(position: [number, number, number], rotation: [number, number, number], draw: () => void): this {
     const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rotation))

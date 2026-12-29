@@ -16,12 +16,17 @@ export interface RoadLights {
   strips: { day: Tone; storm: Tone; dark: Tone; late: Tone; turn: readonly [from: number, to: number] }
 }
 
-/** Lamps in a row under the roof of a hall, close enough to light the riders. */
-export interface HallLamps {
+/** How a hall is lit: lamps in a row, close enough to light the riders, and light from all around. */
+export interface HallLight {
   gap: number
   height: number
+  /** Metres from the middle of the road. The lamps hang left and right in turn. */
+  aside: number
   power: number
   tone: Tone
+  /** What fills the whole hall. `lift` is how much more of it comes from above than from below. */
+  glow: Tone
+  lift: number
 }
 
 /**
@@ -31,7 +36,7 @@ export interface HallLamps {
 export interface Scenery {
   moods: readonly MoodStop[]
   lights: RoadLights
-  hall?: HallLamps
+  hall?: HallLight
   city: CityPlan
   airships: readonly AirshipRoute[]
   /** Puts up everything that only this road has. */

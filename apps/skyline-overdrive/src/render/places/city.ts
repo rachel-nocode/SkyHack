@@ -4,6 +4,7 @@ import { Rng } from '../../sim/rng'
 import { createFrame, type Track } from '../../sim/track'
 import { CLOUD_TOP } from '../atmosphere'
 import { Modeler } from '../modeling'
+import { roadPoint } from '../ribbon'
 import { BASE, WallBuilder, type Facade } from './facade'
 import { CONCRETE, COOL_LAMP, DARK_STEEL, RED, STEEL, WARM_LAMP } from './paint'
 import type { Site } from './site'
@@ -18,8 +19,25 @@ export interface District {
   high: number
 }
 
+/** Draws one kind of city, on every plot it is given. */
+export interface Architect {
+  /** What the walls and everything on them are made of. */
+  walls: 'facade' | 'millWalls'
+  paint: 'structure' | 'mill'
+  raise: (walls: WallBuilder, props: Modeler, plan: TowerPlan, rng: Rng, site: Site) => void
+}
+
+/** A circle that stays empty because something special stands there. */
+export interface Reserved {
+  s: number
+  x: number
+  radius: number
+}
+
 export interface CityPlan {
   seed: number
+  architect?: Architect
+  reserved?: readonly Reserved[]
   districts: readonly District[]
   /** Metres from the road to the nearest tower, and how much further back the rest go. */
   setback: number
@@ -34,7 +52,7 @@ interface Plot {
   radius: number
 }
 
-interface TowerPlan extends Plot {
+export interface TowerPlan extends Plot {
   turn: number
   width: number
   depth: number
@@ -44,7 +62,8 @@ interface TowerPlan extends Plot {
   tint: number
 }
 
-function outline(plan: TowerPlan, sides: number, square: number, scale: number, twist: number, y: number): THREE.Vector3[] {
+/** The footprint of a building at one height. */
+export function outline(plan: TowerPlan, sides: number, square: number, scale: number, twist: number, y: number): THREE.Vector3[] {
   const angle = plan.turn + twist
   const c = Math.cos(angle)
   const k = Math.sin(angle)
@@ -121,16 +140,22 @@ function raise(walls: WallBuilder, props: Modeler, plan: TowerPlan, rng: Rng): v
   crown(props, { ...plan, turn: plan.turn + twist, width: plan.width * 0.86, depth: plan.depth * 0.86 }, plan.top, scaleAt(1), rng)
 }
 
+/** Towers of glass. */
+const GLASS: Architect = { walls: 'facade', paint: 'structure', raise }
+
 const SECTOR = 520
 
 /** The hall stands alone, with this much open sky before and after it. */
 const HALL_CLEARING = 130
 
-export function buildCity(site: Site, { seed, districts, setback, depth: reach, far }: CityPlan): void {
-  const { track, surfaces: { structure, facade }, quality: { cityDensity: density } } = site
+export function buildCity(site: Site, { seed, architect = GLASS, reserved = [], districts, setback, depth: reach, far }: CityPlan): void {
+  const { track, surfaces, quality: { cityDensity: density } } = site
   const rng = new Rng(seed)
   const roadPoints = sampleRoad(track)
-  const plots: Plot[] = []
+  const plots: Plot[] = reserved.map(({ s, x, radius }) => {
+    const spot = roadPoint(s, x, 0)
+    return { x: spot.x, z: spot.z, radius }
+  })
   const sectors = new Map<string, { walls: WallBuilder; props: Modeler }>()
 
   const clearOfRoad = (x: number, z: number, room: number) =>
@@ -152,10 +177,10 @@ export function buildCity(site: Site, { seed, districts, setback, depth: reach, 
     const key = `${Math.floor(x / SECTOR)}:${Math.floor(z / SECTOR)}`
     let sector = sectors.get(key)
     if (!sector) {
-      sector = { walls: new WallBuilder(), props: new Modeler() }
+      sector = { walls: new WallBuilder(), props: new Modeler(0.7) }
       sectors.set(key, sector)
     }
-    raise(sector.walls, sector.props, plan, rng)
+    architect.raise(sector.walls, sector.props, plan, rng, site)
   }
 
   const frame = createFrame()
@@ -177,8 +202,8 @@ export function buildCity(site: Site, { seed, districts, setback, depth: reach, 
     build(position.x + Math.cos(angle) * distance, position.z + Math.sin(angle) * distance, 0, false, rng.range(far.low, far.high))
   }
   for (const { walls, props } of sectors.values()) {
-    site.add(walls.build(), facade)
-    site.add(props.build(), structure)
+    site.add(walls.build(), surfaces[architect.walls])
+    site.add(props.build(), surfaces[architect.paint])
   }
 }
 

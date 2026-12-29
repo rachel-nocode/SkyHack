@@ -5,7 +5,7 @@ import { ROAD_HALF_WIDTH, type Span } from '../../sim/track'
 import type { Modeler } from '../modeling'
 import { roadMatrix, roadPoint, sweep, type SweepPart } from '../ribbon'
 import { SHOPS, WallBuilder } from './facade'
-import type { HallLamps } from './scenery'
+import type { HallLight } from './scenery'
 import type { Site } from './site'
 
 /** The tower the road drives straight through: a tall hall of shops, with ribs of light, balconies and palms. */
@@ -27,8 +27,8 @@ const SHOP_FLOOR = -1
 const STOREY = 5.2
 const STOREYS = [1, 2, 3, 4].map((n) => SHOP_FLOOR + n * STOREY)
 const HALF_WIDTH = 50
-/** Rings of light hang over the road. */
-export const ATRIUM_LAMPS: HallLamps = { gap: 20, height: 15.5, power: 420, tone: [1, 0.82, 0.6] }
+/** Rings of light hang over the road, and shops shine from both sides. */
+export const ATRIUM_LIGHT: HallLight = { gap: 20, height: 15.5, aside: 0, power: 420, tone: [1, 0.82, 0.6], glow: [1, 0.74, 0.48], lift: 0.3 }
 const TOP = 165
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
@@ -76,8 +76,8 @@ function interior(m: Modeler, { from, to }: Span): void {
   for (let d = 2.5; d < length; d += 2.5) m.at(roadMatrix(from + d, 0, CEILING + 2.75), () => m.box(23, 0.35, 0.22))
   for (let d = 10; d < length; d += 10) {
     m.at(roadMatrix(from + d, 0, 0), () => {
-      if (d % ATRIUM_LAMPS.gap === 0) {
-        const ring = Array.from({ length: 33 }, (_, i) => v(Math.cos((i / 32) * TAU) * 5.4, ATRIUM_LAMPS.height, Math.sin((i / 32) * TAU) * 5.4))
+      if (d % ATRIUM_LIGHT.gap === 0) {
+        const ring = Array.from({ length: 33 }, (_, i) => v(Math.cos((i / 32) * TAU) * 5.4, ATRIUM_LIGHT.height, Math.sin((i / 32) * TAU) * 5.4))
         m.paint(BRIGHT, 0.4, 0, 3).tube(ring, 0.12, 6, false)
         m.paint(BRASS, 0.3, 0.9)
         for (const [x, z] of [[5.4, 0], [-5.4, 0], [0, 5.4], [0, -5.4]]) m.rod([x, 15.6, z], [0, CEILING + 2.8, 0], 0.025, 4)

@@ -3,7 +3,11 @@ import type { Span, Track } from '../../sim/track'
 import { Modeler } from '../modeling'
 import type { Quality } from '../quality'
 import { RoadCopies, type Placement } from '../ribbon'
+import { Plumes } from './fumes'
+import { Halos } from './halos'
+import { Molten } from './molten'
 import { SignFaces } from './signs'
+import { SparkShowers } from './spark-showers'
 import type { Surfaces } from './surfaces'
 
 export interface Shadows {
@@ -22,6 +26,11 @@ export class Site {
   readonly surfaces: Surfaces
   readonly quality: Quality
   readonly signs: SignFaces
+  readonly smoke = new Plumes()
+  readonly fire = new Plumes()
+  readonly halos = new Halos()
+  readonly molten = new Molten()
+  readonly sparks = new SparkShowers()
   private readonly geometries = new Set<THREE.BufferGeometry>()
   private readonly updates: Array<(s: number) => void> = []
 
@@ -64,6 +73,21 @@ export class Site {
     const m = new Modeler()
     draw(m)
     this.add(m.build(), material, { cast, receive })
+  }
+
+  /** Puts up what was collected along the way: signs, smoke, fire, glow, molten metal and sparks. Comes last. */
+  finish(): void {
+    const { signs, smoke, fire, halos, molten, sparks, surfaces } = this
+    this.add(signs.build(), surfaces.sign, { receive: true })
+    if (molten.count > 0) this.add(molten.build(), surfaces.molten)
+    // The furthest back comes first, so whatever is nearer goes over it.
+    const floating = [[smoke, surfaces.smoke], [halos, surfaces.halo], [fire, surfaces.fire], [sparks, surfaces.spark]] as const
+    floating.forEach(([cards, material], i) => {
+      if (cards.count === 0) return
+      const mesh = this.add(cards.build(), material)
+      mesh.frustumCulled = false
+      mesh.renderOrder = 8 + i
+    })
   }
 
   /** Many copies of one model along the road. */

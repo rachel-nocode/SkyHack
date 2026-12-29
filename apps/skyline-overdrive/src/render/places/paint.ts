@@ -9,3 +9,8 @@ export const RED = 4
 export const WARM_LAMP = 5
 export const WHITE = 6
 export const COOL_LAMP = 7
+
+/** What a steel mill is painted with, under all the rust. */
+export const MILL_COLORS = ['#8d6148', '#5d5552', '#a3968a', '#eba52f', '#a04630', '#ffcb8c', '#ff6a1c', '#ff3a26'] as const
+
+export const MILL = { rust: 0, iron: 1, soot: 2, hazard: 3, oxide: 4, lamp: 5, hot: 6, warning: 7 } as const

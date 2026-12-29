@@ -159,6 +159,7 @@ export const SIGNS = {
   tollDawn: { size: [1800, 220], paint: tollgate('FIRST LIGHT') },
   hospital: { size: [1800, 220], paint: nameplate('FIRST LIGHT HOSPITAL') },
   atriumName: { size: [900, 120], paint: nameplate('THE ATRIUM') },
+  foundryName: { size: [1100, 120], paint: nameplate('THE FOUNDRY') },
   boardGravity: { size: [668, 254], paint: board(['#0f4c5c', '#1b9aaa'], 'GRAVITY', 'INSURANCE. We cover falls over 1,000 ft') },
   boardTow: { size: [668, 254], paint: board(['#ffb703', '#fb5607'], 'MOTH & SONS', 'Towing. Salvage. No questions.', INK) },
   boardHotel: { size: [668, 254], paint: board(['#3d1e6d', '#d6336c'], 'SLEEP HIGH', 'Hotel rooms from floor 90 up') },
