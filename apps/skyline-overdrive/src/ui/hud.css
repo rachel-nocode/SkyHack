@@ -57,7 +57,7 @@
   gap: 0.05em;
   font: italic 800 clamp(64px, 15.5vmin, 150px) / 0.74 var(--font);
   letter-spacing: -0.03em;
-  transform-origin: 0 100%;
+  transform-origin: 0 0;
 }
 
 .place strong {

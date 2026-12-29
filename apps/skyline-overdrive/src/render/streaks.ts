@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { air, AIR_FUNCTIONS, AIR_UNIFORMS } from './atmosphere'
 
 const VERTEX = /* glsl */ `
+uniform float uPixel;
 attribute vec4 aSeed;
 uniform vec3 uFall;
 uniform vec3 uTravel;
@@ -22,7 +23,7 @@ void main() {
   vec3 trail = (uFall - uTravel) * uShutter * (0.7 + aSeed.w * 0.6);
   float dist = length(near);
   vec3 across = normalize(cross(trail, -near) + vec3(1e-5));
-  float width = max(uThick, dist * 0.0012);
+  float width = max(uThick, dist * uPixel * 3.0);
   world += trail * position.y + across * position.x * width;
   vWorld = world;
   vUv = position.xy * 2.0;
@@ -40,8 +41,7 @@ varying vec2 vUv;
 varying float vFade;
 varying vec3 vWorld;
 void main() {
-  // Edge samples can fall outside a very thin line, so never let this go below zero.
-  float line = max(0.0, 1.0 - vUv.x * vUv.x) * smoothstep(1.0, 0.3, abs(vUv.y));
+  float line = exp(-vUv.x * vUv.x * 5.0) * smoothstep(1.0, 0.3, abs(vUv.y));
   float shine = 1.0;
   for (int i = 0; i < 4; i++) {
     vec3 toLamp = uLamps[i].xyz - vWorld;

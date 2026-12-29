@@ -45,6 +45,7 @@ const STRIDE = 20
 const NO_ROAD = 1000
 
 const VERTEX = /* glsl */ `
+uniform float uPixel;
 attribute vec4 aPlace;
 attribute vec4 aMotion;
 attribute vec4 aTone;
@@ -79,8 +80,8 @@ void main() {
     along = up * cos(turn) + right * sin(turn);
     across = right * cos(turn) - up * sin(turn);
   }
-  // Thin things never get thinner than a pixel or so. They fade instead.
-  float width = max(aPlace.w, dist * 0.0032);
+  // Thin things stay a few pixels wide. They fade instead.
+  float width = max(aPlace.w, dist * uPixel * 3.5);
   vTone.rgb *= mix(1.0, aPlace.w / width, step(0.0001, stretch));
   if (vKind == 4) along *= cos(aAge.x * 19.0 + aAge.y * 6.0);
   vec3 world = aPlace.xyz + along * position.y * reach + across * position.x * width;
@@ -151,7 +152,7 @@ void main() {
 
 const frame = createFrame()
 
-/** Particles that share one way of blending, drawn in one go. */
+/** Particles drawn in one go. `sharp` ones never streak, not even at their soft edges, or thin sparks break up into dots. */
 class Pool {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>
   private readonly data: Float32Array
@@ -163,7 +164,7 @@ class Pool {
   private readonly tone: THREE.InstancedBufferAttribute
   private readonly age: THREE.InstancedBufferAttribute
 
-  constructor(capacity: number) {
+  constructor(capacity: number, sharp: boolean) {
     this.capacity = capacity
     this.data = new Float32Array(capacity * STRIDE)
     const geometry = new THREE.InstancedBufferGeometry()
@@ -181,7 +182,8 @@ class Pool {
     const material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: air, transparent: true, depthWrite: false, toneMapped: false,
       side: THREE.DoubleSide, blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+      blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendEquationAlpha: THREE.ReverseSubtractEquation, blendSrcAlpha: sharp ? THREE.OneFactor : THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     })
     this.mesh = new THREE.Mesh(geometry, material)
     this.mesh.frustumCulled = false
@@ -281,8 +283,8 @@ export class Particles {
   private readonly soft: Pool
 
   constructor(capacity: number) {
-    this.crisp = new Pool(Math.round(capacity * 0.7))
-    this.soft = new Pool(Math.round(capacity * 0.3))
+    this.crisp = new Pool(Math.round(capacity * 0.7), true)
+    this.soft = new Pool(Math.round(capacity * 0.3), false)
     this.group.add(this.soft.mesh, this.crisp.mesh)
   }
 

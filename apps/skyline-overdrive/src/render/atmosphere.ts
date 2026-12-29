@@ -97,6 +97,8 @@ export const air = {
   uBeamDir: { value: new THREE.Vector3(0, 0, -1) },
   /** 1 while the player is under the roof of the hall. */
   uRoof: { value: 0 },
+  /** How wide one pixel is, one metre from the camera. Lines thinner than about three pixels break up into dots. */
+  uPixel: { value: 0.003 },
 }
 
 export const AIR_UNIFORMS = /* glsl */ `
@@ -123,6 +125,7 @@ uniform vec3 uLampTone;
 uniform vec4 uBeam;
 uniform vec3 uBeamDir;
 uniform float uRoof;
+uniform float uPixel;
 #define LAMP_COLOR ${vec3(LAMP_TONES.street)}
 #define CABLE_COLOR ${vec3(LAMP_TONES.cables)}
 #define CLOUD_TOP ${CLOUD_TOP.toFixed(1)}

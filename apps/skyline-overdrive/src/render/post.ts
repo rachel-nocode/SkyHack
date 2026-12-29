@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { HELD_SHARP } from './atmosphere'
+import { air, HELD_SHARP } from './atmosphere'
 import { FullscreenPass, screenMaterial } from './bake'
 import type { Quality } from './quality'
 
@@ -355,6 +355,7 @@ export class Post {
 
   /** Draws to the screen, or to `target` for a photo. */
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, clock: number, target: THREE.WebGLRenderTarget | null = null): void {
+    air.uPixel.value = 2 / (camera.projectionMatrix.elements[5] * this.scene.height)
     renderer.setRenderTarget(this.scene)
     renderer.clear()
     renderer.render(scene, camera)
