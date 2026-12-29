@@ -5,7 +5,7 @@ import type { WeaponId } from '../sim/moves'
 import { PLAYER_ID, type Race, type RaceInput } from '../sim/race'
 import { createRider, isWindingUp, type Rider, type Side } from '../sim/rider'
 import { ROAD_HALF_WIDTH, TRACK_LENGTH } from '../sim/track'
-import { air } from './atmosphere'
+import { air, darkness } from './atmosphere'
 import { EXHAUSTS, LAMP } from './bike-model'
 import { CAST } from './cast'
 import { ChaseCamera, type Scene } from './chase-camera'
@@ -382,7 +382,7 @@ export class Show {
     const { glow } = this
     const { s, x, h } = rider
     const near = clamp01(1 - h / 3)
-    const dark = Math.max(air.uNight.value, air.uStorm.value * 0.8)
+    const dark = darkness(0.8)
     glow.shade(s, x + racer.lean * 0.12, 0.8, 2.3, 0.72 * near * near)
     if (h > 2.4) return
     glow.light('beam', s + 9.5, x, 7, 18, HEADLIGHT, (0.04 + dark * 0.3) * near)
@@ -393,7 +393,7 @@ export class Show {
   /** The player's headlight lights up whatever is ahead: rivals, trucks, signs. */
   private aimHeadlight(): void {
     const { matrix, crashed } = this.player
-    const dark = Math.max(air.uNight.value, air.uStorm.value * 0.8)
+    const dark = darkness(0.8)
     POINT.copy(LAMP).applyMatrix4(matrix)
     air.uBeam.value.set(POINT.x, POINT.y, POINT.z, crashed ? 0 : dark * 1100)
     air.uBeamDir.value.set(0, -0.03, -1).transformDirection(matrix)
@@ -406,7 +406,7 @@ export class Show {
   }
 
   private drawTrail(trail: TailTrail, boost: number): void {
-    const dark = Math.max(air.uNight.value, air.uStorm.value * 0.6)
+    const dark = darkness(0.6)
     TONE.copy(TAIL_RED).lerp(BOOST_TRAIL, boost)
     // By day a tail lamp is too weak to leave a trail, unless the nitro is burning.
     const power = (dark * 0.5 + boost * 0.6) * (1 - 0.8 * this.watching)

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Vehicle, VehicleKind } from '../sim/traffic'
-import { air } from './atmosphere'
+import { air, darkness } from './atmosphere'
 import { createPaintMaterial } from './materials'
 import { roadMatrix } from './ribbon'
 import type { RoadGlow } from './road-glow'
@@ -40,7 +40,7 @@ export class TrafficView {
   }
 
   update(vehicles: readonly Vehicle[], glow: RoadGlow, time: number): void {
-    const dark = Math.max(air.uNight.value, air.uStorm.value)
+    const dark = darkness()
     this.material.paint.uShine.value = 0.7 + dark * 0.5
     for (const kind of KINDS) this.fleets[kind].mesh.count = 0
     for (const vehicle of vehicles) {

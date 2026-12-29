@@ -101,6 +101,9 @@ export const air = {
   uPixel: { value: 0.003 },
 }
 
+/** How much artificial light matters, from 0 in the sun to 1 at night. `storm` is how dark a storm counts as. */
+export const darkness = (storm = 1) => Math.max(air.uNight.value, air.uStorm.value * storm)
+
 export const AIR_UNIFORMS = /* glsl */ `
 uniform float uTime;
 uniform vec3 uKeyDir;

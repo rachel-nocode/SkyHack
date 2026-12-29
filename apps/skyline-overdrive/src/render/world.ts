@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { clamp01, smoothstep } from '../sim/math'
 import { TUNNEL } from '../sim/track'
-import { air, CLOUD_TOP, keyDirection, LAMP_TONES, MOODS, moodAt, setMood, type LightState, type MoodId } from './atmosphere'
+import { air, CLOUD_TOP, darkness, keyDirection, LAMP_TONES, MOODS, moodAt, setMood, type LightState, type MoodId } from './atmosphere'
 import { bakeTextures, type BakedTextures } from './bake'
 import { createAirships, type Airships } from './airships'
 import { createAtrium, RING_GAP, RING_HEIGHT, type Atrium } from './atrium'
@@ -101,15 +101,15 @@ export class World {
     this.airships.update()
     this.placeLamps(s)
     // Street lights and signs come up as the daylight goes.
-    this.structure.paint.uShine.value = 0.45 + Math.max(air.uNight.value, air.uStorm.value) * 0.75
+    this.structure.paint.uShine.value = 0.45 + darkness() * 0.75
   }
 
   /** Hands the four lamps around the player to every material, fading each in and out with distance. */
   private placeLamps(s: number): void {
-    const { uLamps, uLampTone, uRoof, uNight, uStorm } = air
+    const { uLamps, uLampTone, uRoof } = air
     const roof = within(TUNNEL, s, 6)
     const bridge = within(NIGHT_BRIDGE, s, 20)
-    const dark = Math.max(uNight.value, uStorm.value)
+    const dark = darkness()
     uRoof.value = roof
     uLampTone.value.copy(LAMP_TONES.street).lerp(LAMP_TONES.cables, bridge).lerp(LAMP_TONES.hall, roof)
     const place = (lamp: THREE.Vector4, at: number, x: number, h: number, gap: number, power: number) => {

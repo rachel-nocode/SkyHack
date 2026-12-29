@@ -204,7 +204,7 @@ export function createPaintMaterial(colors: readonly string[], options: PaintOpt
 
 /** Soft light from the camera's side, and a bright edge where the sun or moon wraps around from behind. */
 const FILL = /* glsl */ `
-  float squareOn = max(dot(normal, normalize(vViewPosition)), 0.0);
+  float squareOn = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
   totalEmissiveRadiance += diffuseColor.rgb * (uHorizon * 0.75 + 0.12 + uNight * 0.1) * vFinish.w * FILL * pow(squareOn, 1.5);
   float wrapped = clamp(dot(inverseTransformDirection(normal, viewMatrix), uKeyDir) * 0.6 + 0.4, 0.0, 1.0) * (1.0 - uRoof);
   float rim = pow(1.0 - squareOn, 3.0);
