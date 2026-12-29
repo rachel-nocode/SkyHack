@@ -132,6 +132,11 @@ export class ChaseCamera {
       goal.look.x = spot.x
       goal.look.h = spot.h + lookHeight
     }
+    /** An orbit that starts or ends behind the bike. From there it looks up the road, and from anywhere else at the bike, which would slip out of a tall screen otherwise. */
+    const swing = (angle: number, radius: number, height: number, lookHeight: number) => {
+      orbit(angle, radius + portrait, height, lookHeight)
+      goal.look.s += (1 - smoothstep(0.02, 0.45, Math.abs(angle))) * 8
+    }
     switch (this.mode) {
       case 'chase': {
         const bend = curvatureAt(spot.s + 20)
@@ -149,10 +154,7 @@ export class ChaseCamera {
       case 'grid': {
         // Sweeps from the front of the bike round to the riding position, landing on "go".
         const t = smoothstep(0.35, 2.9, this.modeTime)
-        const angle = lerp(-2.62, 0, t)
-        orbit(angle, lerp(3.3, 3.6, t) + portrait, lerp(0.75, 1.84, t), lerp(1.02, 1.15, t))
-        // Only looks up the road once the bike is in front of it, so the bike never slips out of a tall screen.
-        goal.look.s += (1 - smoothstep(0.02, 0.45, -angle)) * 8
+        swing(lerp(-2.62, 0, t), lerp(3.3, 3.6, t), lerp(0.75, 1.84, t), lerp(1.02, 1.15, t))
         goal.fov = lerp(46, 60, t)
         break
       }
@@ -160,10 +162,13 @@ export class ChaseCamera {
         orbit(0.55 + this.modeTime * 0.42, 6.2 + portrait * 1.5, 2.3, 0.35)
         goal.fov = 62
         break
-      case 'finish':
-        orbit(2.5 + this.modeTime * 0.32, 4.4 + portrait * 1.6, 1.15 + Math.sin(this.modeTime * 0.5) * 0.3, 1.2)
-        goal.fov = 56
+      case 'finish': {
+        // Swings round from the riding position to the rider's face while time runs slow, then keeps circling.
+        const t = smoothstep(0, 1.5, this.modeTime)
+        swing(t * 2.5 + this.modeTime * 0.32, lerp(3.8, 4.4 + portrait * 0.6, t), lerp(1.84, 1.15 + Math.sin(this.modeTime * 0.5) * 0.3, t), 1.2)
+        goal.fov = lerp(60, 56, t)
         break
+      }
       case 'side':
         orbit(1.32 + Math.sin(this.modeTime * 0.7) * 0.22, 5 + portrait * 1.8, 1.15, 0.95)
         goal.fov = 58
@@ -210,7 +215,8 @@ export class ChaseCamera {
       view.eye.s += moved
       view.look.s += moved
     }
-    const settle = this.mode === 'chase' ? 7.5 : 3.6
+    // The finish starts from the riding position by itself, so it needs no extra smoothing.
+    const settle = this.mode === 'chase' || this.mode === 'finish' ? 7.5 : 3.6
     view.eye.s = damp(view.eye.s, goal.eye.s, settle, dt)
     view.look.s = damp(view.look.s, goal.look.s, settle, dt)
     view.eye.x = damp(view.eye.x, goal.eye.x, settle, dt)

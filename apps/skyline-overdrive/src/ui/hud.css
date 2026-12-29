@@ -17,11 +17,20 @@
   }
 }
 
-/* A takedown gets the screen to itself. The thumb buttons stay in sight, because they still work. */
-.hud > * {
+.hud > *,
+.armour,
+.speed {
   transition: opacity 0.25s;
 }
 
+/* Past the finish line there is nothing left to steer, so the winner gets the space. */
+.hud[data-over] :is(.armour, .speed, .touch) {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.25s, visibility 0s 0.25s;
+}
+
+/* A takedown gets the screen to itself. The thumb buttons stay in sight, because they still work. */
 .hud[data-watching] > :not(.callouts) {
   opacity: 0;
 }

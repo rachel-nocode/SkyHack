@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { clamp, clamp01, damp, lerp } from '../sim/math'
+import { clamp, clamp01, damp, lerp, smoothstep } from '../sim/math'
 import type { RaceEvent } from '../sim/events'
 import type { WeaponId } from '../sim/moves'
 import { PLAYER_ID, type Race, type RaceInput } from '../sim/race'
@@ -89,6 +89,8 @@ export class Show {
   private rush = 0
   /** 1 while a takedown has the stage, and everything that could get in its way steps aside. */
   private watching = 0
+  /** Seconds of race time since the player finished on the podium. */
+  private celebrating = 0
   private untilFirework = 0
 
   constructor(stage: Stage, quality: Quality, sculptures: Sculptures, race: Race) {
@@ -315,6 +317,7 @@ export class Show {
     const raceDt = dt * race.pace
     this.time += raceDt
     this.watching = damp(this.watching, race.takedown ? 1 : 0, 9, dt)
+    this.celebrating = race.phase === 'finished' && race.place <= 3 ? this.celebrating + raceDt : 0
     const { player } = race
     this.glow.begin()
     this.flames.begin()
@@ -324,7 +327,7 @@ export class Show {
     this.traffic.update(race.traffic.vehicles, this.glow, this.time)
     this.props.update(race, player.s, this.time, this.glow, 1 - this.watching)
     this.debris.update(raceDt)
-    if (race.phase === 'finished' && race.place <= 3) this.celebrate(raceDt)
+    if (this.celebrating > 0) this.celebrate(raceDt)
 
     this.moveCamera(race, dt)
     const { spot } = this.player
@@ -367,12 +370,12 @@ export class Show {
     const rival = isPlayer ? null : race.rivals[rider.id - 1]
     const near = Math.abs(rider.s - race.player.s) < 9
     const guarding = rival !== null && rival.profile.guards && rival.state === 'ride' && near && !isWindingUp(rival) && rival.attack === null
-    const won = race.phase === 'finished' && isPlayer && race.place <= 3
     return {
       boosting, guarding,
       braking: isPlayer ? input.brake : false,
       steer: isPlayer ? input.steer : clamp(rider.vx / 8, -1, 1),
-      cheer: won ? clamp01(race.player.stateTime) : 0,
+      // Rises out of the saddle and lifts the weapon.
+      cheer: isPlayer ? smoothstep(0, 0.6, this.celebrating) : 0,
       time: this.time,
       pace: race.pace,
     }

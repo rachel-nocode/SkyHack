@@ -2,10 +2,9 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { Autopilot } from '../sim/autopilot'
 import { Race } from '../sim/race'
-import type { Rider } from '../sim/rider'
-import { createFrame, frameAt, ROAD_HALF_WIDTH } from '../sim/track'
+import { createFrame, frameAt, ROAD_HALF_WIDTH, TRACK_LENGTH } from '../sim/track'
 import { ChaseCamera } from './chase-camera'
-import { roadPoint } from './ribbon'
+import { roadPoint, type RoadSpot } from './ribbon'
 
 const FRAME = 1 / 60
 const SHAPES = { wide: 16 / 9, tall: 9 / 19 }
@@ -19,7 +18,14 @@ function onRoad(camera: THREE.Camera, s: number) {
 }
 
 /** Where a rider is on screen, from -1 to 1 both ways. */
-const onScreen = (camera: THREE.Camera, { s, x, h }: Rider) => roadPoint(s, x, h + 0.8, point).project(camera)
+const onScreen = (camera: THREE.Camera, { s, x, h }: RoadSpot) => roadPoint(s, x, h + 0.8, point).project(camera)
+
+function expectInPicture(camera: THREE.Camera, spot: RoadSpot): void {
+  const { x, y, z } = onScreen(camera, spot)
+  expect(z).toBeLessThan(1)
+  expect(Math.abs(x)).toBeLessThan(0.9)
+  expect(Math.abs(y)).toBeLessThan(0.9)
+}
 
 /** Plays a race through the camera, and calls `look` for every frame of it. */
 function film(seed: number, aspect: number, look: (race: Race, chase: ChaseCamera, camera: THREE.PerspectiveCamera) => void): void {
@@ -60,16 +66,32 @@ describe.each(Object.entries(SHAPES))('on a %s screen', (_, aspect) => {
       let ending = false
       film(seed, aspect, ({ player, takedown }, _, camera) => {
         const watching = takedown && takedown.age > 0.5 && takedown.left > 0.6
-        const { x, y, z } = onScreen(camera, takedown ? takedown.rival : player)
-        if (watching || (ending && !takedown)) {
-          expect(z).toBeLessThan(1)
-          expect(Math.abs(x)).toBeLessThan(0.9)
-          expect(Math.abs(y)).toBeLessThan(0.9)
-        }
+        if (watching || (ending && !takedown)) expectInPicture(camera, takedown ? takedown.rival : player)
         if (ending && !takedown) filmed += 1
         ending = takedown !== null
       })
     }
     expect(filmed).toBeGreaterThan(10)
+  })
+
+  it('the finish swings round to the rider\'s face, and never loses them on the way', () => {
+    for (const x of [-7, -3, 0, 3, 7]) {
+      const spot = { s: TRACK_LENGTH - 50, x, h: 0 }
+      const speed = 50
+      const camera = new THREE.PerspectiveCamera(60, aspect, 0.1, 5000)
+      const chase = new ChaseCamera(camera)
+      const ride = (seconds: number) => {
+        for (let time = 0; time < seconds; time += FRAME) {
+          spot.s += speed * FRAME
+          chase.update({ subject: { spot, speed, drift: 0, lean: 0, boost: 0 }, fight: { x: 0, power: 0 }, crash: null, vehicles: [] }, FRAME)
+          expectInPicture(camera, spot)
+        }
+      }
+      ride(1)
+      expect(chase.at).toBeLessThan(spot.s - 3)
+      chase.switchTo('finish', false)
+      ride(3.5)
+      expect(chase.at).toBeGreaterThan(spot.s + 3)
+    }
   })
 })

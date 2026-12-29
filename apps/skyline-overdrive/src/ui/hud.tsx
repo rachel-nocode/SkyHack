@@ -23,8 +23,11 @@ const POP: Keyframe[] = [{ transform: 'scale(1.28)' }, { transform: 'scale(0.96)
 export function Hud({ game }: Part) {
   const { device, paused } = useGameState(game)
   const root = useRef<HTMLDivElement>(null)
-  // A takedown gets the screen to itself. Written to an attribute, so React's own class names stay out of the way.
-  useFrame(game, () => root.current?.toggleAttribute('data-watching', game.race.takedown !== null))
+  // Written to attributes, so React's own class names stay out of the way.
+  useFrame(game, () => {
+    root.current?.toggleAttribute('data-watching', game.race.takedown !== null)
+    root.current?.toggleAttribute('data-over', game.race.phase === 'finished')
+  })
   return (
     <div className={`hud hud-${device}${paused ? ' away' : ''}`} ref={root}>
       <Plates game={game} />
