@@ -2,6 +2,14 @@ import type { RaceEvent } from './events'
 import type { Race } from './race'
 import type { Fighter } from './roster'
 
+/** How the bike rides up to the place it was going to, once the ride is over. */
+export interface Arrival {
+  /** Metres a second at the most. */
+  speed: number
+  /** How hard it brakes at the end: metres a second, every second. */
+  brake: number
+}
+
 /**
  * What a ride is about. The race knows how to ride and how to fight.
  * The goal decides who turns up, how hard they press, and when it is over.
@@ -13,6 +21,10 @@ export interface Goal {
   readonly lost: boolean
   /** Everyone who turns up, one wave after the other. */
   readonly lineup: ReadonlyArray<readonly Fighter[]>
+  /** Metres a second when nothing else is going on, if that is not the usual speed. */
+  readonly cruise?: number
+  /** For a ride that ends somewhere worth looking at. */
+  readonly arrival?: Arrival
   /** Puts everyone in place before the ride starts. */
   setUp(race: Race): void
   /** The controls go to the player. */

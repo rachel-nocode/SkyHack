@@ -26,7 +26,7 @@ export interface Scene {
   solids: readonly Solid[]
 }
 
-export type CameraMode = 'chase' | 'grid' | 'gate' | 'wreck' | 'finish' | 'side' | 'front' | 'sky' | 'kerb'
+export type CameraMode = 'chase' | 'grid' | 'gate' | 'wreck' | 'finish' | 'arrive' | 'stroll' | 'side' | 'front' | 'sky' | 'kerb'
 
 /** Shots that sweep from the front of the bike round to the riding position: when they set off and when they land, in seconds. */
 const SWEEPS: Partial<Record<CameraMode, readonly [from: number, to: number]>> = { grid: [0.35, 2.9], gate: [0.35, 1.3] }
@@ -181,6 +181,28 @@ export class ChaseCamera {
         goal.fov = lerp(60, 56, t)
         break
       }
+      case 'arrive': {
+        // Rises to take in the place at the end of the road, and comes down close behind the bike as it rolls in.
+        const ahead = (onScreen.track.course.halls.at(-1)?.from ?? spot.s) - spot.s
+        const up = smoothstep(0, 2.4, this.modeTime) * smoothstep(60, 250, ahead)
+        const close = smoothstep(20, -50, ahead)
+        const back = lerp(lerp(3.9, 2.7, close), 8.6, up) + portrait
+        goal.eye.s = spot.s - back
+        goal.eye.x = spot.x + close * (0.85 + Math.sin(this.modeTime * 0.4) * 0.15)
+        goal.eye.h = spot.h + lerp(lerp(1.84, 1.62, close), 4.3, up)
+        goal.look.s = spot.s + lerp(lerp(9, 6, close), 40, up)
+        goal.look.x = spot.x - close * 0.7
+        goal.look.h = spot.h + lerp(lerp(1.16, 0.95, close), 11.5, up)
+        goal.fov = lerp(lerp(62, 50, close), 74, up)
+        break
+      }
+      case 'stroll':
+        // Close behind, and in no hurry at all.
+        orbit(Math.sin(this.modeTime * 0.22) * 0.42, 3.5 + portrait * 1.2, 1.7, 1.12)
+        goal.look.s += 3
+        goal.roll = lean * 0.12
+        goal.fov = 50
+        break
       case 'side':
         orbit(1.32 + Math.sin(this.modeTime * 0.7) * 0.22, 5 + portrait * 1.8, 1.15, 0.95)
         goal.fov = 58

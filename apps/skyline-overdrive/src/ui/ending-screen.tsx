@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { Game } from '../play/game'
 import { totalOf } from '../play/journey'
-import { ENDING, type Line } from '../play/story'
+import { ENDING, type Page } from '../play/story'
 import { clock } from './format'
-import { useGameState, useMenu } from './hooks'
+import { useFrame, useGameState, useMenu } from './hooks'
 import { MenuList } from './menu-list'
 import { Facts, FinalScore } from './result-parts'
 import { Stops } from './stops'
@@ -11,21 +11,48 @@ import { Telling } from './telling'
 import { useStamp } from './use-stamp'
 import { useTelling } from './use-telling'
 
-/** After the last gate: two short scenes, and then the whole journey added up. */
+/** After the last gate: two short scenes that play by themselves, and then the whole journey added up. */
 export function EndingScreen({ game }: { game: Game }) {
-  const [page, setPage] = useState(0)
-  if (page === ENDING.length) return <Journey game={game} />
-  return <Scene key={page} game={game} lines={ENDING[page]} onDone={() => setPage(page + 1)} />
+  const [scene, setScene] = useState<'arrival' | 'epilogue' | 'journey'>('arrival')
+  if (scene === 'journey') return <Journey game={game} />
+  if (scene === 'epilogue') return <Epilogue game={game} onDone={() => setScene('journey')} />
+  const leave = () => {
+    void game.sixWeeksLater()
+    setScene('epilogue')
+  }
+  return <Arrival game={game} onDone={leave} />
 }
 
-function Scene({ game, lines, onDone }: { game: Game; lines: readonly Line[]; onDone: () => void }) {
-  const { shown, told, hurry } = useTelling(game, lines)
-  const next = told ? onDone : hurry
+/** Nobody says a word until the bike stands at the doors. */
+function Arrival({ game, onDone }: { game: Game; onDone: () => void }) {
+  const [there, setThere] = useState(game.parked)
+  useFrame(game, () => game.parked && setThere(true))
+  return <Scene game={game} page={ENDING.arrival} allowed={there ? undefined : 0} onWait={() => setThere(true)} onDone={onDone} />
+}
+
+/** The first line covers for the road that is being laid behind it. */
+function Epilogue({ game, onDone }: { game: Game; onDone: () => void }) {
+  const { ready } = useGameState(game)
+  return <Scene game={game} page={ENDING.epilogue} allowed={ready ? undefined : 1} onDone={onDone} />
+}
+
+interface SceneProps {
+  game: Game
+  page: Page
+  /** How many lines there is a picture for. All of them, unless it says otherwise. */
+  allowed?: number
+  /** Somebody would rather not wait for the first line. */
+  onWait?: () => void
+  onDone: () => void
+}
+
+function Scene({ game, page, allowed = page.lines.length, onWait, onDone }: SceneProps) {
+  const { shown, hurry } = useTelling(game, page, allowed, onDone)
+  const next = shown === 0 && onWait ? onWait : hurry
   useMenu(game, (key) => key === 'confirm' && next())
   return (
-    <main className="screen scene" onClick={next}>
-      <Telling lines={lines} shown={shown} />
-      <footer><button type="button" className="quiet">Next</button></footer>
+    <main className={shown === 0 ? 'screen scene' : 'screen scene telling-it'} onClick={next}>
+      <Telling lines={page.lines} shown={shown} />
     </main>
   )
 }

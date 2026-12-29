@@ -46,12 +46,12 @@ export function headline(event: RaceEvent, race: Race): Message | null {
       // The first wave has already said where the story is.
       return race.time > 1 ? { title: event.name, tone: 'calm' } : null
     case 'wave': {
-      if (goal.kind === 'race') return null
+      if (goal.kind !== 'delivery') return null
       const { title = goal.area.name, note, foes } = goal.current
       return { title, detail: note, tone: foes.some(({ foe }) => isBoss(foe)) ? 'boss' : 'calm' }
     }
     case 'waveCleared': {
-      if (goal.kind === 'race' || event.number < goal.area.waves.length) return null
+      if (goal.kind !== 'delivery' || event.number < goal.area.waves.length) return null
       return { title: 'Road clear', detail: STORY[goal.area.id].onwards, tone: 'calm', wait: 1400 }
     }
     case 'leaderEnraged':
@@ -66,6 +66,7 @@ export function headline(event: RaceEvent, race: Race): Message | null {
       return { title: `${nameOf(race, event.rider)} is getting away`, tone: 'cool' }
     case 'finish':
       if (goal.kind === 'race') return { title: goal.place === 1 ? 'You own the skyline' : 'Finish', tone: 'calm' }
+      if (goal.kind !== 'delivery') return null
       return goal.won ? { title: 'You made it', detail: STORY[goal.area.id].behind, tone: 'calm' } : { title: 'The battery is flat', tone: 'boss' }
     default:
       return null

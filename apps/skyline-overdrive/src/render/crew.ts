@@ -7,6 +7,7 @@ import type { RideContext } from './actor'
 import type { Art } from './art'
 import { lookOf, PLAYER_LOOK, type Look } from './cast'
 import { MachineAct } from './machine-act'
+import { Passenger } from './passenger'
 import { createGarage, Racer, type Garage } from './racer'
 import { roadPoint, roadSpot, type RoadSpot } from './ribbon'
 import type { Impact } from './tumble'
@@ -48,6 +49,11 @@ export class Crew {
     this.garage = createGarage(art, simple ? 1 : 0)
     this.wardrobe = new Wardrobe(art.rider.canvas, simple ? 512 : 1024)
     this.player = new BikeAct(this.createRacer(PLAYER_LOOK, CLOSE_UP, true))
+  }
+
+  /** Dresses somebody for the back seat. */
+  passenger(look: Look): Passenger {
+    return new Passenger(look, this.garage.rider, this.wardrobe.outfit(look.livery).suit, this.garage.sharpest)
   }
 
   private createRacer(look: Look, sharpness: number, player: boolean): Racer {

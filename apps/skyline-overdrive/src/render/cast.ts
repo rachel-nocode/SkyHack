@@ -21,6 +21,13 @@ export const PLAYER_LOOK: Look = {
   streamers: 1,
 }
 
+/** Whoever is waiting at the end of the road. */
+export const WREN_LOOK: Look = {
+  livery: { number: '', name: 'WREN', pattern: 'fade', paint: '#ff8fb0', accent: '#ffd3df', ink: '#3a2430', suit: '#ece6dd', sponsor: 'GRAVITY' },
+  shape: { crest: 'tail', bulk: 0.9 },
+  streamers: 0,
+}
+
 /** By name. The first seven have a name of their own, the rest are types that turn up in numbers. */
 const MARKS: Record<string, Marks> = {
   Moth: { number: '88', pattern: 'fade', ink: '#2b2520', sponsor: 'MOTH & SONS', shape: { crest: 'antennae', bulk: 0.96 } },

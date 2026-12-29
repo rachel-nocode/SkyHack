@@ -13,6 +13,8 @@ import { MPH, NEUTRAL_INPUT, PLAYER_ID, Race, type RaceInput, type Ride } from '
 import { Attract } from './attract'
 import { BoothLink } from './booth'
 import { Controls, type Device, type MenuKey, type SystemKey } from './controls'
+import { Epilogue } from './epilogue'
+import type { Film } from './film'
 import { FramePacer } from './frame-pacer'
 import { afterLoss, afterWin, isLast, loadJourney, lossesIn, saveJourney, type Journey } from './journey'
 import { Radio } from './radio'
@@ -51,7 +53,7 @@ export interface GameState {
 /** A slow frame never lets the race jump further than this. */
 const LONGEST_STEP = 1 / 18
 /** Seconds from the finish to the menus. */
-const RESULTS_AFTER = { race: 3.6, delivery: 2.8 } as const
+const RESULTS_AFTER = { race: 3.6, delivery: 2.8, outing: Infinity } as const
 /** How long a cover stays up, even if the road is ready sooner, so that its one sentence can be read. */
 const COVER_SECONDS = 1.7
 /** How long the winner has the screen before the reel takes over behind the results. */
@@ -60,6 +62,8 @@ const REEL_AFTER = 13
 const PATIENCE: Partial<Record<Screen, number>> = { results: 45, report: 120, ending: 150 }
 const SHARING_LIMIT = 150
 const BOOTH_EVERY = 0.2
+/** Slower than this, a bike has as good as stopped. */
+const STANDING = 2
 /** How far the picture slides over to make room for the menus: sideways on wide screens, up on tall ones. */
 const MENU_ROOM = { right: 0.17, up: 0.075 }
 /** How loud the world is behind each screen. */
@@ -94,6 +98,8 @@ export class Game {
   state: GameState
 
   private readonly reel = new Attract()
+  /** What plays behind the menus, whenever nobody is riding. */
+  private film: Film = this.reel
   private live = false
   private request = 0
   private last = 0
@@ -169,9 +175,21 @@ export class Game {
     this.sound.music('title')
     // The road behind the start screen is the one that will be asked for next, so that nobody has to wait for it.
     this.change({ ...FRESH, screen: 'title', area: area === null ? null : journey.area })
-    const laid = this.playReel()
+    const laid = this.play(this.reel)
     this.tellBooth()
     await laid
+  }
+
+  /** True once the ride has ended and the bike stands still. */
+  get parked(): boolean {
+    const { phase, player } = this.race
+    return phase === 'finished' && player.v < STANDING
+  }
+
+  /** The last scene of the story, on the road where it all began. */
+  sixWeeksLater(): Promise<void> {
+    this.change({ area: 0 })
+    return this.play(new Epilogue())
   }
 
   setMuted(muted: boolean): void {
@@ -222,7 +240,7 @@ export class Game {
     if (this.state.paused || !this.visible) this.sound.update(this.race, input, 0, dt)
     else {
       if (this.live) this.stepRace(input, dt)
-      else this.stepReel(dt)
+      else this.stepFilm(dt)
       this.frames.emit(dt)
     }
     if (!this.state.paused) this.moveOn(dt)
@@ -252,21 +270,22 @@ export class Game {
     if (this.sinceBooth > BOOTH_EVERY) this.tellBooth()
   }
 
-  private stepReel(dt: number): void {
-    const { reel, show } = this
-    if (reel.over) void this.playReel()
-    const angle = reel.cue(dt)
+  private stepFilm(dt: number): void {
+    const { film, show } = this
+    if (film.over) void this.play(film)
+    const angle = film.cue(dt)
     if (angle) show.camera.switchTo(angle, true)
-    const input = reel.drive(dt)
+    const input = film.drive(dt)
     this.race.step(dt, input)
     for (const event of this.race.drainEvents()) show.handle(event, this.race)
     show.update(this.race, input, dt)
     this.sound.update(this.race, input, 0, dt)
   }
 
-  private async playReel(): Promise<void> {
+  private async play(film: Film): Promise<void> {
     this.live = false
-    await this.lay(this.reel.next(this.state.area))
+    this.film = film
+    await this.lay(film.next(this.state.area))
   }
 
   // --- From one ride to the next --------------------------------------------
@@ -325,7 +344,7 @@ export class Game {
   private wrapUp(): void {
     const { goal } = this.race
     if (goal.kind === 'race') this.toResults(goal.stats)
-    else this.toReport(goal)
+    else if (goal.kind === 'delivery') this.toReport(goal)
   }
 
   private toResults(stats: RaceStats | null): void {
@@ -353,7 +372,7 @@ export class Game {
     if (this.live && race.phase === 'finished') {
       this.sinceFinish += dt
       if (state.screen === 'race' && this.sinceFinish > RESULTS_AFTER[race.goal.kind]) this.wrapUp()
-      if (state.screen === 'results' && this.sinceFinish > REEL_AFTER) void this.playReel()
+      if (state.screen === 'results' && this.sinceFinish > REEL_AFTER) void this.play(this.reel)
     }
     // Nobody is here any more, so get ready for the next person.
     if (this.idle > this.patience) void this.toTitle()
@@ -394,7 +413,7 @@ export class Game {
       ride: {
         riding: this.live && state.screen === 'race',
         score: Math.round(score.total), mph: Math.round(player.v * MPH), knockouts,
-        ...(goal.kind === 'race' ? { place: goal.place } : { charge: goal.charge }),
+        ...(goal.kind === 'race' && { place: goal.place }), ...(goal.kind === 'delivery' && { charge: goal.charge }),
         stretch: id, road: name, progress: share(player.s), marks: course.stretches.slice(1).map(({ from }) => share(from)),
       },
     })

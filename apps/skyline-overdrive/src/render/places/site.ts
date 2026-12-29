@@ -18,6 +18,10 @@ export interface Shadows {
   receive?: boolean
 }
 
+interface Disposable {
+  dispose(): void
+}
+
 const reaches = ({ from, to }: Span, s: number, margin: number) => s > from - margin && s < to + margin
 
 /** Where a place is put together. It hands out the materials, and remembers everything that has to be cleared away again. */
@@ -38,7 +42,7 @@ export class Site {
   readonly birds = new Birds()
   /** What the road mirrors. */
   readonly glow: RoadsideGlow
-  private readonly geometries = new Set<THREE.BufferGeometry>()
+  private readonly kept = new Set<Disposable>()
   private readonly updates: Array<(s: number) => void> = []
 
   constructor(track: Track, surfaces: Surfaces, quality: Quality) {
@@ -62,10 +66,10 @@ export class Site {
     return this.track.course.halls.some((hall) => reaches(hall, s, margin))
   }
 
-  /** Clears a shape away together with the place, and gives it back. */
-  keep(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
-    this.geometries.add(geometry)
-    return geometry
+  /** Clears something away together with the place, and gives it back. */
+  keep<T extends Disposable>(thing: T): T {
+    this.kept.add(thing)
+    return thing
   }
 
   add(geometry: THREE.BufferGeometry, material: THREE.Material, { cast = false, receive = false }: Shadows = {}): THREE.Mesh {
@@ -118,7 +122,7 @@ export class Site {
   }
 
   dispose(): void {
-    for (const geometry of this.geometries) geometry.dispose()
+    for (const thing of this.kept) thing.dispose()
     this.group.traverse((thing) => {
       if (thing instanceof THREE.InstancedMesh) thing.dispose()
     })

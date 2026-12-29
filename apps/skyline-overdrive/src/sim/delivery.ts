@@ -1,6 +1,6 @@
 import { isHeavy } from './bodies'
 import type { ChargeSource, RaceEvent } from './events'
-import type { Goal } from './goal'
+import type { Arrival, Goal } from './goal'
 import { clamp01, lerp, sideOf } from './math'
 import type { Race, RideStats } from './race'
 import { setMode, type Rival } from './rival'
@@ -49,6 +49,8 @@ export interface Area {
   drain: number
   /** How fast the gang swings here. 1 is easy going, and less leaves less time to react. */
   tempo: number
+  /** For the last one, which leads to somebody's door. */
+  arrival?: Arrival
 }
 
 export interface DeliveryStats extends RideStats {
@@ -98,6 +100,7 @@ export function throb(pulse: number): number {
 export class Delivery implements Goal {
   readonly kind = 'delivery'
   readonly area: Area
+  readonly arrival?: Arrival
   readonly lineup: ReadonlyArray<readonly Fighter[]>
   /** 0 to 1. */
   charge = 1
@@ -118,6 +121,7 @@ export class Delivery implements Goal {
 
   constructor(area: Area, losses = 0) {
     this.area = area
+    this.arrival = area.arrival
     this.lineup = area.waves.map(({ foes, backup = [] }) => [...foes, ...backup].map(({ foe }) => foe))
     this.mercy = MERCY[Math.min(losses, MERCY.length - 1)]
   }

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { isHeavy } from '../sim/bodies'
 import type { KnockoutCause, RaceEvent } from '../sim/events'
+import type { Goal } from '../sim/goal'
 import { clamp, clamp01, damp, lerp, smoothstep } from '../sim/math'
 import type { WeaponId } from '../sim/moves'
 import { PLAYER_ID, type Race, type RaceInput } from '../sim/race'
@@ -13,13 +14,16 @@ import type { Actor, Blow, RideContext } from './actor'
 import type { Art } from './art'
 import { air, darkness } from './atmosphere'
 import { LAMP } from './bike-model'
+import { WREN_LOOK } from './cast'
 import { ChaseCamera, type Scene } from './chase-camera'
 import { Crew, type Scuff } from './crew'
 import { Debris } from './debris'
 import { Flames } from './flames'
 import { Gates } from './gates'
 import { GlowRibbons } from './glow-ribbons'
+import { HeartBox } from './heart-box'
 import { Particles } from './particles'
+import type { Passenger } from './passenger'
 import type { Photo } from './photo'
 import { takePortrait } from './portrait'
 import { PICKUP_COLORS, Props } from './props'
@@ -50,6 +54,9 @@ export class Show {
   onFirework: (distance: number) => void = () => {}
   private readonly stage: Stage
   private readonly crew: Crew
+  private readonly box = new HeartBox()
+  /** Nobody, until the last scene. */
+  private passenger: Passenger | null = null
   private readonly traffic: TrafficView
   private readonly props: Props
   private readonly gates = new Gates()
@@ -78,6 +85,7 @@ export class Show {
     this.stage = stage
     this.crew = new Crew(art, quality.id === 'low')
     this.crew.onScuff = (scuff) => this.scuff(scuff)
+    this.player.mount(this.box.group)
     this.gates.onSlam = (s) => this.slam(s)
     this.camera = new ChaseCamera(stage.camera)
     this.weather = new Weather(quality)
@@ -103,12 +111,24 @@ export class Show {
     this.gates.lay(race)
     this.crew.hire(race.goal.lineup)
     this.crew.clear()
+    this.box.group.visible = race.goal.kind === 'delivery'
+    this.seat(race.goal.kind === 'outing')
     this.particles.clear()
     this.debris.clear()
     this.weather.calm()
     this.hurt = 0
     this.whiteout = 0
     this.drained = 0
+  }
+
+  /** With somebody on the back seat, there is nothing to fight for. */
+  private seat(taken: boolean): void {
+    if (taken && !this.passenger) {
+      this.passenger = this.crew.passenger(WREN_LOOK)
+      this.stage.world.scene.add(this.passenger.group)
+    }
+    if (this.passenger) this.passenger.group.visible = taken
+    this.player.atEase = taken
   }
 
   /** Whoever is on the road under this id, if anyone can see them. */
@@ -217,7 +237,7 @@ export class Show {
         this.slam(race.track.course.length)
         break
       case 'finish':
-        camera.switchTo('finish', false)
+        camera.switchTo(arrives(race.goal) ? 'arrive' : 'finish', false)
         break
     }
   }
@@ -363,11 +383,13 @@ export class Show {
       braking: brake,
       steer,
       guarding: false,
-      // Rises out of the saddle and lifts the weapon.
-      cheer: smoothstep(0, 0.6, this.celebrating),
+      // Rises out of the saddle and lifts the weapon. On the way to somebody, there is only time for a short one.
+      cheer: smoothstep(0, 0.6, this.celebrating) * (arrives(race.goal) ? 1 - smoothstep(2.2, 3, this.celebrating) : 1),
       time: this.time,
       pace: race.pace,
     }, this.effects, dt)
+    if (race.goal.kind === 'delivery') this.box.update(race.goal, actor.crashed ? actor.wreckSpot : spot, this.glow)
+    if (race.goal.kind === 'outing') this.passenger?.update(actor.matrix, actor.pose.joints, this.time)
   }
 
   private foeContext(rival: Rival, { player, pace }: Race): RideContext {
@@ -483,12 +505,16 @@ export class Show {
   }
 
   dispose(): void {
-    for (const part of [this.crew, this.weather, this.traffic, this.props, this.gates, this.particles, this.debris, this.flames, this.ribbons, this.glow]) part.dispose()
+    this.passenger?.dispose()
+    for (const part of [this.crew, this.box, this.weather, this.traffic, this.props, this.gates, this.particles, this.debris, this.flames, this.ribbons, this.glow]) part.dispose()
   }
 }
 
 const SPOT: RoadSpot = { s: 0, x: 0, h: 0 }
 const POINT = new THREE.Vector3()
+
+/** True for a ride that was won, and ends somewhere worth looking at. */
+const arrives = ({ won, arrival }: Goal): boolean => won && arrival !== undefined
 
 function spotOf(rider: Rider, lift: number): RoadSpot {
   return { s: rider.s, x: rider.x, h: rider.h + lift }

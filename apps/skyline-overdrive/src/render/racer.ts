@@ -5,13 +5,13 @@ import type { Rider, Side } from '../sim/rider'
 import type { Actor, Blow, RideContext } from './actor'
 import { createSmear, FRONT_AXLE, REAR_AXLE, STEER_AXIS, STEER_TOP, vehicleColors } from './bike-model'
 import type { Look } from './cast'
+import { Figure, FILL } from './figure'
 import type { Outfit } from './wardrobe'
 import { createPaintMaterial, type PaintMaterial } from './materials'
 import { RiderPose, type PoseInput } from './pose'
 import { onScreen, roadMatrix, roadSpot, type RoadSpot } from './ribbon'
-import { suitColors } from './rider-model'
 import type { Art } from './art'
-import { createAim, createJoints, createSkeleton, JOINTS, poseBones, type Aim, type Joints } from './skeleton'
+import { JOINTS, type Joints } from './skeleton'
 import { Streamers } from './streamers'
 import {
   createBikeTumble, createRagdoll, readBikeTumble, readRagdoll, setTumble, standTumble, type Impact,
@@ -51,8 +51,6 @@ interface Wheel {
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const MAX_LEAN = 0.86
-/** Riders usually have the sun behind them, so they carry a little light of their own. */
-const FILL = 0.3
 
 /** One rider and bike, drawn from the race's numbers and thrown about when they crash. */
 export class Racer implements Actor {
@@ -60,8 +58,6 @@ export class Racer implements Actor {
   /** The bike's place in the world this frame. */
   readonly matrix = new THREE.Matrix4()
   readonly pose = new RiderPose()
-  /** World positions of the rider's joints this frame. */
-  readonly joints: Joints = createJoints()
   readonly weaponTip = v()
   readonly weaponGrip = v()
   /** Where the rider's body is on the road. In a crash this leaves the bike behind. */
@@ -70,20 +66,18 @@ export class Racer implements Actor {
   readonly wreckSpot: RoadSpot = { s: 0, x: 0, h: 0 }
   lean = 0
   crashed = false
+  /** True on a quiet ride, with the weapon left at home and nothing flapping about. */
+  atEase = false
   onImpact: (impact: Impact, bike: boolean) => void = () => {}
 
-  private readonly aim: Aim = createAim()
   private readonly bike = new THREE.Group()
   private readonly steering = new THREE.Group()
   private readonly wheels: Wheel[]
   /** Every sculpted piece of the bike, by its name in the sculpture. */
   private readonly pieces: Record<string, THREE.Mesh> = {}
-  /** The rider, and whatever is bolted to their helmet, at each level of detail. */
-  private readonly figure: Array<{ mesh: THREE.SkinnedMesh; levels: THREE.BufferGeometry[] }>
+  private readonly figure: Figure
   private level: number
-  private readonly bones: THREE.Matrix4[]
   private readonly bikePaint: PaintMaterial
-  private readonly suitPaint: PaintMaterial
   private readonly weapon: THREE.Mesh
   private readonly chain: THREE.InstancedMesh
   private readonly garage: Garage
@@ -104,22 +98,17 @@ export class Racer implements Actor {
 
   constructor(look: Look, garage: Garage, outfit: Outfit) {
     this.garage = garage
-    const { livery, shape } = look
+    const { livery } = look
     this.level = garage.sharpest
     this.bikePaint = createPaintMaterial(vehicleColors(livery.paint, livery.accent), { grime: 0.5, motion: 0, decal: 'bike', fill: FILL, glossy: true, sculpted: true })
     this.bikePaint.paint.uDecal.value = outfit.bike
-    this.suitPaint = createPaintMaterial(suitColors(livery.paint, livery.accent, livery.suit), { grime: 0.6, motion: 0, decal: 'suit', fill: FILL, glossy: true, sculpted: true })
-    this.suitPaint.paint.uDecal.value = outfit.suit
 
     this.bike.matrixAutoUpdate = false
     this.bike.add(this.piece('body'), this.steering)
     this.steering.add(this.piece('steering'))
     this.wheels = [this.addWheel(this.steering, 'front', FRONT_AXLE), this.addWheel(this.bike, 'rear', REAR_AXLE)]
 
-    const { pieces, pose } = garage.rider
-    const skeleton = createSkeleton(pose, shape.bulk)
-    this.bones = skeleton.bones.map((bone) => bone.matrixWorld)
-    this.figure = [pieces.body, pieces[`crest.${shape.crest}`]].map((levels) => ({ mesh: skinned(levels[this.level], this.suitPaint, skeleton), levels }))
+    this.figure = new Figure(look, garage.rider, outfit.suit, this.level)
 
     this.weapon = solid(garage.weapons.pipe, garage.weaponPaint)
     this.weapon.matrixAutoUpdate = false
@@ -127,8 +116,18 @@ export class Racer implements Actor {
     this.chain.frustumCulled = false
     this.chain.castShadow = true
     this.streamers = look.streamers ? new Streamers(livery.accent, look.streamers) : null
-    this.group.add(this.bike, ...this.figure.map(({ mesh }) => mesh), this.weapon, this.chain)
+    this.group.add(this.bike, ...this.figure.meshes, this.weapon, this.chain)
     if (this.streamers) this.group.add(this.streamers.mesh)
+  }
+
+  /** World positions of the rider's joints this frame. */
+  get joints(): Joints {
+    return this.figure.joints
+  }
+
+  /** Straps something to the bike. From then on it goes wherever the bike goes. */
+  mount(thing: THREE.Object3D): void {
+    this.bike.add(thing)
   }
 
   /** Swaps in simpler models as a rider gets smaller on screen, and drops the shadow at the end. */
@@ -141,9 +140,9 @@ export class Racer implements Actor {
     if (level === this.level) return
     this.level = level
     for (const [name, mesh] of Object.entries(this.pieces)) this.shape(name, mesh)
-    for (const { mesh, levels } of this.figure) mesh.geometry = levels[level]
+    this.figure.setLevel(level)
     const shadow = level < FARTHEST.length
-    for (const mesh of [...Object.values(this.pieces), ...this.figure.map(({ mesh }) => mesh), this.weapon, this.chain]) mesh.castShadow = shadow
+    for (const mesh of [...Object.values(this.pieces), ...this.figure.meshes, this.weapon, this.chain]) mesh.castShadow = shadow
   }
 
   private piece(name: string): THREE.Mesh {
@@ -224,10 +223,10 @@ export class Racer implements Actor {
     this.blinking = Math.max(0, this.blinking - dt)
     const blink = this.blinking > 0 ? 0.1 + 0.1 * Math.sin(context.time * 34) : 0
     this.bikePaint.paint.uHurt.value = this.flash * 0.18 + blink
-    this.suitPaint.paint.uHurt.value = this.flash * 0.42 + blink
+    this.figure.paint.paint.uHurt.value = this.flash * 0.42 + blink
     if (this.crashed) this.updateCrash(context.pace, dt)
     else this.updateRide(rider, context, dt)
-    poseBones(this.joints, this.aim, this.bones)
+    this.figure.follow()
     this.updateWeapon(rider.weapon)
     this.updateStreamers(rider, context.time, dt)
     if (this.crashed) {
@@ -247,7 +246,7 @@ export class Racer implements Actor {
     readBikeTumble(this.wreck, this.matrix)
     this.bike.matrix.copy(this.matrix)
     this.bike.matrixWorldNeedsUpdate = true
-    const { joints: j, aim } = this
+    const { joints: j, aim } = this.figure
     // With nobody aiming the head, it follows the chest.
     aim.face.crossVectors(ALONG.subVectors(j.neck, j.waist), ACROSS.subVectors(j.shoulderR, j.shoulderL)).normalize()
     aim.fistL.copy(aim.face)
@@ -270,7 +269,7 @@ export class Racer implements Actor {
     this.turnWheels(rider, context, dt)
 
     this.pose.update(this.poseInput(rider, context), dt)
-    const { joints, aim, pose, matrix } = this
+    const { pose, matrix, figure: { joints, aim } } = this
     for (const id of JOINTS) joints[id].copy(pose.joints[id]).applyMatrix4(matrix)
     for (const id of ['face', 'fistL', 'fistR'] as const) aim[id].copy(pose.aim[id]).transformDirection(matrix)
   }
@@ -341,9 +340,9 @@ export class Racer implements Actor {
     if (id !== this.holding) {
       this.holding = id
       this.weapon.geometry = this.garage.weapons[id]
-      this.weapon.visible = id !== 'chain'
-      this.chain.visible = id === 'chain'
     }
+    this.weapon.visible = !this.atEase && id !== 'chain'
+    this.chain.visible = !this.atEase && id === 'chain'
     const { joints, pose, matrix, weaponGrip, weaponTip } = this
     // Nobody passes a weapon across in the middle of a crash.
     weaponGrip.lerpVectors(joints.handL, joints.handR, ((this.crashed ? pose.hand : pose.carry) + 1) / 2)
@@ -379,7 +378,8 @@ export class Racer implements Actor {
 
   private updateStreamers(rider: Rider, time: number, dt: number): void {
     if (!this.streamers) return
-    const { joints: j, aim } = this
+    this.streamers.mesh.visible = !this.atEase
+    const { joints: j, aim } = this.figure
     ACROSS.subVectors(j.shoulderR, j.shoulderL).normalize()
     UPWARD.subVectors(j.neck, j.waist).normalize()
     // Tied to the back of the aero hump, clear of the leathers.
@@ -393,7 +393,7 @@ export class Racer implements Actor {
 
   dispose(): void {
     this.bikePaint.dispose()
-    this.suitPaint.dispose()
+    this.figure.dispose()
     this.chain.dispose()
     this.streamers?.dispose()
   }
@@ -412,18 +412,6 @@ function solid(geometry: THREE.BufferGeometry, material: THREE.Material): THREE.
   const mesh = new THREE.Mesh(geometry, material)
   mesh.castShadow = true
   mesh.receiveShadow = true
-  return mesh
-}
-
-/** A mesh that bends with a skeleton. */
-function skinned(geometry: THREE.BufferGeometry, material: THREE.Material, skeleton: THREE.Skeleton): THREE.SkinnedMesh {
-  const mesh = new THREE.SkinnedMesh(geometry, material)
-  mesh.bind(skeleton, new THREE.Matrix4())
-  mesh.castShadow = true
-  mesh.receiveShadow = true
-  // Bones move it far from where it was sculpted, so the renderer must not try to work out where it is.
-  mesh.frustumCulled = false
-  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity)
   return mesh
 }
 

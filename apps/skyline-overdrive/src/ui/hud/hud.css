@@ -24,7 +24,7 @@
 }
 
 /* Past the finish line there is nothing left to steer, so the winner gets the space. */
-.hud[data-phase='finished'] :is(.armour, .speed, .touch) {
+.hud[data-phase='finished'] :is(.armour, .speed, .touch, .coach) {
   visibility: hidden;
   opacity: 0;
   transition: opacity 0.25s, visibility 0s 0.25s;

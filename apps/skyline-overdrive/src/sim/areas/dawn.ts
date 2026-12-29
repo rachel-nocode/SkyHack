@@ -11,6 +11,7 @@ export const DAWN: Area = {
   name: 'First Light',
   drain: 0.0175,
   tempo: 0.82,
+  arrival: { speed: 54, brake: 11 },
   course: {
     length: 4850,
     stretches: [{ id: 'dawn', name: 'First Light', from: 0 }],

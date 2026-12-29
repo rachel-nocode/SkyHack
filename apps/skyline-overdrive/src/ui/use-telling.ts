@@ -1,19 +1,27 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import type { Game } from '../play/game'
-import { secondsToRead, type Line } from '../play/story'
+import { secondsToRead, type Page } from '../play/story'
 
 /** The next line comes up a little before the last one has been read. */
 const OVERLAP = 0.62
 
-/** Brings lines up one after the other, at reading speed. `hurry` shows the rest at once. */
-export function useTelling(game: Game, lines: readonly Line[]): { shown: number; told: boolean; hurry: () => void } {
-  const [shown, setShown] = useState(1)
-  const told = shown >= lines.length
+/**
+ * Brings the lines of a page up one after the other, at reading speed, and turns the page when it is time.
+ * No more than `allowed` of them show, for as long as the picture is not ready for the rest.
+ * `hurry` shows everything at once, and then turns the page.
+ */
+export function useTelling(game: Game, { lines, stay }: Page, allowed: number, onDone: () => void): { shown: number; hurry: () => void } {
+  const [due, setDue] = useState(1)
+  const shown = Math.min(due, allowed)
+  const told = shown === lines.length
+  const next = useEffectEvent(() => (told ? onDone() : setDue(shown + 1)))
   useEffect(() => {
-    if (lines[shown - 1].who) game.sound.play('radioOn')
-    if (told) return
-    const timer = window.setTimeout(() => setShown(shown + 1), secondsToRead(lines[shown - 1]) * OVERLAP * 1000)
+    if (shown === 0) return
+    const line = lines[shown - 1]
+    if (line.who) game.sound.play('radioOn')
+    const seconds = secondsToRead(line)
+    const timer = window.setTimeout(() => next(), (told ? seconds + stay : seconds * OVERLAP) * 1000)
     return () => window.clearTimeout(timer)
-  }, [game, lines, shown, told])
-  return { shown, told, hurry: () => setShown(lines.length) }
+  }, [game, lines, stay, shown, told])
+  return { shown, hurry: told ? onDone : () => setDue(lines.length) }
 }

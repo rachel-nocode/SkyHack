@@ -4,6 +4,7 @@ import { Autopilot } from '../sim/autopilot'
 import type { AreaId } from '../sim/delivery'
 import { QUICK_RACE } from '../sim/quick-race'
 import { NEUTRAL_INPUT, Race, type RaceInput } from '../sim/race'
+import type { Film } from './film'
 import { ShotList, type Shots } from './shots'
 
 interface Clip {
@@ -58,8 +59,8 @@ const SKILL = 0.88
 const STEP = 1 / 60
 
 /** A reel of the game playing itself, shown behind the start screen. */
-export class Attract {
-  race!: Race
+export class Attract implements Film {
+  private race!: Race
   private pilot!: Autopilot
   private clips: readonly Clip[] = []
   private at = 0
@@ -88,7 +89,6 @@ export class Attract {
     return this.race.phase === 'racing' ? this.pilot.drive(this.race, dt) : NEUTRAL_INPUT
   }
 
-  /** The camera angle to cut to, on the frame it should change. */
   cue(dt: number): CameraMode | null {
     return this.shots.next(dt)
   }

@@ -173,13 +173,26 @@
 .scene {
   align-items: center;
   justify-content: flex-end;
-  gap: clamp(14px, 2.6vmin, 34px);
-  padding-bottom: calc(var(--bottom) + 2vh);
-  background: linear-gradient(0deg, rgb(12 19 34 / 0.84) 0%, rgb(12 19 34 / 0.5) 26%, rgb(12 19 34 / 0) 52%);
+  padding-bottom: calc(var(--bottom) + 5vh);
   cursor: pointer;
 }
 
+/* Darkens the picture behind the words, but not before there are any. */
+.scene::before {
+  content: '';
+  position: absolute;
+  inset: 58% 0 0;
+  background: linear-gradient(0deg, rgb(12 19 34 / 0.84) 0%, rgb(12 19 34 / 0.44) 46%, rgb(12 19 34 / 0) 100%);
+  opacity: 0;
+  transition: opacity 0.7s;
+}
+
+.telling-it::before {
+  opacity: 1;
+}
+
 .scene .telling {
+  position: relative;
   max-width: 28em;
   text-align: center;
   text-shadow: var(--shade);

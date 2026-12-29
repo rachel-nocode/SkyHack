@@ -6,6 +6,7 @@ import type { Goal } from './goal'
 import { Hazards } from './hazards'
 import { clamp, clamp01, sideOf } from './math'
 import { KICK, WEAPONS } from './moves'
+import type { Outing } from './outing'
 import { QUICK_RACE, type QuickRace } from './quick-race'
 import {
   createRider, extraLength, extraWidth, inReach, isRamming, isWindingUp, moveRider, overlapOf, separate, startAttack, tickAttack,
@@ -38,7 +39,7 @@ export interface Pickup {
   taken: boolean
 }
 
-export type AnyGoal = QuickRace | Delivery
+export type AnyGoal = QuickRace | Delivery | Outing
 
 /** A road, and something to do on it. */
 export interface Ride {
@@ -303,12 +304,10 @@ export class Race {
 
   private playerDrive(): Drive {
     const { player, input } = this
-    if (this.phase === 'finished') {
-      const road = this.track.end - ROAD_END - player.s
-      return { speed: this.goal.lost ? 0 : clamp(road * 0.2, 0, 34), speedRate: 0.7, drift: clamp(-player.x, -3, 3), driftRate: 3 }
-    }
+    if (this.phase === 'finished') return { ...this.rollOut(), drift: clamp(-player.x, -3, 3), driftRate: 3 }
+    const { goal }: { goal: Goal } = this
     const focus = this.nearestRival(7, 5)
-    let speed = CRUISE + this.draft * 6
+    let speed = (goal.cruise ?? CRUISE) + this.draft * 6
     let speedRate = 1.7
     if (this.boosting) {
       speed = NITRO
@@ -330,6 +329,15 @@ export class Race {
       drift = clamp((this.safestLane(player.s, player.x, 8) - player.x) * 5, -10, 10)
     }
     return { speed, speedRate, drift, driftRate: 9 }
+  }
+
+  /** The ride is over, and the bike comes to a stop: on the spot, at the place it was going to, or in its own time. */
+  private rollOut(): Pick<Drive, 'speed' | 'speedRate'> {
+    const { lost, won, arrival }: Goal = this.goal
+    const road = this.track.end - ROAD_END - this.player.s
+    if (lost) return { speed: 0, speedRate: 0.7 }
+    if (won && arrival) return { speed: Math.min(arrival.speed, Math.sqrt(2 * arrival.brake * Math.max(0, road))), speedRate: 5 }
+    return { speed: clamp(road * 0.2, 0, 34), speedRate: 0.7 }
   }
 
   /** Metres to go until level with a rival. Beside something long, there is room to move along it. */

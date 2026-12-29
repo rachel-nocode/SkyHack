@@ -1,17 +1,19 @@
 import type * as THREE from 'three'
 import type { BakedTextures } from '../bake'
+import { heartMaterial, type HeartMaterial } from '../heart-light'
 import { createStructureMaterial, type PaintMaterial } from '../materials'
 import { ATRIUM_COLORS } from './atrium'
 import { birdMaterial } from './birds'
 import { facadeMaterial } from './facade'
 import { fireMaterial, smokeMaterial } from './fumes'
 import { haloMaterial } from './halos'
-import { heartMaterial } from './hospital'
+import { HOSPITAL_HEART } from './hospital'
 import { hologramMaterial, paintedWing } from './hologram'
 import { millWallMaterial } from './mill-walls'
 import { moltenMaterial } from './molten'
 import { rockMaterial } from './mountains'
 import { tubeMaterial } from './neon-tubes'
+import { CLINIC_COLORS } from './night-shift'
 import { MILL_COLORS, STREET_COLORS, STRUCTURE_COLORS } from './paint'
 import type { Painted } from './painted'
 import { createRoadSurfaces, type RoadSurfaces } from './road-surfaces'
@@ -30,6 +32,8 @@ export interface Surfaces extends RoadSurfaces {
   structure: PaintMaterial
   /** The same paint under a roof, where there is no sky to light it. */
   atrium: PaintMaterial
+  /** For the people in the hospital, and what they wear. */
+  clinic: PaintMaterial
   /** Rusty steel, out in the open and inside the foundry. */
   mill: PaintMaterial
   foundry: PaintMaterial
@@ -46,7 +50,7 @@ export interface Surfaces extends RoadSurfaces {
   tube: THREE.Material
   hologram: THREE.Material
   bird: THREE.Material
-  heart: THREE.Material
+  heart: HeartMaterial
   lampCone: THREE.Material
   sign: THREE.Material
   atlas: SignAtlas
@@ -65,6 +69,7 @@ export function createSurfaces(textures: BakedTextures, anisotropy: number): Sur
     ...createRoadSurfaces(textures, glow),
     structure: createStructureMaterial(STRUCTURE_COLORS, textures.concrete),
     atrium: createStructureMaterial(ATRIUM_COLORS, textures.concrete, { indoors: true }),
+    clinic: createStructureMaterial(CLINIC_COLORS, textures.concrete, { indoors: true }),
     mill: createStructureMaterial(MILL_COLORS, textures.concrete, { rusty: true }),
     foundry: createStructureMaterial(MILL_COLORS, textures.concrete, { indoors: true, rusty: true }),
     street: createStructureMaterial(STREET_COLORS, textures.concrete),
@@ -79,7 +84,7 @@ export function createSurfaces(textures: BakedTextures, anisotropy: number): Sur
     spark: showerMaterial(),
     tube: tubeMaterial(),
     hologram: hologramMaterial(wing),
-    heart: heartMaterial(),
+    heart: heartMaterial(HOSPITAL_HEART),
     bird: birdMaterial(),
     lampCone: lampConeMaterial(),
     sign: signMaterial(atlas),

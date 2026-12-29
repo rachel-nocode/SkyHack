@@ -116,8 +116,15 @@ export const ALWAYS: Partial<Record<Cue, readonly Line[]>> = {
   lost: [{ who: 'doc', text: 'It stopped. Nine, it stopped.' }],
 }
 
-/** After the last gate, page by page. */
-export const ENDING: ReadonlyArray<readonly Line[]> = [
-  [{ who: 'doc', text: 'We have it from here, Nine. You can stop now.' }],
-  [{ text: 'Six weeks later.' }, { who: 'wren', text: 'So this is your road.' }],
-]
+/** One page of the ending. It turns by itself. */
+export interface Page {
+  lines: readonly Line[]
+  /** Seconds for the picture alone, once everything has been read. */
+  stay: number
+}
+
+/** At the doors of the hospital, and then on the road again. */
+export const ENDING: { arrival: Page; epilogue: Page } = {
+  arrival: { lines: [{ who: 'doc', text: 'We have it from here, Nine. You can stop now.' }], stay: 2 },
+  epilogue: { lines: [{ text: 'Six weeks later.' }, { who: 'wren', text: 'So this is your road.' }], stay: 7 },
+}

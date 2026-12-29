@@ -1,12 +1,14 @@
 import * as THREE from 'three'
+import { throb } from '../../sim/delivery'
 import { lerp } from '../../sim/math'
 import { ROAD_HALF_WIDTH } from '../../sim/track'
-import { air, AIR_FUNCTIONS, AIR_UNIFORMS } from '../atmosphere'
-import { ADD_LIGHT } from '../materials'
+import { air } from '../atmosphere'
+import { heartCard } from '../heart-light'
 import { Modeler } from '../modeling'
 import { roadMatrix, sweep, type SweepPart } from '../ribbon'
 import { outline, type TowerPlan } from './city'
 import { BASE, WallBuilder, WARDS, type Facade } from './facade'
+import { nightShift } from './night-shift'
 import { CONCRETE, COOL_LAMP, RED, STEEL, WARM_LAMP, WHITE } from './paint'
 import type { HallLight } from './scenery'
 import type { Site } from './site'
@@ -15,7 +17,7 @@ import { archedBeam, archLine, CANDLE } from './suspension'
 /** Where the story ends: a white hospital over the clouds that holds its arms out to the road, with a beating heart of light as wide as a street. */
 
 /** What the hall is painted with. It comes from the paint of the atrium. */
-const [STONE, BRONZE, BRASS, CORAL, BRIGHT, TEAL] = [0, 1, 2, 5, 6, 7]
+const [STONE, BRASS, BRIGHT, TEAL] = [0, 2, 6, 7]
 export const HOSPITAL_LIGHT: HallLight = { gap: 16, height: 11.4, aside: 0, power: 230, tone: [1, 0.94, 0.88], glow: [0.74, 0.73, 0.76], lift: 0.25 }
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
@@ -30,7 +32,10 @@ const TOWER = { width: 54, depth: 40, foot: 19, top: 19 + FLOOR * 62, taper: 0.2
 const LOOK: Facade = [WARDS, 0.43, 1]
 /** The two arms curve round the road. They get lower towards the ends. */
 const ARM = { radius: 196, deep: 26, from: 0.135, to: 0.93, pieces: 14, floors: [27, 27, 25, 25, 22, 22, 19, 19, 15, 15, 11, 11, 8, 8] } as const
-const HEART = { high: 178, wide: 50 } as const
+/** The heart on the tower: metres from side to side, how high up it is, and its beats a second. */
+export const HOSPITAL_HEART = 50
+const HEART_HIGH = 178
+const RESTING = 1.15
 
 /** Clean white walls that give off a little light of their own. */
 const CLEAN = [BRIGHT, 0.3, 0, 0.12] as const
@@ -47,104 +52,14 @@ const HALL: SweepPart[] = [
 /** Metres between two pillars in the hall. */
 const BAY = 9
 
-/** Someone in a long coat, waiting. Facing the road. */
-function person(m: Modeler, x: number, z: number, tall: number, coat: number, wave = 0): void {
-  m.place([x, 0.1, z], [0, x * 0.06, 0], () => {
-    const s = tall / 1.75
-    const slice = (y: number, halfWidth: number, halfHeight: number) => ({ z: y * s, y: 0, halfWidth: halfWidth * s, halfHeight: halfHeight * s, square: 2.6 })
-    m.paint(BRONZE, 0.8, 0).mirror(() => m.rod([0.1 * s, 0, 0], [0.09 * s, 0.85 * s, 0], [0.065 * s, 0.09 * s], 8).move(0.1 * s, 0.05, 0.06 * s, () => m.box(0.1 * s, 0.1, 0.27 * s)))
-    m.paint(coat, 0.75, 0).place([0, 0, 0], [-Math.PI / 2, 0, 0], () => m.loft([slice(0.52, 0.21, 0.15), slice(0.8, 0.18, 0.13), slice(1.05, 0.16, 0.115), slice(1.32, 0.2, 0.125), slice(1.44, 0.17, 0.1), slice(1.5, 0.07, 0.07)], 14))
-    m.mirror((side) => {
-      const up = side === 1 ? wave : 0
-      const hand: [number, number, number] = up ? [0.42 * s, 1.95 * s, 0.08 * s] : [0.3 * s, 0.86 * s, 0.06 * s]
-      const elbow: [number, number, number] = up ? [0.44 * s, 1.56 * s, 0.04 * s] : [0.29 * s, 1.12 * s, -0.02 * s]
-      m.paint(coat, 0.75, 0).rod([0.2 * s, 1.4 * s, 0], elbow, [0.062 * s, 0.05 * s], 8).rod(elbow, hand, [0.05 * s, 0.04 * s], 8)
-      m.paint(CORAL, 0.6, 0).move(...hand, () => m.ball(0.05 * s, 6, 8))
-    })
-    m.paint(CORAL, 0.6, 0).move(0, 1.63 * s, 0, () => m.ball([0.085 * s, 0.115 * s, 0.1 * s], 10, 12))
-    m.paint(BRONZE, 0.7, 0).move(0, 1.68 * s, -0.018 * s, () => m.ball([0.095 * s, 0.1 * s, 0.105 * s], 8, 12))
-  })
-}
-
-/** The doors at the far end, full of light, and the people who have been up all night. */
+/** The doors at the far end, full of light. */
 function welcome(m: Modeler, end: number): void {
   m.paint(...CLEAN).move(0, CEILING / 2, end, () => m.box(WALL * 2, CEILING, 1))
   m.paint(BRIGHT, 0.4, 0, 1.15).move(0, 4.1, end + 0.6, () => m.box(11, 8, 0.2))
   m.paint(TEAL, 0.4, 0, 2.4).move(0, 8.4, end + 0.7, () => m.box(12, 0.3, 0.3))
   m.paint(BRASS, 0.4, 0.4)
   for (const x of [-5.6, -1.85, 1.85, 5.6]) m.move(x, 4.1, end + 0.75, () => m.box(0.18, 8, 0.12))
-  person(m, 0.9, end + 11, 1.82, BRIGHT, 1)
-  person(m, -1.5, end + 9.4, 1.7, TEAL)
-  person(m, 3, end + 8.6, 1.66, TEAL)
-  person(m, -4.2, end + 7.8, 1.78, BRIGHT)
-  // A trolley, ready for what is in the box.
-  m.move(-2.6, 0.1, end + 10.4, () => {
-    m.paint(STONE, 0.4, 0.6).mirror(() => { for (const z of [-0.8, 0.8]) m.rod([0.3, 0, z], [0.3, 0.8, z], 0.025, 6) })
-    m.paint(BRIGHT, 0.6, 0).move(0, 0.86, 0, () => m.box(0.72, 0.12, 1.9))
-    m.paint(TEAL, 0.5, 0).move(0, 0.95, 0.5, () => m.box(0.6, 0.08, 0.7))
-  })
 }
-
-const HEART_VERTEX = /* glsl */ `
-varying vec2 vCard;
-varying vec3 vWorld;
-void main() {
-  vCard = uv * 2.0 - 1.0;
-  vec4 world = modelMatrix * vec4(position, 1.0);
-  vWorld = world.xyz;
-  gl_Position = projectionMatrix * viewMatrix * world;
-}
-`
-
-const HEART_FRAGMENT = /* glsl */ `
-${AIR_UNIFORMS}
-${AIR_FUNCTIONS}
-varying vec2 vCard;
-varying vec3 vWorld;
-/** How far a point is from the edge of a heart that is about 1 high. Inside is negative. */
-float heart(vec2 p) {
-  p = vec2(abs(p.x), p.y + 0.56);
-  if (p.x + p.y > 1.0) return length(p - vec2(0.25, 0.75)) - 0.35355;
-  vec2 side = p - 0.5 * max(p.x + p.y, 0.0);
-  vec2 tip = p - vec2(0.0, 1.0);
-  return sqrt(min(dot(tip, tip), dot(side, side))) * sign(p.x - p.y);
-}
-float segment(vec2 p, vec2 a, vec2 b) {
-  vec2 along = b - a;
-  return length(p - a - along * clamp(dot(p - a, along) / dot(along, along), 0.0, 1.0));
-}
-/** How far a point is from the line that one heartbeat draws on a screen. */
-float trace(vec2 p) {
-  const vec2 spots[11] = vec2[](vec2(-0.7, 0.0), vec2(-0.33, 0.0), vec2(-0.27, 0.07), vec2(-0.21, 0.0), vec2(-0.14, 0.0), vec2(-0.09, -0.08), vec2(-0.01, 0.3), vec2(0.1, -0.26), vec2(0.17, 0.0), vec2(0.24, 0.07), vec2(0.31, 0.0));
-  float near = segment(p, spots[10], vec2(0.7, 0.0));
-  for (int i = 0; i < 10; i++) near = min(near, segment(p, spots[i], spots[i + 1]));
-  return near;
-}
-void main() {
-  float beat = fract(uTime * 1.15);
-  float squeeze = exp(-beat * 7.0) + 0.6 * exp(-max(beat - 0.27, 0.0) * 8.0) * step(0.27, beat);
-  vec2 p = vCard * 0.86 / (1.0 + 0.045 * squeeze);
-  float d = heart(p);
-  float dist = length(vWorld - cameraPosition);
-  float thin = max(0.012, dist * uPixel * 0.034);
-  float rim = exp(-pow((d + 0.02) / thin, 2.0)) + 0.4 * exp(-pow((d + 0.09) / thin, 2.0));
-  float inside = smoothstep(0.012, -0.012, d);
-  float line = exp(-pow(trace(p - vec2(0.0, 0.06)) / (thin * 0.7), 2.0)) * smoothstep(-0.1, -0.13, d);
-  // A bright dot runs along the line, with a tail behind it.
-  float behind = fract(uTime * 0.55 - p.x * 1.05);
-  float glow = exp(-max(d, 0.0) * 7.0) * (1.0 - smoothstep(0.75, 1.0, max(abs(vCard.x), abs(vCard.y))));
-  vec3 red = vec3(1.0, 0.05, 0.15);
-  vec3 c = red * mix(glow * (0.24 + 0.4 * squeeze), (0.34 + 0.5 * squeeze) * (0.7 + 0.7 * p.y + 0.9 * exp(d * 9.0)), inside);
-  c += (red * 2.0 + vec3(0.7, 0.2, 0.26)) * rim * (1.3 + squeeze * 1.1);
-  c += vec3(1.0, 0.82, 0.8) * line * (0.7 + 3.2 * exp(-behind * 5.0));
-  float clear = exp(-hazeTo(vWorld, cameraPosition, dist) * 0.4);
-  gl_FragColor = vec4(c * clear, inside * 0.86 * clear);
-}
-`
-
-/** It hides what is behind it, and still throws its light over everything around it. */
-export const heartMaterial = (): THREE.Material =>
-  new THREE.ShaderMaterial({ vertexShader: HEART_VERTEX, fragmentShader: HEART_FRAGMENT, uniforms: air, ...ADD_LIGHT, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })
 
 /** One spot on the arms: `turn` along the curve, and how far out from the inside of it. */
 const onArm = (turn: number, out: number, y: number) => v(Math.sin(turn) * (ARM.radius + out), y, ARM.radius - Math.cos(turn) * (ARM.radius + out))
@@ -197,7 +112,7 @@ function helipad(m: Modeler, turn: number, high: number): void {
 }
 
 export function buildHospital(site: Site): void {
-  const { track, signs, surfaces: { atrium, facade } } = site
+  const { track, signs, surfaces: { atrium, facade, heart: light } } = site
   const [hall] = track.course.halls
   const matrix = roadMatrix(hall.from, 0, 0, undefined, true)
   const ground = matrix.elements[13]
@@ -216,6 +131,7 @@ export function buildHospital(site: Site): void {
       })
     }
   }), shadow, atrium)
+  nightShift(site, hall.to - 5)
 
   const walls = new WallBuilder()
   const block = (left: number, right: number, low: number, high: number) => {
@@ -255,10 +171,11 @@ export function buildHospital(site: Site): void {
   signs.add('hospital', shift(0, TOWER.foot + 0.6, 8.1), 27, 2.4)
   signs.add('emergency', shift(0, 10.4, -long + 5.7), 11, 3)
 
-  const heart = site.add(new THREE.PlaneGeometry(1, 1), site.surfaces.heart)
-  heart.applyMatrix4(shift(0, HEART.high, 6).multiply(new THREE.Matrix4().makeScale(HEART.wide * 1.7, HEART.wide * 1.7, 1)))
+  const heart = site.add(heartCard(HOSPITAL_HEART), light)
+  heart.applyMatrix4(shift(0, HEART_HIGH, 6))
   heart.renderOrder = 8
-  site.halos.shine(v(0, HEART.high, 14).applyMatrix4(matrix), 95, [0.7, 0.05, 0.14])
+  site.everyFrame(() => { light.uniforms.uSqueeze.value = throb((air.uTime.value * RESTING) % 1) })
+  site.halos.shine(v(0, HEART_HIGH, 14).applyMatrix4(matrix), 95, [0.7, 0.05, 0.14])
 
   const line = (points: readonly THREE.Vector3[]) => points.map((point) => point.clone().applyMatrix4(matrix))
   site.tubes.bend(line(archLine(WALL, 9.5, 4.3, 4.2)), CANDLE, { radius: 0.2, power: 1.6 })
