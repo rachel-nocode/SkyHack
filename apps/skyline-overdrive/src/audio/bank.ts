@@ -33,9 +33,12 @@ export async function bakeBank(): Promise<Bank> {
   return Object.fromEntries(baked) as Bank
 }
 
-/** How a big open space answers back: a wash of echoes that gets darker as it fades. */
-export function bakeSpace(seconds: number, brightness: number): AudioBuffer {
-  const length = Math.round(seconds * RATE)
+/**
+ * How a big open space answers back: a wash of echoes that gets darker as it fades.
+ * Unlike a recording, echoes only work at the exact rate the device plays at, and devices differ.
+ */
+export function bakeSpace(rate: number, seconds: number, brightness: number): AudioBuffer {
+  const length = Math.round(seconds * rate)
   const channels = [1, 2].map((seed) => {
     const rng = new Rng(seed * 977)
     const data = new Float32Array(length)
@@ -44,10 +47,10 @@ export function bakeSpace(seconds: number, brightness: number): AudioBuffer {
       const t = i / length
       const open = brightness * (1 - t) ** 2 + 0.04
       soft += (rng.range(-1, 1) - soft) * open
-      const early = i < RATE * 0.02 ? i / (RATE * 0.02) : 1
+      const early = Math.min(1, i / (rate * 0.02))
       data[i] = soft * (1 - t) ** 3.2 * early
     }
     return data
   })
-  return toBuffer(channels, RATE)
+  return toBuffer(channels, rate)
 }

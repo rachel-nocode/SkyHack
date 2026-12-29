@@ -66,11 +66,11 @@ export class Mixer {
     this.menus.connect(this.master)
 
     this.space = gain(1)
-    const air = new ConvolverNode(ctx, { buffer: bakeSpace(2.4, 0.42) })
+    const air = new ConvolverNode(ctx, { buffer: bakeSpace(ctx.sampleRate, 2.4, 0.42) })
     this.space.connect(air).connect(gain(0.55)).connect(this.worldTone)
 
     this.tunnel = gain(0)
-    const walls = new ConvolverNode(ctx, { buffer: bakeSpace(1.1, 0.8) })
+    const walls = new ConvolverNode(ctx, { buffer: bakeSpace(ctx.sampleRate, 1.1, 0.8) })
     this.engines.connect(this.tunnel).connect(walls).connect(gain(0.9)).connect(this.worldTone)
   }
 

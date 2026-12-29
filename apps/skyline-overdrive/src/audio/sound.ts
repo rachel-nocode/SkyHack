@@ -25,18 +25,27 @@ export class Sound {
     if (this.touched) this.unlock()
   }
 
-  /** Call from any tap, click or key press. */
+  /** Call from any tap, click or key press. Never fails, because the press still has to do its job. */
   unlock(): void {
     this.touched = true
+    if (!this.audio) this.switchOn()
+    if (this.context?.state !== 'running') void this.context?.resume()
+  }
+
+  private switchOn(): void {
     const { bank, engines } = this
     if (!bank || !engines) return
-    if (!this.audio) {
+    try {
       this.context = new AudioContext({ latencyHint: 'interactive' })
       this.audio = new RaceAudio(this.context, bank, engines)
-      this.audio.mixer.setMuted(this.muted)
-      if (this.wanted) this.audio.music.cut(this.wanted, false)
+    } catch (problem) {
+      console.warn('No sound on this device.', problem)
+      // One try is enough. Without this, every press would try again.
+      this.bank = null
+      return
     }
-    if (this.context?.state !== 'running') void this.context?.resume()
+    this.audio.mixer.setMuted(this.muted)
+    if (this.wanted) this.audio.music.cut(this.wanted, false)
   }
 
   setMuted(muted: boolean): void {
