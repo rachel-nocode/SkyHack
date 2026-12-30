@@ -46,7 +46,7 @@ export function takePortrait(stage: Stage, glow: RoadGlow, act: BikeAct, others:
   racer.setDistance(camera.position.distanceTo(place([0, 0, 1], POINT)))
   // Long enough for the arm to come all the way up.
   for (let time = 0; time < 1; time += 1 / 60) {
-    racer.update(rider, { boosting: false, braking: false, steer: 0, guarding: false, cheer: 1, time, pace: 1 }, 1 / 60)
+    racer.update(rider, { boosting: false, braking: false, steer: 0, guarding: false, cheer: 1, blaze: 0, time, pace: 1 }, 1 / 60)
   }
 
   world.update(place([0, 0, 0], FOCUS), camera.position, rider.s, 0)
@@ -59,6 +59,8 @@ export function takePortrait(stage: Stage, glow: RoadGlow, act: BikeAct, others:
     air.uLamps.value[i].set(x, y, z, power)
   })
   air.uRush.value = POSE.rush
+  // Whatever overdrive was doing to the world a moment ago, the photo shows its true colours.
+  air.uChill.value = 0
   Object.assign(lens, { rush: 0, hurt: 0, flash: 0, saturation: 1 })
   lens.focus.set(0.5, 0.5)
 

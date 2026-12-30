@@ -54,7 +54,7 @@ export function millWallMaterial(): THREE.Material {
       .replace('#include <fog_fragment>', /* glsl */ `
         #include <fog_fragment>
         float dist = length(vWorld - cameraPosition);
-        gl_FragColor.rgb += furnaceLight * gleam(hazeTo(vWorld, cameraPosition, dist), dist);
+        gl_FragColor.rgb += chill(furnaceLight * gleam(hazeTo(vWorld, cameraPosition, dist), dist), dist);
       `)
   } })
 }

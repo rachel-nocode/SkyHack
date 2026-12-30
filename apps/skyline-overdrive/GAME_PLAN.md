@@ -47,6 +47,7 @@ You are Nine, the best rider of a gang called The Toll. Their boss, the Tollkeep
 | Strike | Space or J | X / Square | Strike button |
 | Kick | K or E | A / Cross | Kick button |
 | Nitro | W, Up or Shift | Right trigger | Nitro button |
+| Overdrive | Q or F | Either bumper | Flame button |
 | Brake | S or Down | Left trigger | Drag left thumb down |
 
 ## The five areas
@@ -149,7 +150,7 @@ Rachel's note after the first try: the intro must be way quicker, with far fewer
 
 Rachel picked all three from a list on December 29. Each one is playable before the next one starts.
 
-### 1. Overdrive
+### 1. Overdrive ✓
 
 Fight with style, or get the crowd to cheer, and a ring fills up. Press it, and for four bars of music the world slows down while you don't. Every hit is huge, it lands on both sides, and cars fly out of your way.
 

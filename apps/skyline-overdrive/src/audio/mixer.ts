@@ -18,8 +18,8 @@ export interface PlayOptions {
 const VOICES = 26
 
 /**
- * The desk. Engines, impacts and weather share one path so slow motion can muffle the whole
- * world at once. Music has its own path, and dips out of the way of big hits.
+ * The desk. Slow motion muffles everything that is slowed down: weather goes with the world, while engines,
+ * impacts and music go with the player. Music has a path of its own, and dips out of the way of big hits.
  */
 export class Mixer {
   readonly ctx: BaseAudioContext
@@ -33,6 +33,7 @@ export class Mixer {
   /** Engine sound bouncing off the tunnel. */
   readonly tunnel: GainNode
   private readonly worldTone: BiquadFilterNode
+  private readonly ownTone: BiquadFilterNode
   private readonly musicTone: BiquadFilterNode
   private readonly musicDuck: GainNode
   private readonly master: GainNode
@@ -50,14 +51,18 @@ export class Mixer {
     const ceiling = new WaveShaperNode(ctx, { curve: driveCurve(1.35), oversample: '2x' })
     this.master.connect(sparkle).connect(press).connect(trim).connect(ceiling).connect(ctx.destination)
 
-    this.worldTone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: 0.6 })
+    const tone = (q: number) => new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: q })
+    this.worldTone = tone(0.6)
     this.worldTone.connect(this.master)
+    this.ownTone = tone(0.6)
+    this.ownTone.connect(this.master)
     this.effects = gain(0.8)
     this.engines = gain(0.23)
     this.ambience = gain(0.27)
-    for (const bus of [this.effects, this.engines, this.ambience]) bus.connect(this.worldTone)
+    this.ambience.connect(this.worldTone)
+    for (const bus of [this.effects, this.engines]) bus.connect(this.ownTone)
 
-    this.musicTone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: 0.7 })
+    this.musicTone = tone(0.7)
     this.musicDuck = gain(1)
     this.music = gain(0.43)
     this.music.connect(this.musicTone).connect(this.musicDuck).connect(this.master)
@@ -67,11 +72,11 @@ export class Mixer {
 
     this.space = gain(1)
     const air = new ConvolverNode(ctx, { buffer: bakeSpace(ctx.sampleRate, 2.4, 0.42) })
-    this.space.connect(air).connect(gain(0.55)).connect(this.worldTone)
+    this.space.connect(air).connect(gain(0.55)).connect(this.ownTone)
 
     this.tunnel = gain(0)
     const walls = new ConvolverNode(ctx, { buffer: bakeSpace(ctx.sampleRate, 1.1, 0.8) })
-    this.engines.connect(this.tunnel).connect(walls).connect(gain(0.9)).connect(this.worldTone)
+    this.engines.connect(this.tunnel).connect(walls).connect(gain(0.9)).connect(this.ownTone)
   }
 
   get now(): number {
@@ -97,11 +102,11 @@ export class Mixer {
     return source
   }
 
-  /** Follows the clock of the race: 1 is full speed, close to 0 is a frozen moment. */
-  setPace(pace: number): void {
-    const slow = clamp01((1 - pace) * 1.25)
-    glide(this.worldTone.frequency, 20000 * 0.03 ** slow, this.now, 0.05)
-    glide(this.musicTone.frequency, 20000 * 0.028 ** slow, this.now, 0.06)
+  /** Follows the clocks of the world and of the player: 1 is full speed, close to 0 is a frozen moment. */
+  setPace(world: number, own: number): void {
+    const highest = (pace: number) => 20000 * 0.03 ** clamp01((1 - pace) * 1.25)
+    glide(this.worldTone.frequency, highest(world), this.now, 0.05)
+    for (const { frequency } of [this.ownTone, this.musicTone]) glide(frequency, highest(own), this.now, 0.05)
   }
 
   setTunnel(amount: number): void {

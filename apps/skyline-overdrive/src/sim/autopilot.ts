@@ -44,7 +44,17 @@ export class Autopilot {
       brake: escape === 'brake',
       strike,
       kick,
+      overdrive: this.wantsOverdrive(race),
+      cheer: 0,
     }
+  }
+
+  /** Beginners press the button whenever they notice it. The better the rider, the more it is saved for a fight. */
+  private wantsOverdrive({ overdrive, player, rivals }: Race): boolean {
+    if (!overdrive.ready) return false
+    const near = rivals.filter(({ state, s }) => state !== 'down' && s > player.s - 4 && s < player.s + 30).length
+    const patience = near > 1 ? 0 : near === 1 ? this.skill * 0.3 : Math.sqrt(this.skill)
+    return this.rng.chance((0.006 + this.skill * 0.04) * (1 - patience))
   }
 
   private quarry(race: Race): Rival | null {
@@ -56,12 +66,14 @@ export class Autopilot {
   }
 
   private pickLine(race: Race, rival: Rival | null): number {
-    const { player, traffic, hazards: { mines, barrels } } = race
+    const { player, traffic, overdrive: { on }, hazards: { mines, barrels } } = race
     const alongside = rival !== null && Math.abs(rival.s - player.s) < rival.body.halfLength + 6.05
-    const wanted = alongside ? rival.x - sideOf(rival.x - player.x) * (1.7 + extraWidth(rival, player)) : rival ? rival.x : player.x
     const look = 24 + this.skill * 62
+    // In overdrive, traffic is there to be hit.
+    const target = on ? traffic.vehicles.find(({ s }) => s > player.s && s < player.s + look) ?? rival : rival
+    const wanted = alongside ? rival.x - sideOf(rival.x - player.x) * (1.7 + extraWidth(rival, player)) : target ? target.x : player.x
     const danger = (x: number) => {
-      const room = traffic.clearAhead(player.s, x, 0.9)
+      const room = on ? Infinity : traffic.clearAhead(player.s, x, 0.9)
       const mine = [...mines, ...barrels].some((item) => item.s > player.s && item.s - player.s < look && Math.abs(item.x - x) < 1.6)
       return (room < look ? 60 - room * 0.5 : 0) + (mine ? 30 : 0)
     }

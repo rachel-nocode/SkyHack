@@ -49,7 +49,7 @@ void main() {
     shine += uLamps[i].w * 0.05 / (dot(toLamp, toLamp) + 8.0);
   }
   vec3 color = (uTone * skyGradient(vec3(0.0, 0.25, -1.0)) * 1.6 + uFlash * 0.4) * shine;
-  gl_FragColor = vec4(color, 0.0) * line * vFade;
+  gl_FragColor = vec4(chill(color, length(vWorld - cameraPosition)), 0.0) * line * vFade;
 }
 `
 

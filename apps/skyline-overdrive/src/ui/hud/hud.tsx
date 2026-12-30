@@ -6,6 +6,7 @@ import { BossBar } from './boss-bar'
 import { Callouts, Countdown, Feed } from './callouts'
 import { Coach } from './coach'
 import { EdgeWarning } from './edges'
+import { OverdriveDial } from './overdrive-dial'
 import { Plates } from './plates'
 import { RadioLine } from './radio-line'
 import { Route } from './route'
@@ -42,7 +43,10 @@ export function Hud({ game }: { game: Game }) {
       <div className="hud-right">
         <Score game={game} />
         <Feed game={game} />
-        <Speed game={game} />
+        <div className="dash">
+          {device !== 'touch' && <OverdriveDial game={game} device={device} />}
+          <Speed game={game} />
+        </div>
       </div>
       <Callouts game={game} />
       {!story && <Countdown game={game} />}

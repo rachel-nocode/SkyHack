@@ -157,7 +157,7 @@ export function streetWallMaterial(rooms: Painted): THREE.Material {
       .replace('#include <fog_fragment>', /* glsl */ `
         #include <fog_fragment>
         float dist = length(vWorld - cameraPosition);
-        gl_FragColor.rgb += shining * gleam(hazeTo(vWorld, cameraPosition, dist), dist);
+        gl_FragColor.rgb += chill(shining * gleam(hazeTo(vWorld, cameraPosition, dist), dist), dist);
       `)
   } })
 }

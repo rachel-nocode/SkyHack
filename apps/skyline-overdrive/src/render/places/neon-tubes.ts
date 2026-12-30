@@ -48,7 +48,7 @@ void main() {
   vAcross = position.x;
   vAlong = aTo.w + metres * position.y;
   vBeat = aBeat;
-  vTone = aTone * min(radius * 2.4 / thick, 1.0) * exp(-hazeTo(at, cameraPosition, dist) * 0.3);
+  vTone = chill(aTone * min(radius * 2.4 / thick, 1.0) * exp(-hazeTo(at, cameraPosition, dist) * 0.3), dist);
   gl_Position = projectionMatrix * viewMatrix * vec4(at + across * position.x * thick, 1.0);
 }
 `

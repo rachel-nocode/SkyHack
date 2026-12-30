@@ -204,6 +204,53 @@ const RECIPES = {
       kit.noise({ color: 'brown', attack: 0.05, decay: 1.1, gain: 0.7, filter: { type: 'lowpass', from: 900, to: 70 } })
     },
   },
+  /** The meter is full. */
+  overdriveReady: {
+    seconds: 1.6, peak: 0.6,
+    build(kit) {
+      swell(kit, [NOTE.e3, NOTE.b3, NOTE.e4], 0.22, 0.9, 3400, 0.8)
+      for (const [i, note] of [NOTE.e5, NOTE.g5, NOTE.b5, NOTE.e6].entries()) bell(kit, i * 0.055, note, 0.7, 0.26)
+      thud(kit, 0, 120, 44, 0.4, 0.7)
+    },
+  },
+  /** The world grinding down while the player catches fire. */
+  overdriveOn: {
+    seconds: 3, peak: 1,
+    build(kit) {
+      const body = kit.through(kit.drive(4))
+      thud(body, 0, 150, 23, 1.9, 1)
+      body.noise({ attack: 0.003, decay: 0.9, gain: 0.8, filter: { type: 'lowpass', from: 9000, to: 110 } })
+      crack(kit, 0, 2600, 1, 0.04)
+      kit.modes({ base: 208, ratios: SHEET, ring: 1.6, gain: 0.3 })
+      // A record being stopped by hand.
+      kit.tone({ type: 'sawtooth', from: NOTE.e5, to: 41.2, glide: 0.55, attack: 0.004, decay: 0.8, gain: 0.4, filter: { type: 'lowpass', from: 6000, to: 300, q: 1.6 } })
+      swell(kit, [NOTE.e2, NOTE.b2, NOTE.e3, NOTE.g3, NOTE.b3], 0.05, 2.2, 4200, 0.7)
+      kit.noise({ at: 0.05, color: 'crackle', attack: 0.05, decay: 1.6, gain: 1, filter: { type: 'highpass', from: 1400 } })
+    },
+  },
+  /** And getting going again. */
+  overdriveOff: {
+    seconds: 1.4, peak: 0.7,
+    build(kit) {
+      kit.noise({ color: 'pink', attack: 0.2, decay: 0.3, gain: 0.9, filter: { type: 'bandpass', from: 300, to: 5200, q: 0.9 } })
+      kit.tone({ type: 'sawtooth', from: 41.2, to: NOTE.e4, glide: 0.24, attack: 0.18, decay: 0.2, gain: 0.35, filter: { type: 'lowpass', from: 400, to: 5000, q: 1.4 } })
+      thud(kit, 0.2, 110, 40, 0.6, 0.9)
+      crack(kit, 0.2, 2200, 0.6, 0.05)
+    },
+  },
+  /** Somebody else's car leaving the road, very fast. */
+  smash: {
+    seconds: 2, peak: 1,
+    build(kit) {
+      const body = kit.through(kit.drive(3.8))
+      thud(body, 0, 142, 30, 0.7, 1)
+      body.noise({ decay: 0.36, gain: 0.9, filter: { type: 'lowpass', from: 5200, to: 150 } })
+      crack(kit, 0, 1800, 1.1, 0.07)
+      kit.modes({ base: 156, ratios: SHEET, ring: 0.8, gain: 0.45 })
+      wreckage(kit, 0.01, 0.9, 18, 0.6)
+      swish(kit, 0.06, [700, 2600, 260], 1, 0.7)
+    },
+  },
   /** The camera racing back to the road after a takedown. Builds until time runs at full speed again. */
   rushBack: {
     seconds: 0.8, peak: 0.4,

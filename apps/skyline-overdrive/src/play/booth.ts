@@ -1,3 +1,4 @@
+import type { OverdriveState } from '../sim/overdrive'
 import type { StretchId } from '../sim/track'
 import type { ScoreEntry } from './scores'
 
@@ -11,6 +12,8 @@ export interface LiveRide {
   place?: number
   /** What is left in the box's battery, from 0 to 1. Only in the story. */
   charge?: number
+  /** The ring the crowd can help to fill, from 0 to 1. */
+  overdrive: { meter: number; state: OverdriveState }
   /** The stretch of road, and what the sign over it says. */
   stretch: StretchId
   road: string
@@ -22,6 +25,8 @@ export interface LiveRide {
 export type BoothMessage =
   | { type: 'ride'; ride: LiveRide }
   | { type: 'scores'; entries: ScoreEntry[]; newest?: string }
+  /** From the crowd's window to the player's: how loud it is over there, from 0 to 1. */
+  | { type: 'cheer'; loudness: number }
 
 /**
  * Links the player's window to the crowd's window on the same machine.

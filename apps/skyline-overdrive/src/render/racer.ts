@@ -126,6 +126,13 @@ export class Racer implements Actor {
     return this.figure.joints
   }
 
+  /** What gives them their shape, each with a simpler version of itself. Small parts have none, and nobody will miss them. */
+  get outline(): Array<{ mesh: THREE.Mesh; simple: THREE.BufferGeometry }> {
+    const { garage: { bike }, figure, weapon } = this
+    const pieces = Object.entries(this.pieces).flatMap(([name, mesh]) => (bike[name][1] ? { mesh, simple: bike[name][1] } : []))
+    return [...pieces, ...figure.meshes.map((mesh, i) => ({ mesh, simple: figure.simple[i] })), { mesh: weapon, simple: weapon.geometry }]
+  }
+
   /** Straps something to the bike. From then on it goes wherever the bike goes. */
   mount(thing: THREE.Object3D): void {
     this.bike.add(thing)
@@ -221,6 +228,7 @@ export class Racer implements Actor {
     const blink = this.blinking > 0 ? 0.1 + 0.1 * Math.sin(context.time * 34) : 0
     this.bikePaint.paint.uHurt.value = this.flash * 0.18 + blink
     this.figure.paint.paint.uHurt.value = this.flash * 0.42 + blink
+    this.bikePaint.paint.uBlaze.value = this.figure.paint.paint.uBlaze.value = context.blaze
     if (this.crashed) this.updateCrash(context.pace, dt)
     else this.updateRide(rider, context, dt)
     this.figure.follow()

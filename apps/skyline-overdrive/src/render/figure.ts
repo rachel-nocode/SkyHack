@@ -33,6 +33,11 @@ export class Figure {
     this.meshes.forEach((mesh, i) => { mesh.geometry = this.levels[i][level] })
   }
 
+  /** The next simpler version of each mesh. */
+  get simple(): THREE.BufferGeometry[] {
+    return this.levels.map((levels) => levels[1])
+  }
+
   /** Moves the body to where the joints are now. */
   follow(): void {
     poseBones(this.joints, this.aim, this.bones)

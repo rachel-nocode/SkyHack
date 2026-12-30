@@ -9,6 +9,7 @@ import { extraLength, extraWidth, isWindingUp, type Rider, type Side } from '../
 import type { Rival } from '../sim/rival'
 import { PLAYER_COLORS } from '../sim/roster'
 import { ROAD_HALF_WIDTH } from '../sim/track'
+import type { Flung } from '../sim/traffic'
 import type { Effects } from './act'
 import type { Actor, Blow, RideContext } from './actor'
 import type { Art } from './art'
@@ -22,6 +23,7 @@ import { Flames } from './flames'
 import { Gates } from './gates'
 import { GlowRibbons } from './glow-ribbons'
 import { HeartBox } from './heart-box'
+import { OverdriveLook } from './overdrive-look'
 import { Particles } from './particles'
 import type { Passenger } from './passenger'
 import type { Photo } from './photo'
@@ -34,7 +36,7 @@ import { RoadGlow } from './road-glow'
 import { Sparks } from './sparks'
 import type { Stage } from './stage'
 import type { Crash } from './takedown-shot'
-import { TrafficView } from './traffic-view'
+import { paintOf, TrafficView } from './traffic-view'
 import { Weather } from './weather'
 
 /** Riding into a gate that has already shut. Nothing goes anywhere but up. */
@@ -42,6 +44,8 @@ const FLATTENED: Blow = { side: 1, overEdge: false, shove: 1.2, lift: 3 }
 const FIREWORKS = ['#ff6b3d', '#ffd166', '#46d2ff', '#ff4f9a', '#fff4de'].map((color) => new THREE.Color(color))
 /** How big the bang is when something on four wheels goes up, and how hard it takes off. */
 const WRECKING = { boom: 1.7, lift: 3.4, shove: 5 } as const
+/** After-images of the player in overdrive. */
+const ECHOES: Record<Quality['id'], number> = { high: 3, medium: 2, low: 0 }
 
 /**
  * Turns the race's numbers and events into a picture. It never changes the race,
@@ -55,6 +59,7 @@ export class Show {
   private readonly stage: Stage
   private readonly crew: Crew
   private readonly box = new HeartBox()
+  private readonly overdrive: OverdriveLook
   /** Nobody, until the last scene. */
   private passenger: Passenger | null = null
   private readonly traffic: TrafficView
@@ -86,6 +91,7 @@ export class Show {
     const simple = quality.id === 'low'
     this.crew = new Crew(art, simple)
     this.crew.onScuff = (scuff) => this.scuff(scuff)
+    this.overdrive = new OverdriveLook(this.player, ECHOES[quality.id])
     this.player.mount(this.box.group)
     this.gates.onSlam = (s) => this.slam(s)
     this.camera = new ChaseCamera(stage.camera)
@@ -101,6 +107,7 @@ export class Show {
     this.effects = { glow: this.glow, flames: this.flames, ribbons: this.ribbons, sparks: this.sparks, trails: 1 }
     this.extras = [
       this.crew.foes, this.traffic.group, this.props.group, this.gates.group, this.debris.mesh, this.flames.mesh, this.ribbons.mesh, this.particles.group, this.weather.group,
+      this.overdrive.group,
     ]
     stage.world.scene.add(this.player.group, this.glow.mesh, ...this.extras)
   }
@@ -117,6 +124,7 @@ export class Show {
     this.particles.clear()
     this.debris.clear()
     this.weather.calm()
+    this.overdrive.clear()
     this.hurt = 0
     this.whiteout = 0
     this.drained = 0
@@ -201,7 +209,7 @@ export class Show {
         camera.punch(event.type === 'pad' ? 14 : 9)
         camera.shake(0.2)
         this.rush = 1
-        sparks.kickOff(race.player)
+        sparks.kickOff(race.player, race.overdrive.on)
         break
       case 'pickup':
         sparks.collect(spotOf(race.player, 0.9), race.player.v, new THREE.Color(PICKUP_COLORS[event.kind]))
@@ -234,6 +242,16 @@ export class Show {
         camera.shake(0.4)
         break
       }
+      case 'overdriveReady':
+        sparks.collect(spotOf(race.player, 0.9), race.player.v, FIREWORKS[0])
+        camera.punch(4)
+        break
+      case 'overdrive':
+        this.showOverdrive(event.on, race)
+        break
+      case 'smashed':
+        this.showSmash(race.traffic.flung.at(-1)!, race)
+        break
       case 'gateShut':
         this.slam(race.track.course.length)
         break
@@ -251,6 +269,27 @@ export class Show {
 
   private get player(): Racer {
     return this.crew.player.actor
+  }
+
+  private showOverdrive(on: boolean, { player }: Race): void {
+    const { overdrive, sparks, camera } = this
+    overdrive.turn(on)
+    this.whiteout = on ? 0.45 : 0.25
+    camera.shake(on ? 0.5 : 0.3)
+    if (!on) return
+    sparks.ignite(player)
+    camera.punch(17)
+    this.rush = 1
+  }
+
+  /** Traffic that the player rode straight through. */
+  private showSmash({ vehicle, side }: Flung, { player }: Race): void {
+    const spot = { s: vehicle.s - vehicle.halfLength, x: vehicle.x, h: 0.6 }
+    this.sparks.explode(spot, player.v * 0.6, 0.5)
+    this.sparks.clash(spot, player.v, side, 30, false)
+    this.debris.burst({ ...spot, vs: player.v * 0.85, vx: side * 5, vh: 4, count: 20, size: 0.2, spread: 8, color: paintOf(vehicle) })
+    this.camera.shake(0.7)
+    this.camera.punch(7)
   }
 
   private showHit(event: Extract<RaceEvent, { type: 'hit' }>, race: Race): void {
@@ -343,6 +382,8 @@ export class Show {
   /** `dt` is real time. The race has already moved on by `dt * race.pace`. */
   update(race: Race, input: RaceInput, dt: number): void {
     const raceDt = dt * race.pace
+    // In overdrive the player lives faster than everyone else.
+    const own = raceDt * race.overdrive.quick
     this.time += raceDt
     this.watching = damp(this.watching, race.takedown ? 1 : 0, 9, dt)
     this.celebrating = race.goal.won ? this.celebrating + raceDt : 0
@@ -353,10 +394,11 @@ export class Show {
     this.glow.begin()
     this.flames.begin()
     this.ribbons.begin(eye)
-    this.updatePlayer(race, input, raceDt)
+    this.updatePlayer(race, input, own)
+    this.overdrive.update(this.player, player, race.overdrive, this.glow, this.sparks, dt, own)
     this.crew.update(race, (rival) => this.foeContext(rival, race), this.effects, eye, raceDt)
     this.aimHeadlight()
-    this.traffic.update(race.traffic.vehicles, eye, this.glow, this.time)
+    this.traffic.update(race.traffic, eye, this.effects, this.time, raceDt)
     this.props.update(race, player.s, this.time, this.glow, 1 - this.watching)
     this.debris.update(raceDt)
     // Fireworks are for races. Nobody on the way to the hospital has time for them.
@@ -380,14 +422,15 @@ export class Show {
     actor.group.visible = true
     actor.setDistance(roadPoint(spot.s, spot.x, spot.h, POINT).distanceTo(this.stage.camera.position))
     this.crew.player.update(player, {
-      boosting: player.state === 'ride' && (race.boosting || player.surge > 0),
+      boosting: player.state === 'ride' && (race.boosting || player.surge > 0 || race.overdrive.on),
       braking: brake,
       steer,
       guarding: false,
       // Rises out of the saddle and lifts the weapon. On the way to somebody, there is only time for a short one.
       cheer: smoothstep(0, 0.6, this.celebrating) * (arrives(race.goal) ? 1 - smoothstep(2.2, 3, this.celebrating) : 1),
+      blaze: this.overdrive.heat,
       time: this.time,
-      pace: race.pace,
+      pace: race.pace * race.overdrive.quick,
     }, this.effects, dt)
     if (race.goal.kind === 'delivery') this.box.update(race.goal, actor.crashed ? actor.wreckSpot : spot, this.glow)
     if (race.goal.kind === 'outing') this.passenger?.update(actor.matrix, actor.pose.joints, this.time)
@@ -402,6 +445,7 @@ export class Show {
       steer: clamp(vx / 8, -1, 1),
       guarding: profile.guards && state === 'ride' && near && !isWindingUp(rival) && attack === null,
       cheer: 0,
+      blaze: 0,
       time: this.time,
       pace,
     }
@@ -424,7 +468,7 @@ export class Show {
     else if (camera.mode === 'wreck' && player.state !== 'down') camera.switchTo('chase', true)
     else if (camera.landed) camera.switchTo('chase', false)
     camera.update({
-      subject: { spot: racer.spot, speed: player.v, drift: player.vx, lean: racer.lean, boost: this.crew.player.boost },
+      subject: { spot: racer.spot, speed: player.v, drift: player.vx, lean: racer.lean, boost: this.crew.player.boost, overdrive: this.overdrive.depth },
       fight: this.nearestFight(race),
       crash: this.crash(race),
       solids: [...race.traffic.vehicles, ...this.crew.solids],
@@ -492,7 +536,7 @@ export class Show {
     lens.focus.copy(this.camera.focus)
     lens.hurt = this.hurt
     lens.flash = this.whiteout
-    const slow = race.phase === 'racing' ? 1 - race.pace : 0
+    const slow = race.phase === 'racing' ? 1 - race.pace * race.overdrive.quick : 0
     lens.saturation = damp(lens.saturation, 1 - this.drained * 0.55 - slow * 0.12, 7, dt)
   }
 
@@ -507,7 +551,7 @@ export class Show {
 
   dispose(): void {
     this.passenger?.dispose()
-    for (const part of [this.crew, this.box, this.weather, this.traffic, this.props, this.gates, this.particles, this.debris, this.flames, this.ribbons, this.glow]) part.dispose()
+    for (const part of [this.crew, this.box, this.overdrive, this.weather, this.traffic, this.props, this.gates, this.particles, this.debris, this.flames, this.ribbons, this.glow]) part.dispose()
   }
 }
 

@@ -151,7 +151,7 @@ void main() {
   shape *= clear;
   cover *= clear;
   if (shape <= 0.002) discard;
-  vec3 color = throughAir(light, vWorld, cameraPosition);
+  vec3 color = hazed(light, vWorld, cameraPosition);
   // Glowing things add light, smoke and chips cover what is behind them. Both fit one kind of blending.
   gl_FragColor = vec4(vKind == 1 || vKind == 4 ? color * cover : light * shape, cover);
 }

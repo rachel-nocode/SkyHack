@@ -27,6 +27,9 @@ export type RaceEvent =
   | { type: 'jump'; rider: number }
   | { type: 'land'; rider: number; force: number; airTime: number }
   | { type: 'leap' }
+  | { type: 'overdriveReady' }
+  | { type: 'overdrive'; on: boolean }
+  | { type: 'smashed'; s: number; x: number; side: Side }
   | { type: 'pad' }
   | { type: 'boost' }
   | { type: 'empty' }

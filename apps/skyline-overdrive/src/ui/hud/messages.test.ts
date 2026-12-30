@@ -75,3 +75,14 @@ describe('the small rewards', () => {
     expect(reward({ type: 'blocked', rider: rig?.id ?? 0, side: 1 }, race)?.title).toBe('Only the tanks break')
   })
 })
+describe('overdrive', () => {
+  it('is named when it starts, and ends without a word', () => {
+    const race = inArea()
+    expect(headline({ type: 'overdrive', on: true }, race)?.title).toBe('Overdrive')
+    expect(headline({ type: 'overdrive', on: false }, race)).toBeNull()
+  })
+
+  it('says what a car was worth', () => {
+    expect(reward({ type: 'smashed', s: 900, x: 0, side: 1 }, inArea())).toEqual({ title: 'Smashed', detail: '+200' })
+  })
+})

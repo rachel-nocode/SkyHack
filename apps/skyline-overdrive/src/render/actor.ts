@@ -9,6 +9,8 @@ export interface RideContext {
   steer: number
   guarding: boolean
   cheer: number
+  /** 0 to 1, how hard overdrive makes them burn. */
+  blaze: number
   time: number
   /** How fast race time runs: below 1 in slow motion. */
   pace: number

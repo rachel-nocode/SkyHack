@@ -116,7 +116,7 @@ function moveVertically(rider: Rider, result: MoveResult, track: Track, dt: numb
   if (!rider.airborne && ground >= rider.h - 0.05) {
     rider.h = ground
     // Remember how fast the ramp lifts the bike, so leaving it launches at the right angle.
-    rider.vh = slope * rider.v
+    rider.vh = slope * Math.min(rider.v, PAD_SPEED)
     return
   }
   if (!rider.airborne) {

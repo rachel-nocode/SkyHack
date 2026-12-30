@@ -128,6 +128,7 @@ export class Game {
     this.show.weather.onStrike = (distance) => this.live && sound.thunder(distance)
     this.show.onFirework = (distance) => this.live && sound.play('firework', Math.min(1, 34 / distance))
     this.radio.changes.listen((line) => this.live && sound.play(line ? 'radioOn' : 'radioOff'))
+    this.booth.listen((message) => message.type === 'cheer' && this.controls.hear(message.loudness))
     this.controls.onDevice = (device) => this.change({ device })
     this.controls.onMenu = (key) => this.pressed(key)
     this.controls.onTouch = () => {
@@ -389,6 +390,8 @@ export class Game {
     else if (event.type === 'wreck') controls.rumble(1, 500)
     else if (event.type === 'crunch' || event.type === 'tankBurst') controls.rumble(0.8, 220)
     else if (event.type === 'gateShut') controls.rumble(1, 380)
+    else if (event.type === 'overdrive' && event.on) controls.rumble(1, 450)
+    else if (event.type === 'smashed') controls.rumble(0.8, 160)
     else if (event.type === 'blast' && event.hitPlayer) controls.rumble(1, 320)
     else if (event.type === 'land' && event.rider === PLAYER_ID && event.force > 5) controls.rumble(Math.min(1, event.force / 14), 120)
     else if (event.type === 'bump' || (event.type === 'scrape' && event.rider === PLAYER_ID)) controls.rumble(0.5, 90)
@@ -409,7 +412,7 @@ export class Game {
   private tellBooth(): void {
     this.sinceBooth = 0
     const { race, state } = this
-    const { player, goal, score, knockouts, track: { course } } = race
+    const { player, goal, score, knockouts, overdrive, track: { course } } = race
     const share = (s: number) => clamp01(s / course.length)
     const { id, name } = race.track.stretchAt(player.s)
     this.booth.send({
@@ -418,6 +421,7 @@ export class Game {
         riding: this.live && state.screen === 'race',
         score: Math.round(score.total), mph: Math.round(player.v * MPH), knockouts,
         ...(goal.kind === 'race' && { place: goal.place }), ...(goal.kind === 'delivery' && { charge: goal.charge }),
+        overdrive: { meter: overdrive.meter, state: overdrive.state },
         stretch: id, road: name, progress: share(player.s), marks: course.stretches.slice(1).map(({ from }) => share(from)),
       },
     })

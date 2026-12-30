@@ -12,6 +12,7 @@ export function Speed({ game }: { game: Game }) {
     write(speed.current, String(Math.round(race.player.v * MPH)))
     fill(nitro.current, race.nitro)
     root.current?.classList.toggle('burning', race.boosting)
+    root.current?.classList.toggle('blazing', race.overdrive.on)
   })
   useRaceEvent(game, (event) => {
     if (event.type === 'empty') nitro.current?.animate([{ opacity: 0.2 }, { opacity: 1 }, { opacity: 0.2 }, { opacity: 1 }], { duration: 320 })

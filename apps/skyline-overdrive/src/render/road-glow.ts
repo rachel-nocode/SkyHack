@@ -37,6 +37,9 @@ void main() {
     // The dark under something that touches the road along its whole length.
     vec2 off = abs(vUv);
     power = smoothstep(1.0, 0.15, off.x) * smoothstep(1.0, 0.62, off.y);
+  } else if (vShape == 5) {
+    // A wave running outwards: sharp in front, and fading behind.
+    power = pow(smoothstep(0.5, 0.95, r), 4.0) * smoothstep(1.0, 0.95, r);
   } else {
     power = pow(max(0.0, 1.0 - r), 1.5);
   }
@@ -45,13 +48,13 @@ void main() {
 }
 `
 
-export type GlowShape = 'soft' | 'ring' | 'beam' | 'smear' | 'contact'
-const SHAPES: readonly GlowShape[] = ['soft', 'ring', 'beam', 'smear', 'contact']
+export type GlowShape = 'soft' | 'ring' | 'beam' | 'smear' | 'contact' | 'wave'
+const SHAPES: readonly GlowShape[] = ['soft', 'ring', 'beam', 'smear', 'contact', 'wave']
 
 const matrix = new THREE.Matrix4()
 const size = new THREE.Matrix4()
 
-/** Light and shade lying on the road: contact shadows, headlights, reflections, target rings. */
+/** Light and shade lying on the road: contact shadows, headlights, reflections, target rings, shock waves. */
 export class RoadGlow {
   readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
   private readonly lights: THREE.InstancedBufferAttribute

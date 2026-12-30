@@ -212,7 +212,7 @@ export function facadeMaterial(): THREE.Material {
       .replace('#include <fog_fragment>', /* glsl */ `
         #include <fog_fragment>
         float dist = length(vWorld - cameraPosition);
-        gl_FragColor.rgb += windows * gleam(hazeTo(vWorld, cameraPosition, dist), dist);
+        gl_FragColor.rgb += chill(windows * gleam(hazeTo(vWorld, cameraPosition, dist), dist), dist);
       `)
       .replace('#include <map_fragment>', numbered(/* glsl */ `
         int style = int(vFacade.x + 0.5);

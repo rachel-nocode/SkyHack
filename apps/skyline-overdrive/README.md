@@ -30,6 +30,7 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 | Strike | Space or J | X | Strike button |
 | Kick | K or E | A | Kick button |
 | Nitro | W, Up or Shift | Right trigger | Nitro button |
+| Overdrive | Q or F | Either bumper | The flame |
 | Brake | S or Down | Left trigger | Left thumb, down |
 | Pause | Esc or P | Start | Pause button |
 
@@ -38,6 +39,7 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 - **Keep the heart charged.** Its battery always runs down. Every knockout charges it, so running away is never the answer.
 - **Let the road do the work.** Kick a rider into the barrier, over the edge or into traffic. A crash hurts them far more than a hit.
 - **Strike while they wind up.** That is a counter, and it does double damage.
+- **Fill the ring, then let go.** Fighting with style fills it. When the flame lights up, press Q. For four bars of music the world slows down and you don't, every hit is huge, and cars fly out of your way.
 - **Let cars hurt themselves.** When a car's lights flash, brake or boost. It swings past you, into the barrier or into one of its own.
 - **Send barrels back.** Swing at them as they roll towards you.
 - **Grab better weapons.** Ride through the sledges and chains on the road.
@@ -56,10 +58,11 @@ If the battery runs out, only that area starts again, and a little kinder each t
 
 - **Quick race** is the one for a queue. Everyone gets a full ride: a crash costs time and places, never the ride.
 - **Crowd screen.** Press **Crowd screen** on the start page, or add `#crowd` to the address. Put that window on a second monitor. It shows who is riding and today's best scores. The view behind them follows the ride.
+- **The crowd can help.** Press Shift+O on the crowd screen, then **Listen to the crowd**. Now cheering fills the rider's Overdrive. Only how loud it is gets used. No sound is kept or sent anywhere.
 - **No internet needed.** Scores and the crowd screen live on that one computer.
 - **One file.** `npm run build:single` folds the whole game into `dist-single/index.html`. Copy it to a USB stick and double-click it.
 - **Runs itself.** With nobody there, it plays a reel of its best moments. The results make way for the next rider by themselves.
-- **Staff panel.** Press Shift+O on the crowd screen to download the scores or clear the day.
+- **Staff panel.** The same Shift+O also downloads the scores or clears the day.
 - **Something to take home.** Every quick race makes a poster with the rider's photo, tag, place and time.
 
 If a machine struggles, add `?quality=low` to the address. The game also lowers its own picture quality when it has to.

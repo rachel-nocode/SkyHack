@@ -20,7 +20,7 @@ export interface ScoreEntry {
 }
 
 const SAMPLES: ReadonlyArray<readonly [tag: string, score: number, place: number, knockouts: number, seconds: number, rank: Rank]> = [
-  ['ACE', 41200, 1, 6, 78, 'S'], ['ZIP', 34600, 2, 5, 80, 'A'], ['REX', 27300, 3, 4, 83, 'A'], ['BEE', 19800, 4, 3, 86, 'B'], ['SKY', 12400, 6, 1, 91, 'B'],
+  ['ACE', 62400, 1, 6, 76, 'S'], ['ZIP', 52700, 2, 5, 78, 'A'], ['REX', 41300, 3, 4, 81, 'A'], ['BEE', 29800, 4, 3, 84, 'B'], ['SKY', 20600, 6, 1, 89, 'B'],
 ]
 
 export function today(): string {

@@ -3,16 +3,18 @@ import type { Game } from '../../play/game'
 import { clamp } from '../../sim/math'
 import { fill, useFrame } from '../hooks'
 import { Icon } from '../icons'
+import { useOverdrive } from './use-overdrive'
 
 /** Pixels of thumb travel for full lock. */
 const REACH = 58
 const BRAKE_AFTER = 46
 
-/** Left thumb steers from wherever it lands. Right thumb has three big buttons. */
+/** Left thumb steers from wherever it lands. Right thumb has four big buttons. */
 export function TouchControls({ game }: { game: Game }) {
   const { controls } = game
   const stick = useRef<HTMLDivElement>(null)
   const nitro = useRef<HTMLButtonElement>(null)
+  const overdrive = useOverdrive<HTMLButtonElement>(game)
   const thumb = useRef<{ id: number; x: number; y: number } | null>(null)
   useFrame(game, () => fill(nitro.current, game.race.nitro))
 
@@ -55,9 +57,10 @@ export function TouchControls({ game }: { game: Game }) {
       <div className="steer-hint" aria-hidden="true">Steer</div>
       <button type="button" className="pad pad-strike" onPointerDown={() => controls.press('strike')}><Icon name="pipe" />Strike</button>
       <button type="button" className="pad pad-kick" onPointerDown={() => controls.press('kick')}><Icon name="kick" />Kick</button>
-      <button type="button" className="pad pad-nitro" ref={nitro} onPointerDown={hold(true)} onPointerUp={hold(false)} onPointerCancel={hold(false)}>
+      <button type="button" className="pad ring pad-nitro" ref={nitro} onPointerDown={hold(true)} onPointerUp={hold(false)} onPointerCancel={hold(false)}>
         <Icon name="nitro" />Nitro
       </button>
+      <button type="button" className="overdrive pad ring pad-overdrive" aria-label="Overdrive" ref={overdrive} onPointerDown={() => controls.press('overdrive')}><Icon name="flame" /></button>
       <button type="button" className="pad-pause" aria-label="Pause" onClick={() => game.pause(true)}><Icon name="pause" /></button>
     </div>
   )

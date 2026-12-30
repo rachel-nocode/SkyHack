@@ -114,12 +114,14 @@ export class Sparks {
     }))
   }
 
-  kickOff(rider: Rider): void {
+  /** The jets lighting up. `burning` is for overdrive, when they burn orange. */
+  kickOff(rider: Rider, burning: boolean): void {
     const spot = { s: rider.s - 1.05, x: rider.x, h: rider.h + 0.76 }
-    this.flare(spot, rider.v, 1.1, JET, 3.5, 0.14)
+    const color = burning ? FIRE : JET
+    this.flare(spot, rider.v, 1.1, color, 3.5, 0.14)
     this.repeat(18, () => ({
       kind: 'spark', ...spot, vs: rider.v - between(4, 22), vx: jitter() * 4, vh: jitter() * 3,
-      life: between(0.15, 0.4), size: between(0.014, 0.03), gravity: 4, drag: 2, color: JET, power: between(4, 10), streak: 0.04,
+      life: between(0.15, 0.4), size: between(0.014, 0.03), gravity: 4, drag: 2, color, power: between(4, 10), streak: 0.04,
     }))
   }
 
@@ -136,6 +138,29 @@ export class Sparks {
 
   shockwave(spot: RoadSpot, v: number, color: THREE.Color, size: number): void {
     this.particles.spawn({ kind: 'ring', ...spot, vs: v, life: 0.34, size: size * 0.25, grow: size * 3.4, color, power: 2.6 })
+  }
+
+  /** Overdrive starting: a wall of sparks that runs outwards over the road. */
+  ignite(rider: Rider): void {
+    const spot = { s: rider.s, x: rider.x, h: rider.h + 0.8 }
+    this.flare(spot, rider.v, 1.9, FIRE, 6, 0.07)
+    this.repeat(90, (i) => {
+      const angle = (i / 90) * Math.PI * 2
+      const speed = between(16, 34)
+      return {
+        kind: 'spark', ...spot, h: between(0.05, 0.7), vs: rider.v + Math.cos(angle) * speed, vx: Math.sin(angle) * speed, vh: between(0.5, 6),
+        life: between(0.3, 0.8), size: between(0.016, 0.04), gravity: 14, drag: 1.4, bounce: 0.5, color: HOT, power: between(6, 15), streak: 0.03,
+      }
+    })
+  }
+
+  /** Glowing flakes that come off somebody on fire and float away. `heat` runs from 0 to 1. */
+  embers({ s, x, h, v }: Rider, dt: number, heat: number): void {
+    if (Math.random() > heat * 62 * dt * this.amount) return
+    this.particles.spawn({
+      kind: 'spark', s: s - between(0, 1.1), x: x + jitter() * 0.4, h: h + between(0.15, 1.5), vs: v * between(0.8, 0.96), vx: jitter() * 2.4, vh: between(0.3, 3),
+      life: between(0.3, 0.8), size: between(0.012, 0.028), gravity: -2, drag: 0.6, color: FIRE, power: between(4, 12), streak: 0.022,
+    })
   }
 
   /** `size` is 1 for a mine, and more when something bigger goes up. */

@@ -87,17 +87,17 @@ The score board kept the best 100 rides of the day. Anyone below that was told t
 
 ## The JetBrains step
 
-> Not done yet. Rachel fills this in afterwards, and nothing goes here that didn't happen.
+The three biggest changes to how the game plays were saved for WebStorm. Rachel picked them from a list on December 29. Overdrive is the first one done.
 
 | | |
 |---|---|
-| Tool and version | |
-| The job | |
-| What I asked for, in my own words | |
-| What the agent got right first time | |
-| What I sent back, and why | |
-| How I tested it | |
-| Pictures | |
+| Tool | WebStorm 2026.3.2 on Rachel's MacBook, with its built-in MCP server switched on. That lets Claude work inside the editor |
+| What Rachel asked for | "You can drive JetBrains as you see fit to really get this game to be a AAA game" |
+| What was written there | All of Overdrive: the rules, the look, the sound, the ring, the flame button for phones, and the crowd that fills the ring by cheering. Nine new files, and changes in more than fifty others |
+| What WebStorm did | It checked the files as they changed, and its green Run button ran the tests: 13 for Overdrive, 15 for the race |
+| What it caught first | The race used a type it had never been given. WebStorm underlined it within a minute, before any test had run |
+| Who holds the keys | WebStorm asks a person before an AI may start a program. We left that switched on |
+| What happened outside it | A robot rider found the numbers first, in a throwaway copy, with about 1,500 rides. Pictures, sound levels and phone checks were made on a second computer |
 
 ## Check it yourself
 
