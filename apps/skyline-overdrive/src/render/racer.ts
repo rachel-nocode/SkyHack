@@ -11,6 +11,7 @@ import { createPaintMaterial, type PaintMaterial } from './materials'
 import { RiderPose, type PoseInput } from './pose'
 import { onScreen, roadMatrix, roadSpot, type RoadSpot } from './ribbon'
 import type { Art } from './art'
+import { levelAt } from './levels'
 import { JOINTS, type Joints } from './skeleton'
 import { Streamers } from './streamers'
 import {
@@ -132,11 +133,7 @@ export class Racer implements Actor {
 
   /** Swaps in simpler models as a rider gets smaller on screen, and drops the shadow at the end. */
   setDistance(metres: number): void {
-    const { garage } = this
-    let { level } = this
-    // The gap between the two limits stops models flickering back and forth.
-    while (level < FARTHEST.length && metres > FARTHEST[level] * 1.08) level += 1
-    while (level > garage.sharpest && metres < FARTHEST[level - 1] * 0.92) level -= 1
+    const level = levelAt(metres, FARTHEST, this.garage.sharpest, this.level)
     if (level === this.level) return
     this.level = level
     for (const [name, mesh] of Object.entries(this.pieces)) this.shape(name, mesh)

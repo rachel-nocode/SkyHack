@@ -1,7 +1,7 @@
 import type { Race } from '../sim/race'
 import { MOODS, type CloudSheet } from './atmosphere'
 import { sceneryFor } from './places'
-import { loadBike, loadMachine, loadRider, MACHINES, type MachineId, type MachineSculpture, type RiderSculpture, type Sculpture } from './sculptures'
+import { loadBike, loadMachine, loadRider, loadTraffic, MACHINES, type MachineId, type MachineSculpture, type RiderSculpture, type Sculpture } from './sculptures'
 import { Shelf } from './shelf'
 import { loadSky, SKIES } from './skies'
 
@@ -11,17 +11,18 @@ interface Shelves {
   skies: Shelf<CloudSheet, ImageBitmap>
 }
 
-/** Everything that was made ahead of time in `art/`. The bike and its rider are in every ride. */
+/** Everything that was made ahead of time in `art/`. The bike, its rider and the traffic are in every ride. */
 export interface Art extends Shelves {
   bike: Sculpture
   rider: RiderSculpture
+  traffic: Sculpture
 }
 
-/** Gets the bike, its rider, and whatever else the first ride needs. */
+/** Gets what is in every ride, and whatever else the first one needs. */
 export async function loadArt(first: Race): Promise<Art> {
   const shelves: Shelves = { machines: new Shelf(loadMachine), skies: new Shelf(loadSky) }
-  const [bike, rider] = await Promise.all([loadBike(), loadRider(), bringFor(first, shelves)])
-  return { bike, rider, ...shelves }
+  const [bike, rider, traffic] = await Promise.all([loadBike(), loadRider(), loadTraffic(), bringFor(first, shelves)])
+  return { bike, rider, traffic, ...shelves }
 }
 
 /** Waits for anything this ride needs that is not here yet. */

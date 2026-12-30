@@ -6,14 +6,15 @@ import { describe, expect, it } from 'vitest'
 import { BODIES } from '../sim/bodies'
 import * as foes from '../sim/foes'
 import { ROSTER } from '../sim/roster'
+import { VEHICLE_SHAPES } from '../sim/traffic'
 import { EXHAUSTS, FRONT_AXLE, REAR_AXLE } from './bike-model'
 import { lookOf, PLAYER_LOOK } from './cast'
 import { RiderPose } from './pose'
-import { MACHINES, unpackBike, unpackMachine, unpackRider, type MachineId, type Sculpture } from './sculptures'
+import { MACHINES, unpackMachine, unpackPieces, unpackRider, type MachineId, type Sculpture } from './sculptures'
 import { BONES, createSkeleton, type JointId } from './skeleton'
 
 const open = (name: string) => inflateSync(readFileSync(new URL(`./sculptures/${name}.bin`, import.meta.url)))
-const bike = unpackBike(open('bike'))
+const bike = unpackPieces(open('bike'))
 const rider = unpackRider(open('rider'))
 const MACHINE_FILES: Record<MachineId, string> = { car: 'car', hauler: 'hauler', rig: 'tollkeeper' }
 
@@ -36,14 +37,27 @@ function expectWhole(pieces: Sculpture): void {
   }
 }
 
+/** Fails unless each of these pieces comes in three versions, every one simpler than the last. */
+function expectSimpler(pieces: Sculpture, names = Object.keys(pieces)): void {
+  for (const name of names) {
+    const sizes = pieces[name].map((geometry) => geometry.index!.count)
+    expect(sizes, name).toHaveLength(3)
+    expect([...sizes].sort((a, b) => b - a), name).toEqual(sizes)
+  }
+}
+
+/** Fails if a vehicle is not as big as the rules say. Horns, mirrors and spikes may stick out a little. */
+function expectToFill(geometry: THREE.BufferGeometry, { halfWidth, halfLength, height }: Record<'halfWidth' | 'halfLength' | 'height', number>): void {
+  const { min, max } = new THREE.Box3().setFromPoints(corners(geometry))
+  for (const [size, room] of [[max.x, halfWidth], [-min.x, halfWidth], [max.z, halfLength], [-min.z, halfLength], [max.y, height]]) {
+    expect(size).toBeGreaterThan(room * 0.88)
+    expect(size).toBeLessThan(room + 0.55)
+  }
+}
+
 describe('the sculpted bike', () => {
   it('has every piece the game moves, simpler at each distance', () => {
-    const pieces = ['body', 'steering', 'front.tyre', 'front.spokes', 'rear.tyre', 'rear.spokes']
-    for (const name of pieces) {
-      const sizes = bike[name].map((geometry) => geometry.index!.count)
-      expect(sizes, name).toHaveLength(3)
-      expect([...sizes].sort((a, b) => b - a), name).toEqual(sizes)
-    }
+    expectSimpler(bike, ['body', 'steering', 'front.tyre', 'front.spokes', 'rear.tyre', 'rear.spokes'])
     // Brake discs are too small to see from far away.
     for (const name of ['front.disc', 'rear.disc']) expect(bike[name], name).toHaveLength(2)
   })
@@ -68,11 +82,7 @@ describe('the sculpted rider', () => {
   it('has a helmet for everyone, simpler at each distance', () => {
     const riders = [...ROSTER, ...Object.values(foes)].filter(({ ride = 'bike' }) => ride === 'bike')
     const crests = new Set([PLAYER_LOOK, ...riders.map(lookOf)].map(({ shape }) => `crest.${shape.crest}`))
-    for (const name of ['body', ...crests]) {
-      const sizes = rider.pieces[name].map((geometry) => geometry.index!.count)
-      expect(sizes, name).toHaveLength(3)
-      expect([...sizes].sort((a, b) => b - a), name).toEqual(sizes)
-    }
+    expectSimpler(rider.pieces, ['body', ...crests])
   })
 
   it('was sculpted in the pose the game rides in', () => {
@@ -129,21 +139,10 @@ describe.each(MACHINES)('the sculpted %s', (id) => {
 
   it('has every piece the game moves, simpler at each distance', () => {
     expect(Object.keys(pieces).sort()).toEqual(id === 'rig' ? ['body', 'tank', 'wheel'] : ['body', 'wheel'])
-    for (const [name, levels] of Object.entries(pieces)) {
-      const sizes = levels.map((geometry) => geometry.index!.count)
-      expect(sizes, name).toHaveLength(3)
-      expect([...sizes].sort((a, b) => b - a), name).toEqual(sizes)
-    }
+    expectSimpler(pieces)
   })
 
-  it('fills the room the rules give it', () => {
-    const { min, max } = new THREE.Box3().setFromPoints(corners(pieces.body[0]))
-    // Horns, mirrors and spikes may stick out a little.
-    for (const [size, room] of [[max.x, halfWidth], [-min.x, halfWidth], [max.z, halfLength], [-min.z, halfLength], [max.y, height]]) {
-      expect(size).toBeGreaterThan(room * 0.88)
-      expect(size).toBeLessThan(room + 0.55)
-    }
-  })
+  it('fills the room the rules give it', () => expectToFill(pieces.body[0], BODIES[id]))
 
   it('stands on its wheels, with its lamps at the right ends', () => {
     const { min, max } = new THREE.Box3().setFromPoints(corners(pieces.wheel[0]))
@@ -160,6 +159,25 @@ describe.each(MACHINES)('the sculpted %s', (id) => {
       expect(Math.abs(x)).toBeLessThan(halfWidth)
       expect(h).toBeLessThan(height + 0.1)
       expect(Math.abs(z)).toBeLessThan(halfLength + 0.1)
+    }
+  })
+})
+
+describe('the sculpted traffic', () => {
+  const traffic = unpackPieces(open('traffic'))
+
+  it('unpacks without damage', () => expectWhole(traffic))
+
+  it('has every vehicle, simpler at each distance', () => {
+    expect(Object.keys(traffic).sort()).toEqual(['ambulance', 'ambulance.beacons', ...Object.keys(VEHICLE_SHAPES)].sort())
+    expectSimpler(traffic)
+  })
+
+  it.each(Object.entries(VEHICLE_SHAPES))('fills the room the rules give a %s', (kind, room) => {
+    for (const geometry of traffic[kind]) {
+      expectToFill(geometry, room)
+      // It stands on the road, not in it.
+      expect(Math.abs(new THREE.Box3().setFromPoints(corners(geometry)).min.y)).toBeLessThan(0.1)
     }
   })
 })

@@ -83,13 +83,14 @@ export class Show {
 
   constructor(stage: Stage, quality: Quality, art: Art) {
     this.stage = stage
-    this.crew = new Crew(art, quality.id === 'low')
+    const simple = quality.id === 'low'
+    this.crew = new Crew(art, simple)
     this.crew.onScuff = (scuff) => this.scuff(scuff)
     this.player.mount(this.box.group)
     this.gates.onSlam = (s) => this.slam(s)
     this.camera = new ChaseCamera(stage.camera)
     this.weather = new Weather(quality)
-    this.traffic = new TrafficView()
+    this.traffic = new TrafficView(art.traffic, simple)
     this.props = new Props()
     this.particles = new Particles(Math.round(1400 * quality.particles))
     this.sparks = new Sparks(this.particles, quality.particles)
@@ -355,7 +356,7 @@ export class Show {
     this.updatePlayer(race, input, raceDt)
     this.crew.update(race, (rival) => this.foeContext(rival, race), this.effects, eye, raceDt)
     this.aimHeadlight()
-    this.traffic.update(race.traffic.vehicles, this.glow, this.time)
+    this.traffic.update(race.traffic.vehicles, eye, this.glow, this.time)
     this.props.update(race, player.s, this.time, this.glow, 1 - this.watching)
     this.debris.update(raceDt)
     // Fireworks are for races. Nobody on the way to the hospital has time for them.

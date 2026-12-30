@@ -7,6 +7,7 @@ import carFile from './sculptures/car.bin?url'
 import haulerFile from './sculptures/hauler.bin?url'
 import riderFile from './sculptures/rider.bin?url'
 import tollkeeperFile from './sculptures/tollkeeper.bin?url'
+import trafficFile from './sculptures/traffic.bin?url'
 import type { SculptedPose } from './skeleton'
 
 /**
@@ -67,7 +68,9 @@ interface Contents {
 export const MACHINES: readonly MachineId[] = ['car', 'hauler', 'rig']
 const MACHINE_FILES: Record<MachineId, string> = { car: carFile, hauler: haulerFile, rig: tollkeeperFile }
 
-export const loadBike = async (): Promise<Sculpture> => unpackBike(await open(bikeFile))
+export const loadBike = async (): Promise<Sculpture> => unpackPieces(await open(bikeFile))
+/** Every piece is a whole vehicle. */
+export const loadTraffic = async (): Promise<Sculpture> => unpackPieces(await open(trafficFile))
 export const loadRider = async (): Promise<RiderSculpture> => unpackRider(await open(riderFile))
 export const loadMachine = async (id: MachineId): Promise<MachineSculpture> => unpackMachine(await open(MACHINE_FILES[id]))
 
@@ -76,7 +79,7 @@ async function open(file: string): Promise<Uint8Array> {
   return new Uint8Array(await new Response(opened).arrayBuffer())
 }
 
-export const unpackBike = (data: Uint8Array): Sculpture => unpack(data).pieces
+export const unpackPieces = (data: Uint8Array): Sculpture => unpack(data).pieces
 
 export function unpackRider(data: Uint8Array): RiderSculpture {
   const { pieces, contents: { pose, canvas } } = unpack(data)
