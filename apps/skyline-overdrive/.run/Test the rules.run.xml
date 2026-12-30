@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Test the rules" type="JavaScriptTestRunnerVitest" folderName="Skyline Overdrive">
+    <node-interpreter value="project" />
+    <vitest-package value="$PROJECT_DIR$/apps/skyline-overdrive/node_modules/vitest" />
+    <working-dir value="$PROJECT_DIR$/apps/skyline-overdrive" />
+    <vitest-options value="--run" />
+    <envs />
+    <scope-kind value="ALL" />
+    <method v="2" />
+  </configuration>
+</component>
