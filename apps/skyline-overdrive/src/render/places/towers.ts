@@ -39,7 +39,7 @@ interface Body {
   gardens: readonly number[]
 }
 
-const GARDEN = { high: STOREY * 2, deep: 3.6 } as const
+export const GARDEN = { high: STOREY * 2, deep: 3.6 } as const
 const UP = new THREE.Vector3(0, 1, 0)
 
 /** The footprint of a building at one height. */
@@ -58,7 +58,7 @@ export function outline(plan: TowerPlan, sides: number, square: number, scale: n
   })
 }
 
-const floorAt = (y: number, step = STOREY) => BASE + Math.round((y - BASE) / step) * step
+export const floorAt = (y: number, step = STOREY) => BASE + Math.round((y - BASE) / step) * step
 
 /** One side of an outline, and the way it faces. */
 interface Side {
@@ -81,7 +81,7 @@ function seenSides({ seenFrom }: TowerPlan, ring: THREE.Vector3[]): Side[] {
 }
 
 /** A flat sheet in the shape of the tower, with its upper side at the height of the ring. */
-function slab(props: Modeler, ring: THREE.Vector3[], thick: number): void {
+export function slab(props: Modeler, ring: THREE.Vector3[], thick: number): void {
   const under = ring.map((point) => point.clone().setY(point.y - thick))
   props.face([...ring].reverse()).face(under)
   ring.forEach((a, i) => {
@@ -215,7 +215,7 @@ function fins(props: Modeler, plan: TowerPlan, { from, to, ring, smooth, steps, 
 }
 
 /** Walls all the way up, except where the gardens are. */
-function shaft(walls: WallBuilder, props: Modeler, plan: TowerPlan, body: Body, rng: Rng): void {
+export function shaft(walls: WallBuilder, props: Modeler, plan: TowerPlan, body: Body, rng: Rng): void {
   const { from, to, ring, smooth, steps, gardens } = body
   const facade: Facade = [plan.style, plan.seed, plan.tint]
   const spans = wholeWindows(ring(from), plan.style, smooth)
@@ -246,6 +246,13 @@ function pickGardens({ seenFrom }: TowerPlan, from: number, to: number, rng: Rng
   return floors
 }
 
+/** A flat step with a white edge, and trees all along it. */
+export function terrace(props: Modeler, plan: TowerPlan, { to, ring }: Body, tall: number, rng: Rng): void {
+  props.paint(WHITE, 0.6, 0)
+  slab(props, ring(to + 0.3, 0.35), 0.9)
+  greenery(props, plan, ring(to + 0.3, -1), tall, rng)
+}
+
 /** Everything on the roof: a rim, plant rooms, a mast and a line of light, and trees where riders can look down on it. */
 function crown(props: Modeler, plan: TowerPlan, { to, ring }: Body, scale: number, rng: Rng): void {
   props.paint(DARK_STEEL, 0.7, 0.2)
@@ -271,6 +278,11 @@ function crown(props: Modeler, plan: TowerPlan, { to, ring }: Body, scale: numbe
   })
 }
 
+/** A body with four sharp corners. */
+export function boxy(plan: TowerPlan, scale: number, from: number, to: number, gardens: readonly number[]): Body {
+  return { from, to, gardens, smooth: false, steps: 1, ring: (y, out) => outline(plan, 4, 2, scale, 0, y, out) }
+}
+
 /** Slabs that step back on the way up, with trees on every step. */
 function steppedTower(walls: WallBuilder, props: Modeler, plan: TowerPlan, tiers: number, rng: Rng): void {
   const height = plan.top - BASE
@@ -279,25 +291,27 @@ function steppedTower(walls: WallBuilder, props: Modeler, plan: TowerPlan, tiers
     const last = tier === tiers - 1
     const scale = 1 - tier * 0.19
     const to = last ? plan.top : floorAt(BASE + height * (0.62 + tier * 0.17))
-    const ring: Ring = (y, out) => outline(plan, 4, 2, scale, 0, y, out)
-    const body: Body = { from, to, ring, smooth: false, steps: 1, gardens: pickGardens(plan, from, to, rng) }
+    const body = boxy(plan, scale, from, to, pickGardens(plan, from, to, rng))
     shaft(walls, props, plan, body, rng)
     if (last) crown(props, plan, body, scale, rng)
-    else {
-      props.paint(WHITE, 0.6, 0)
-      slab(props, ring(to + 0.3, 0.35), 0.9)
-      greenery(props, plan, ring(to + 0.3, -1), 5.5, rng)
-    }
+    else terrace(props, plan, body, 5.5, rng)
     from = to
   }
 }
 
-/** A rounded tower, which may twist or get slimmer as it climbs. */
-function roundTower(walls: WallBuilder, props: Modeler, plan: TowerPlan, { twist, taper, square }: { twist: number; taper: number; square: number }, rng: Rng): void {
-  const climbed = (y: number) => (y - BASE) / (plan.top - BASE)
+/** How a rounded tower turns and gets slimmer as it climbs. 2 is a round footprint, and 5 nearly a square one. */
+interface Curve {
+  twist: number
+  taper: number
+  square: number
+}
+
+/** A rounded tower that starts to climb at `from`, with a roof on top. */
+export function roundTower(walls: WallBuilder, props: Modeler, plan: TowerPlan, { twist, taper, square }: Curve, from: number, gardens: readonly number[], rng: Rng): void {
+  const climbed = (y: number) => (y - from) / (plan.top - from)
   const scaleAt = (t: number) => 1 - taper * t * t
   const body: Body = {
-    from: BASE, to: plan.top, smooth: true, steps: 9, gardens: pickGardens(plan, BASE, plan.top, rng),
+    from, to: plan.top, gardens, smooth: true, steps: 9,
     ring: (y, out) => outline(plan, 24, square, scaleAt(climbed(y)), twist * climbed(y), y, out),
   }
   shaft(walls, props, plan, body, rng)
@@ -310,10 +324,11 @@ export function raiseTower(walls: WallBuilder, props: Modeler, plan: TowerPlan, 
   const details = new Rng(Math.floor(plan.seed * 1e6))
   if (kind < 0.42) steppedTower(walls, props, plan, 1 + Math.floor(rng.next() * 3), details)
   else {
-    roundTower(walls, props, plan, {
+    const curve = {
       twist: kind < 0.68 ? rng.range(-1.2, 1.2) : 0,
       taper: kind < 0.68 ? 0.12 : rng.range(0.1, 0.42),
       square: rng.range(2.2, 5),
-    }, details)
+    }
+    roundTower(walls, props, plan, curve, BASE, pickGardens(plan, BASE, plan.top, details), details)
   }
 }

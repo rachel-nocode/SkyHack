@@ -2,8 +2,9 @@ import * as THREE from 'three'
 import { TAU } from '../../sim/math'
 import { Rng } from '../../sim/rng'
 import { ROAD_HALF_WIDTH, type Span } from '../../sim/track'
-import type { Modeler } from '../modeling'
+import { Modeler } from '../modeling'
 import { roadMatrix, roadPoint, sweep, type SweepPart } from '../ribbon'
+import { raiseAtriumTowers } from './atrium-towers'
 import { SHOPS, WallBuilder } from './facade'
 import type { HallLight } from './scenery'
 import type { Site } from './site'
@@ -26,10 +27,8 @@ const CEILING = 25
 const SHOP_FLOOR = -1
 const STOREY = 5.2
 const STOREYS = [1, 2, 3, 4].map((n) => SHOP_FLOOR + n * STOREY)
-const HALF_WIDTH = 50
 /** Rings of light hang over the road, and shops shine from both sides. */
 export const ATRIUM_LIGHT: HallLight = { gap: 20, height: 15.5, aside: 0, power: 420, tone: [1, 0.82, 0.6], glow: [1, 0.74, 0.48], lift: 0.3 }
-const TOP = 165
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
@@ -165,7 +164,7 @@ function shopFronts(walls: WallBuilder, hall: Span): void {
 
 /** Stands wherever the course has a hall. */
 export function buildAtrium(site: Site): void {
-  const { track, signs, surfaces: { atrium, facade } } = site
+  const { track, signs, surfaces: { atrium, facade, towers } } = site
   const [hall] = track.course.halls
   const half = (hall.to - hall.from) / 2
   const middle = roadMatrix(hall.from + half, 0, 0, undefined, true)
@@ -178,21 +177,15 @@ export function buildAtrium(site: Site): void {
     m.at(middle, () => {
       portal(m, 1, half)
       portal(m, -1, half)
-      m.paint(BRONZE, 0.7, 0.3).move(0, TOP + 0.4, 0, () => m.box(HALF_WIDTH * 2 + 1.4, 0.9, half * 2 + 1.4))
-      m.paint(STONE, 0.8, 0).move(0, TOP + 4, 0, () => m.box(HALF_WIDTH * 1.2, 7, half * 1.2))
     })
   }, { cast: true, receive: false }, atrium)
 
   const walls = new WallBuilder()
-  const block = (left: number, right: number, low: number, high: number, style: number) => {
-    const at = (y: number) => [[left, half], [right, half], [right, -half], [left, -half]].map(([x, z]) => v(x, y, z).applyMatrix4(middle))
-    walls.storey(at(low), at(high), [style, 0.37, 0.75], false)
-  }
-  block(-HALF_WIDTH, -WALL - 1.4, -90, CEILING + 5, 0)
-  block(WALL + 1.4, HALF_WIDTH, -90, CEILING + 5, 0)
-  block(-HALF_WIDTH, HALF_WIDTH, CEILING + 5, TOP, 0)
+  const props = new Modeler()
+  raiseAtriumTowers(walls, props, middle, half, roadPoint(hall.from - 130, 0, 0))
   shopFronts(walls, hall)
   site.add(walls.build(), facade, shadow)
+  site.add(props.build(), towers, shadow)
 
   signs.add('atriumName', middle.clone().multiply(new THREE.Matrix4().makeTranslation(0, CEILING + 3.7, half + 3.1)), 26, 1.2)
 }
