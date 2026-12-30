@@ -6,6 +6,7 @@ import bikeFile from './sculptures/bike.bin?url'
 import carFile from './sculptures/car.bin?url'
 import haulerFile from './sculptures/hauler.bin?url'
 import riderFile from './sculptures/rider.bin?url'
+import staffFile from './sculptures/staff.bin?url'
 import tollkeeperFile from './sculptures/tollkeeper.bin?url'
 import trafficFile from './sculptures/traffic.bin?url'
 import type { SculptedPose } from './skeleton'
@@ -80,6 +81,7 @@ const MACHINE_FILES: Record<MachineId, string> = { car: carFile, hauler: haulerF
 export const loadBike = async (): Promise<Sculpture> => unpackPieces(await open(bikeFile))
 /** Every piece is a whole vehicle. */
 export const loadTraffic = async (): Promise<Sculpture> => unpackPieces(await open(trafficFile))
+export const loadStaff = async (): Promise<Sculpture> => unpackPieces(await open(staffFile))
 export const loadRider = async (): Promise<RiderSculpture> => unpackRider(await open(riderFile))
 export const loadMachine = async (id: MachineId): Promise<MachineSculpture> => unpackMachine(await open(MACHINE_FILES[id]))
 

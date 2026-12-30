@@ -172,12 +172,28 @@ def band(line: np.ndarray, half: float) -> tuple[np.ndarray, np.ndarray]:
     return line + lean * half, line - lean * half
 
 
+def painting(far: float, middle: float, seed: int, wide: float = 2.7, low: float = 1.45, high: float = 3.05) -> list[Sheet]:
+    """A framed picture of hills at sunrise. No two are the same."""
+    rng = np.random.default_rng(seed)
+    z = np.linspace(-wide / 2, wide / 2, 17)
+    ridge = lambda height, swing: low + height + swing * (np.sin(z * rng.uniform(1.3, 2.1) + rng.uniform(0, 6)) + 0.4 * np.sin(z * rng.uniform(3.2, 4.6) + rng.uniform(0, 6)))
+    lines = [np.full(len(z), high), ridge(1.02, 0.13), ridge(0.68, 0.11), ridge(0.34, 0.08), np.full(len(z), low)]
+    at = lambda line: np.column_stack([np.full(len(z), far - 0.03), line, middle + z])
+    turn = np.linspace(0, -2 * np.pi, 25)[:, None] + np.pi / 2
+    radius, sun = np.array([[0.004, 0.2]]), (middle + rng.uniform(-0.8, 0.8), high - 0.38)
+    disc = np.stack([np.full((25, 2), far - 0.036), sun[1] + radius * np.sin(turn), sun[0] + radius * np.cos(turn)], -1)
+    edge, out = 0.06, (wide / 2 + 0.06)
+    return [
+        *[between(at(below), at(above), Finish(paint, 0.85), 0.4) for above, below, paint in zip(lines, lines[1:], (LAMP, STONE, TEAL, LEAF))], Sheet(disc, Finish(CORAL, 0.85), 0.4),
+        *[side for a, b, c, d in ((low - edge, low, -out, out), (high, high + edge, -out, out), (low, high, -out, -out + edge), (low, high, out - edge, out)) for side in crate((far - 0.08, a, middle + c), (far, b, middle + d), BENCH, 'xyYzZ', 0.3)],
+    ]
+
+
 def waiting(start: float, end: float, seed: int) -> list[Sheet]:
     middle, far = (start + end) / 2, HALF + DEEP
     return [
         *shell(start, end), *posts(start, end, 3), *bench(far - 0.15, middle + 2.4, middle - 1.2), *plant((far - 0.7, 0, middle - 2.4), 2.3, seed),
-        # A picture on the wall: hills in teal and coral.
-        flat((far - 0.02, 1.7, middle - 1.0), (0, 0, 3.0), (0, 0.55, 0), CLOTH, 0.5), flat((far - 0.02, 2.25, middle - 1.0), (0, 0, 3.0), (0, 0.75, 0), Finish(CORAL, 0.8), 0.5),
+        *painting(far, middle + 0.6, seed),
     ]
 
 

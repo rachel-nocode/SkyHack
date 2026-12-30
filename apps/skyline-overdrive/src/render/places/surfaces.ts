@@ -79,7 +79,7 @@ export function createSurfaces(textures: BakedTextures, anisotropy: number): Sur
     ...createRoadSurfaces(textures, glow),
     structure: createStructureMaterial(STRUCTURE_COLORS, textures.concrete),
     atrium: createStructureMaterial(ATRIUM_COLORS, textures.concrete, { indoors: true }),
-    clinic: createPaintMaterial(CLINIC_COLORS, { fill: 0.5 }),
+    clinic: createPaintMaterial(CLINIC_COLORS, { fill: 0.5, sculpted: true }),
     mill: createStructureMaterial(MILL_COLORS, textures.concrete, { rusty: true }),
     foundry: createStructureMaterial(MILL_COLORS, textures.concrete, { indoors: true, rusty: true }),
     street: createStructureMaterial(STREET_COLORS, textures.concrete),

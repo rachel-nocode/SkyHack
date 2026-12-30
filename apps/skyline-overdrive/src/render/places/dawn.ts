@@ -12,7 +12,7 @@ const PEAKS: readonly Peak[] = [
   { s: 1250, x: -210, radius: 190, height: 130 }, { s: 1330, x: 260, radius: 230, height: 190 }, { s: 1000, x: 620, radius: 420, height: 300 }, { s: 900, x: -760, radius: 460, height: 260 },
   { s: 1900, x: 560, radius: 430, height: 340 }, { s: 2050, x: -330, radius: 270, height: 200 }, { s: 2640, x: 190, radius: 165, height: 120 }, { s: 2700, x: -420, radius: 330, height: 270 },
   { s: 3250, x: 380, radius: 280, height: 240 }, { s: 3480, x: -520, radius: 380, height: 330 }, { s: 3900, x: 230, radius: 170, height: 110 },
-  { s: 4350, x: -640, radius: 440, height: 380 }, { s: 4500, x: 780, radius: 420, height: 230 }, { s: 5900, x: -560, radius: 520, height: 460 }, { s: 6300, x: 620, radius: 460, height: 250 },
+  { s: 4350, x: -640, radius: 440, height: 380 }, { s: 4500, x: 780, radius: 420, height: 230 }, { s: 6500, x: -1010, radius: 560, height: 430 }, { s: 6300, x: 620, radius: 460, height: 250 },
 ]
 
 /** Area 5: out over the open clouds, with the hospital at the far end of the longest bridge and the sun coming up. */

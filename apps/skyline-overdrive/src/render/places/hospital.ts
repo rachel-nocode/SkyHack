@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { throb } from '../../sim/delivery'
 import { lerp } from '../../sim/math'
-import { ROAD_HALF_WIDTH } from '../../sim/track'
+import { ROAD_HALF_WIDTH, type Span } from '../../sim/track'
 import { air } from '../atmosphere'
 import { lightHall } from '../hall-material'
 import { heartCard } from '../heart-light'
@@ -60,7 +60,7 @@ function doorstep(m: Modeler): void {
 }
 
 /** The hall itself. It comes with its own light, so all that is left to put up is what moves, and what the floor mirrors. */
-function interior(site: Site, matrix: THREE.Matrix4, long: number): void {
+function interior(site: Site, matrix: THREE.Matrix4, { from, to }: Span): void {
   const { art, quality, surfaces: { hallWalls, hallFloor, shadeOnly, ambulance, beacons } } = site
   const hall = art.halls.get('hospital')
   site.keep(lightHall(hall))
@@ -68,7 +68,8 @@ function interior(site: Site, matrix: THREE.Matrix4, long: number): void {
   const floor = site.add(hall.floor, hallFloor, { receive: true })
   floor.applyMatrix4(matrix)
   site.mirror = site.keep(new Mirror(floor, matrix.elements[13], quality.mirror))
-  site.piece((m) => m.at(matrix, () => roof(m, long)), { cast: true, receive: false }, shadeOnly)
+  site.piece((m) => m.at(matrix, () => roof(m, to - from - 4)), { cast: true, receive: false }, shadeOnly)
+  nightShift(site, hall.people, to - 5)
   for (const [x, along, turn] of AMBULANCES) {
     const place = matrix.clone().multiply(new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(turn)).setPosition(x, 0, -along))
     site.add(art.traffic.ambulance[0], ambulance, { cast: true, receive: true }).applyMatrix4(place)
@@ -145,8 +146,7 @@ export function buildHospital(site: Site): void {
   const long = hall.to - hall.from
   const shift = (x: number, y: number, z: number) => matrix.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))
 
-  interior(site, matrix, long - 4)
-  nightShift(site, hall.to - 5)
+  interior(site, matrix, hall)
 
   const shadow = { cast: true }
   const walls = new WallBuilder()
