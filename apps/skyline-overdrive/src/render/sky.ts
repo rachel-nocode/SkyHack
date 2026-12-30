@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { air, AIR_FUNCTIONS, AIR_UNIFORMS, MOODS, setMood, type CloudSheet, type MoodBlend, type MoodId } from './atmosphere'
+import { air, AIR_FUNCTIONS, AIR_UNIFORMS, FURTHEST, MOODS, setMood, type CloudSheet, type MoodBlend, type MoodId } from './atmosphere'
 import { HASH } from './glsl'
 import { scrap } from './shape'
 import type { Shelf } from './shelf'
@@ -150,6 +150,11 @@ export class Sky {
       this.reflections.set(mood, target)
     }
     return target.texture
+  }
+
+  /** The same for any other scene, seen from one spot. */
+  film(scene: THREE.Scene, position: THREE.Vector3): THREE.WebGLRenderTarget {
+    return this.studio.generator.fromScene(scene, 0, 0.1, FURTHEST, { position })
   }
 
   dispose(): void {

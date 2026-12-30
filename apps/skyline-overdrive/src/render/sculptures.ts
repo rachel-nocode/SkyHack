@@ -26,6 +26,14 @@ export interface RiderSculpture {
   canvas: SuitCanvas
 }
 
+/** A building to ride through, with its floor apart from its walls. */
+export interface HallSculpture {
+  floor: THREE.BufferGeometry
+  walls: THREE.BufferGeometry
+  /** The strongest light that its picture of light can hold. */
+  brightest: number
+}
+
 /** Everything with four wheels or more. */
 export type MachineId = Exclude<RideId, 'bike'>
 
@@ -63,6 +71,7 @@ interface Contents {
   pose?: SculptedPose
   canvas?: SuitCanvas
   machine?: MachineFacts
+  brightest?: number
 }
 
 export const MACHINES: readonly MachineId[] = ['car', 'hauler', 'rig']
@@ -73,6 +82,8 @@ export const loadBike = async (): Promise<Sculpture> => unpackPieces(await open(
 export const loadTraffic = async (): Promise<Sculpture> => unpackPieces(await open(trafficFile))
 export const loadRider = async (): Promise<RiderSculpture> => unpackRider(await open(riderFile))
 export const loadMachine = async (id: MachineId): Promise<MachineSculpture> => unpackMachine(await open(MACHINE_FILES[id]))
+
+export const loadHall = async (file: string): Promise<HallSculpture> => unpackHall(await open(file))
 
 async function open(file: string): Promise<Uint8Array> {
   const opened = new Blob([await download(file)]).stream().pipeThrough(new DecompressionStream('deflate'))
@@ -91,6 +102,12 @@ export function unpackMachine(data: Uint8Array): MachineSculpture {
   const { pieces, contents: { machine } } = unpack(data)
   if (!machine) throw new Error('This model has no wheels.')
   return { pieces, ...machine }
+}
+
+export function unpackHall(data: Uint8Array): HallSculpture {
+  const { pieces: { floor: [floor], walls: [walls] }, contents: { brightest } } = unpack(data)
+  if (!brightest) throw new Error('This model is not a hall.')
+  return { floor, walls, brightest }
 }
 
 function unpack(data: Uint8Array): { pieces: Sculpture; contents: Contents } {
@@ -113,8 +130,8 @@ function unpack(data: Uint8Array): { pieces: Sculpture; contents: Contents } {
       const { index, weight } = tie(reader.steps(new Uint8Array(points * 3), points, 3))
       add('skinIndex', index, 4)
       add('skinWeight', weight, 4, true)
-      add('dress', reader.steps(new Uint16Array(points * 2), points, 2), 2, true)
     }
+    if (contents.pose || contents.brightest) add('dress', reader.steps(new Uint16Array(points * 2), points, 2), 2, true)
     geometry.setIndex(new THREE.BufferAttribute(reader.triangles(corners, wide, points), 1))
     geometry.computeBoundingSphere()
     ;(pieces[name] ??= [])[level] = geometry

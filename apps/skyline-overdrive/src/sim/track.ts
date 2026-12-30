@@ -62,6 +62,8 @@ export interface Bend extends Span {
 export interface Course {
   /** Metres from the start line to the finish. */
   length: number
+  /** Where the tarmac ends, if it leads into a building with a floor of its own. */
+  paved?: number
   stretches: readonly Stretch[]
   bends: readonly Bend[]
   /** Distance and height pairs. */
@@ -134,6 +136,8 @@ export class Track {
   readonly course: Course
   readonly start = TRACK_START
   readonly end: number
+  /** Where the tarmac, the barriers and the lamps stop. */
+  readonly paved: number
   private readonly samples: number
   private readonly curvature: Float64Array
   private readonly frames: Float64Array
@@ -141,6 +145,7 @@ export class Track {
   constructor(course: Course) {
     this.course = course
     this.end = course.length + RUN_OUT
+    this.paved = course.paved ?? this.end
     this.samples = Math.ceil((this.end - TRACK_START) / STEP) + 1
     this.curvature = relax(this.profile((s) => bendAt(course.bends, s)), 14, 3)
     this.frames = this.buildFrames(relax(this.profile((s) => elevationAt(course.elevation, s)), 16, 3))

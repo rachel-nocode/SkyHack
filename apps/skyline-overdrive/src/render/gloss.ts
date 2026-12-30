@@ -30,13 +30,14 @@ vec3 surroundings(vec3 dir, vec3 sky, float rough) {
   if (uRoof > 0.0) c = mix(c, hallAround(dir, soft), uRoof);
   vec2 spot = vWorld.xz + dir.xz / max(-dir.y, 0.08) * 0.6;
   float mottle = texture2D(uNoise, spot * 0.09).r;
-  return mix(c, roadLight() * (0.5 + mottle), smoothstep(soft, -soft, dir.y + 0.035));
+  c = mix(c, roadLight() * (0.5 + mottle), smoothstep(soft, -soft, dir.y + 0.035));
+  return mix(c, sky, uInside);
 }
 
 /** Soft light from all around. Undersides only get what the road throws back. */
 vec3 groundedLight(vec3 facing, vec3 sky) {
   sky = mix(sky, uRoofGlow.rgb * (0.75 + 0.35 * facing.y), uRoof);
-  return mix(roadLight() * 1.6, sky, smoothstep(-0.95, 0.25, facing.y));
+  return mix(roadLight() * 1.6, sky, max(smoothstep(-0.95, 0.25, facing.y), uInside));
 }
 `
 

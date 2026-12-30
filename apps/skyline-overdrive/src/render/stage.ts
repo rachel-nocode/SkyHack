@@ -114,9 +114,18 @@ export class Stage {
   }
 
   private shoot(camera: THREE.PerspectiveCamera, film: THREE.WebGLRenderTarget | null): void {
+    const { renderer, post, world } = this
     this.aimLightShafts(camera)
-    this.post.lens.exposure = this.world.light.exposure
-    this.post.render(this.renderer, this.world.scene, camera, air.uTime.value, film)
+    post.lens.exposure = world.light.exposure
+    const floor = world.mirror
+    if (floor) {
+      const { width, height } = post.scene
+      floor.mirror.film(renderer, world.scene, camera, width, height, floor.power)
+    }
+    // The shadows are the same from above and from below, so they are only drawn once.
+    renderer.shadowMap.autoUpdate = !floor
+    post.render(renderer, world.scene, camera, air.uTime.value, film)
+    renderer.shadowMap.autoUpdate = true
   }
 
   /** Works out where the sun or moon sits on screen, and fades its shafts near the edges. */

@@ -3,28 +3,31 @@ import { throb } from '../../sim/delivery'
 import { lerp } from '../../sim/math'
 import { ROAD_HALF_WIDTH } from '../../sim/track'
 import { air } from '../atmosphere'
+import { lightHall } from '../hall-material'
 import { heartCard } from '../heart-light'
+import { Mirror } from '../mirror'
 import { Modeler } from '../modeling'
-import { roadMatrix, sweep, type SweepPart } from '../ribbon'
+import { roadMatrix } from '../ribbon'
 import { outline, type TowerPlan } from './city'
 import { BASE, WallBuilder, WARD_BAY, WARDS, type Facade } from './facade'
 import { nightShift } from './night-shift'
 import { CONCRETE, COOL_LAMP, RED, STEEL, WARM_LAMP, WHITE } from './paint'
-import type { HallLight } from './scenery'
 import type { Site } from './site'
 import { archedBeam, archLine, CANDLE } from './suspension'
 
 /** Where the story ends: a white hospital over the clouds that holds its arms out to the road, with a beating heart of light as wide as a street. */
 
-/** What the hall is painted with. It comes from the paint of the atrium. */
-const [STONE, BRASS, BRIGHT, TEAL] = [0, 2, 6, 7]
-export const HOSPITAL_LIGHT: HallLight = { gap: 16, height: 11.4, aside: 0, power: 230, tone: [1, 0.94, 0.88], glow: [0.74, 0.73, 0.76], lift: 0.25 }
+/** What the hall is painted with. The colours come in the same order in `art/hospital.py`. */
+export const HOSPITAL_COLORS = ['#efebe4', '#ff5a45', '#c9c0b4', '#b9b4ac', '#b98d5c', '#6f8f4e', '#ffe2b8', '#3fb0ac'] as const
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const EDGE = ROAD_HALF_WIDTH
-/** The hall that the road rolls into: half its width, and its ceiling. */
-const WALL = 13
-const CEILING = 14
+/** The arch of the hall that the road rolls into: half its width, where it starts to lean in, and how much higher the middle is. */
+const ARCH = { half: 12.3, low: 5, rise: 8.3 } as const
+/** Metres to either side that the rooms along the hall take up. */
+const ROOMS = 17.8
+/** How deep the blocks beside the way in are. Further back there is nothing but the hall, so its garden rooms can see the sky. */
+const FRONT = 20
 /** Floors are this high, all over the building. */
 const FLOOR = 3.3
 /** The tower over the hall. */
@@ -37,28 +40,45 @@ export const HOSPITAL_HEART = 50
 const HEART_HIGH = 178
 const RESTING = 1.15
 
-/** Clean white walls that give off a little light of their own. */
-const CLEAN = [BRIGHT, 0.3, 0, 0.12] as const
-const HALL: SweepPart[] = [
-  { surface: CLEAN, outline: [[-WALL, 0.1], [-EDGE - 0.6, 0.1]] },
-  { surface: CLEAN, outline: [[EDGE + 0.6, 0.1], [WALL, 0.1]] },
-  { surface: CLEAN, outline: [[WALL, 0.1], [WALL, CEILING]] },
-  { surface: CLEAN, outline: [[-WALL, CEILING], [-WALL, 0.1]] },
-  { surface: CLEAN, outline: [[WALL, CEILING], [-WALL, CEILING]] },
-  { surface: [TEAL, 0.4, 0, 1.4], outline: [[WALL - 0.04, 1.9], [WALL - 0.04, 2.3]] },
-  { surface: [TEAL, 0.4, 0, 1.4], outline: [[-WALL + 0.04, 2.3], [-WALL + 0.04, 1.9]] },
-  ...[-6.5, 0, 6.5].map((x): SweepPart => ({ surface: [BRIGHT, 0.5, 0, 2.4], outline: [[x + 0.5, CEILING - 0.06], [x - 0.5, CEILING - 0.06]] })),
-]
-/** Metres between two pillars in the hall. */
-const BAY = 9
+/** Where the ambulances wait: metres to the right, metres into the hall, and how far they are turned. Their shade is part of the light in `art/hospital.py`. */
+const AMBULANCES = [[-8.1, 71.5, 152], [8.3, 73.5, 24]] as const
 
-/** The doors at the far end, full of light. */
-function welcome(m: Modeler, end: number): void {
-  m.paint(...CLEAN).move(0, CEILING / 2, end, () => m.box(WALL * 2, CEILING, 1))
-  m.paint(BRIGHT, 0.4, 0, 1.15).move(0, 4.1, end + 0.6, () => m.box(11, 8, 0.2))
-  m.paint(TEAL, 0.4, 0, 2.4).move(0, 8.4, end + 0.7, () => m.box(12, 0.3, 0.3))
-  m.paint(BRASS, 0.4, 0.4)
-  for (const x of [-5.6, -1.85, 1.85, 5.6]) m.move(x, 4.1, end + 0.75, () => m.box(0.18, 8, 0.12))
+/** Never seen, but it throws the shade of the roof on whoever rides in. The sun only gets in through the window at the far end. */
+function roof(m: Modeler, long: number): void {
+  const across = (z: number) => {
+    const bend = Array.from({ length: 25 }, (_, i) => (i / 24) * Math.PI).map((turn) => v((ARCH.half + 0.7) * Math.cos(turn), ARCH.low + (ARCH.rise + 0.6) * Math.sin(turn), z))
+    return [v(ARCH.half + 0.7, 0, z), ...bend, v(-ARCH.half - 0.7, 0, z)]
+  }
+  m.grid([across(0), across(-long)])
+}
+
+/** Where the road stops: the ends of its barriers, a strip of steel, and the edge of the floor it leads onto. */
+function doorstep(m: Modeler): void {
+  m.paint(WHITE, 0.6, 0).move(0, -10.05, 0.9, () => m.box(ARCH.half * 2, 20, 2.2))
+  m.mirror(() => m.move(EDGE + 0.36, 0.42, 2.1, () => m.box(0.86, 1.4, 0.5)))
+  m.paint(STEEL, 0.3, 0.8).move(0, 0, 2, () => m.box(EDGE * 2, 0.02, 0.3))
+}
+
+/** The hall itself. It comes with its own light, so all that is left to put up is what moves, and what the floor mirrors. */
+function interior(site: Site, matrix: THREE.Matrix4, long: number): void {
+  const { art, quality, surfaces: { hallWalls, hallFloor, shadeOnly, ambulance, beacons } } = site
+  const hall = art.halls.get('hospital')
+  site.keep(lightHall(hall))
+  site.add(hall.walls, hallWalls).applyMatrix4(matrix)
+  const floor = site.add(hall.floor, hallFloor, { receive: true })
+  floor.applyMatrix4(matrix)
+  site.mirror = site.keep(new Mirror(floor, matrix.elements[13], quality.mirror))
+  site.piece((m) => m.at(matrix, () => roof(m, long)), { cast: true, receive: false }, shadeOnly)
+  for (const [x, along, turn] of AMBULANCES) {
+    const place = matrix.clone().multiply(new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(turn)).setPosition(x, 0, -along))
+    site.add(art.traffic.ambulance[0], ambulance, { cast: true, receive: true }).applyMatrix4(place)
+    site.add(art.traffic['ambulance.beacons'][0], beacons).applyMatrix4(place)
+  }
+  site.everyFrame(() => {
+    // Two quick flashes, and a rest.
+    const beat = (air.uTime.value * 1.3) % 1
+    beacons.paint.uShine.value = 0.25 + Math.max(Math.exp(-(((beat - 0.15) / 0.055) ** 2)), Math.exp(-(((beat - 0.38) / 0.055) ** 2))) * 1.6
+  })
 }
 
 /** One spot on the arms: `turn` along the curve, and how far out from the inside of it. */
@@ -118,34 +138,24 @@ function helipad(m: Modeler, turn: number, high: number): void {
 }
 
 export function buildHospital(site: Site): void {
-  const { track, signs, surfaces: { atrium, facade, heart: light } } = site
+  const { track, signs, surfaces: { facade, heart: light } } = site
   const [hall] = track.course.halls
   const matrix = roadMatrix(hall.from, 0, 0, undefined, true)
   const ground = matrix.elements[13]
   const long = hall.to - hall.from
   const shift = (x: number, y: number, z: number) => matrix.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z))
 
-  // Keeps the sun out.
-  const shadow = { cast: true }
-  site.add(sweep(HALL, hall.from - 1, hall.to, 6), atrium, shadow)
-  site.piece((m) => m.at(matrix, () => {
-    welcome(m, -long + 5)
-    for (let z = -BAY / 2; z > -long + 8; z -= BAY) {
-      m.mirror(() => {
-        m.paint(STONE, 0.5, 0).move(WALL - 0.3, CEILING / 2, z, () => m.box(0.8, CEILING, 0.8))
-        m.paint(BRIGHT, 0.4, 0, 0.8).move(WALL - 0.05, 7.3, z - BAY / 2, () => m.box(0.1, 7.4, BAY - 2.6))
-      })
-    }
-  }), shadow, atrium)
+  interior(site, matrix, long - 4)
   nightShift(site, hall.to - 5)
 
+  const shadow = { cast: true }
   const walls = new WallBuilder()
   const block = (left: number, right: number, low: number, high: number) => {
-    const at = (y: number) => [[left, 0], [right, 0], [right, -long], [left, -long]].map(([x, z]) => v(x, y, z).applyMatrix4(matrix))
+    const at = (y: number) => [[left, 0], [right, 0], [right, -FRONT], [left, -FRONT]].map(([x, z]) => v(x, y, z).applyMatrix4(matrix))
     walls.storey(at(low), at(high), LOOK, false)
   }
   const out = TOWER.width / 2 + 3
-  for (const side of [-1, 1]) block(Math.min(side * (WALL + 1.5), side * out), Math.max(side * (WALL + 1.5), side * out), BASE - ground, TOWER.foot - 4)
+  for (const side of [-1, 1]) block(Math.min(side * ROOMS, side * out), Math.max(side * ROOMS, side * out), BASE - ground, TOWER.foot - 4)
   const heading = Math.atan2(matrix.elements[2], matrix.elements[0])
   const middle = v(0, 0, -TOWER.depth / 2 - 2).applyMatrix4(matrix)
   const plan: TowerPlan = { x: middle.x, z: middle.z, radius: 0, turn: -heading, width: TOWER.width, depth: TOWER.depth, top: 0, style: WARDS, seed: LOOK[1], tint: LOOK[2] }
@@ -157,11 +167,12 @@ export function buildHospital(site: Site): void {
   site.piece((m) => {
     m.at(matrix, () => {
       arms(walls, m, matrix, ground)
+      doorstep(m)
       m.paint(WHITE, 0.6, 0)
       // A white frame round the way in, and a roof in front of it.
-      m.mirror(() => m.move(WALL + 3, TOWER.foot / 2 - 10, 1.5, () => m.box(5, TOWER.foot + 20, 5)))
-      archedBeam(m, { half: WALL + 1, low: 9.5, rise: 4.3, high: TOWER.foot, deep: 4 })
-      m.move(0, TOWER.foot + 0.6, -long / 2 + 3, () => m.box(out * 2 + 4, 3.4, long + 10))
+      m.mirror(() => m.move(ARCH.half + 3, TOWER.foot / 2 - 10, 1.5, () => m.box(6, TOWER.foot + 20, 5)))
+      archedBeam(m, { ...ARCH, high: TOWER.foot, deep: 4 })
+      m.move(0, TOWER.foot + 0.6, 8 - long / 2, () => m.box(out * 2 + 4, 3.4, long))
       for (const t of [1 / 3, 2 / 3, 1]) {
         const slice = (z: number, grow: number) => ({ z, y: 0, halfWidth: (TOWER.width / 2) * scale(t) + grow, halfHeight: (TOWER.depth / 2) * scale(t) + grow, square: 4.5 })
         m.place([0, lerp(TOWER.foot, TOWER.top, t), -TOWER.depth / 2 - 2], [-Math.PI / 2, 0, 0], () => m.loft([slice(-1.4, 0.9), slice(1.4, 0.9)], 32))
@@ -175,7 +186,7 @@ export function buildHospital(site: Site): void {
   site.add(walls.build(), facade, shadow)
 
   signs.add('hospital', shift(0, TOWER.foot + 0.6, 8.1), 27, 2.4)
-  signs.add('emergency', shift(0, 10.4, -long + 5.7), 11, 3)
+  signs.add('emergency', shift(-9.4, 4.1, -60.4), 4.2, 3)
 
   const heart = site.add(heartCard(HOSPITAL_HEART), light)
   heart.applyMatrix4(shift(0, HEART_HIGH, 6))
@@ -184,9 +195,9 @@ export function buildHospital(site: Site): void {
   site.halos.shine(v(0, HEART_HIGH, 14).applyMatrix4(matrix), 95, [0.7, 0.05, 0.14])
 
   const line = (points: readonly THREE.Vector3[]) => points.map((point) => point.clone().applyMatrix4(matrix))
-  site.tubes.bend(line(archLine(WALL, 9.5, 4.3, 4.2)), CANDLE, { radius: 0.2, power: 1.6 })
+  site.tubes.bend(line(archLine(ARCH.half, ARCH.low, ARCH.rise, 4.2)), CANDLE, { radius: 0.2, power: 1.6 })
   for (const side of [-1, 1]) {
-    site.tubes.bend(line([v(side * WALL, 0.4, 4.2), v(side * WALL, 9.5, 4.2)]), CANDLE, { radius: 0.2, power: 1.6 })
+    site.tubes.bend(line([v(side * ARCH.half, 0.4, 4.2), v(side * ARCH.half, ARCH.low, 4.2)]), CANDLE, { radius: 0.2, power: 1.6 })
     // A line of light along the edge of every roof.
     const edge = ARM.floors.flatMap((floors, i) => [i, i + 1].map((at) => onArm(lerp(ARM.from, ARM.to, at / ARM.pieces) * side, -2.6, floors * FLOOR + 0.6)))
     site.tubes.bend(line(edge), CANDLE, { radius: 0.22, power: 1.2 })

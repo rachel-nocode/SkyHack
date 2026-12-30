@@ -19,6 +19,12 @@ export function download(url: string): Promise<Uint8Array<ArrayBuffer>> {
   return file
 }
 
+/** A picture that holds measurements instead of colours, so nothing may tidy it up on the way in. */
+export async function downloadSheet(url: string): Promise<ImageBitmap> {
+  const picture = new Blob([await download(url)], { type: 'image/webp' })
+  return createImageBitmap(picture, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+}
+
 async function get(url: string): Promise<Uint8Array<ArrayBuffer>> {
   // The one-file build folds everything into the page as text.
   if (url.startsWith('data:')) return Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (letter) => letter.charCodeAt(0))

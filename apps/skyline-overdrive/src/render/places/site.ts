@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import type { Span, Track } from '../../sim/track'
+import type { Art } from '../art'
+import type { Mirror } from '../mirror'
 import { Modeler } from '../modeling'
 import type { Quality } from '../quality'
 import { RoadCopies, type Placement } from '../ribbon'
@@ -32,6 +34,9 @@ export class Site {
   readonly track: Track
   readonly surfaces: Surfaces
   readonly quality: Quality
+  readonly art: Art
+  /** The one floor that mirrors everything, if there is one. */
+  mirror: Mirror | null = null
   readonly signs: SignFaces
   readonly smoke = new Plumes()
   readonly fire = new Plumes()
@@ -45,10 +50,11 @@ export class Site {
   private readonly kept = new Set<Disposable>()
   private readonly updates: Array<(s: number) => void> = []
 
-  constructor(track: Track, surfaces: Surfaces, quality: Quality) {
+  constructor(track: Track, surfaces: Surfaces, quality: Quality, art: Art) {
     this.track = track
     this.surfaces = surfaces
     this.quality = quality
+    this.art = art
     this.signs = new SignFaces(surfaces.atlas)
     this.glow = surfaces.glow
     this.group.add(this.flying)

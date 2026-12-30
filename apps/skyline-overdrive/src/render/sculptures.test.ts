@@ -6,14 +6,15 @@ import { describe, expect, it } from 'vitest'
 import { BODIES } from '../sim/bodies'
 import * as foes from '../sim/foes'
 import { ROSTER } from '../sim/roster'
+import { ROAD_HALF_WIDTH } from '../sim/track'
 import { VEHICLE_SHAPES } from '../sim/traffic'
 import { EXHAUSTS, FRONT_AXLE, REAR_AXLE } from './bike-model'
 import { lookOf, PLAYER_LOOK } from './cast'
 import { RiderPose } from './pose'
-import { MACHINES, unpackMachine, unpackPieces, unpackRider, type MachineId, type Sculpture } from './sculptures'
+import { MACHINES, unpackHall, unpackMachine, unpackPieces, unpackRider, type MachineId, type Sculpture } from './sculptures'
 import { BONES, createSkeleton, type JointId } from './skeleton'
 
-const open = (name: string) => inflateSync(readFileSync(new URL(`./sculptures/${name}.bin`, import.meta.url)))
+const open = (name: string, shelf = 'sculptures') => inflateSync(readFileSync(new URL(`./${shelf}/${name}.bin`, import.meta.url)))
 const bike = unpackPieces(open('bike'))
 const rider = unpackRider(open('rider'))
 const MACHINE_FILES: Record<MachineId, string> = { car: 'car', hauler: 'hauler', rig: 'tollkeeper' }
@@ -178,6 +179,27 @@ describe('the sculpted traffic', () => {
       expectToFill(geometry, room)
       // It stands on the road, not in it.
       expect(Math.abs(new THREE.Box3().setFromPoints(corners(geometry)).min.y)).toBeLessThan(0.1)
+    }
+  })
+})
+
+describe('the hall of the hospital', () => {
+  const { floor, walls } = unpackHall(open('hospital', 'halls'))
+
+  it('unpacks without damage', () => expectWhole({ floor: [floor], walls: [walls] }))
+
+  it('has a flat floor that is level with the road, and wider', () => {
+    const { min, max } = new THREE.Box3().setFromPoints(corners(floor))
+    expect(Math.max(Math.abs(min.y), Math.abs(max.y))).toBeLessThan(0.01)
+    expect(Math.min(-min.x, max.x)).toBeGreaterThan(ROAD_HALF_WIDTH)
+  })
+
+  it('finds the light of every corner on its picture of light', () => {
+    for (const { attributes: { dress } } of [floor, walls]) {
+      const places = Array.from(dress.array)
+      expect(places.every((place) => place >= 0 && place <= 65535)).toBe(true)
+      // The whole picture is used, not one little spot of it.
+      for (const side of [0, 1]) expect(highest({ array: Float32Array.from(places.filter((_, i) => i % 2 === side)) })).toBeGreaterThan(20000)
     }
   })
 })

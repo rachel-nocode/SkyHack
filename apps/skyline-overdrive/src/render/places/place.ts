@@ -1,5 +1,6 @@
 import type * as THREE from 'three'
 import type { Track } from '../../sim/track'
+import type { Art } from '../art'
 import { air } from '../atmosphere'
 import type { Quality } from '../quality'
 import { launchAirships } from './airships'
@@ -38,10 +39,10 @@ export class Place {
   readonly site: Site
   readonly scenery: Scenery
 
-  constructor(track: Track, scenery: Scenery, surfaces: Surfaces, quality: Quality) {
+  constructor(track: Track, scenery: Scenery, surfaces: Surfaces, quality: Quality, art: Art) {
     if (track.course.bridges.length > MOST_BRIDGES) throw new Error('The road surface can only light so many bridges.')
     this.scenery = scenery
-    this.site = new Site(track, surfaces, quality)
+    this.site = new Site(track, surfaces, quality, art)
     const { site } = this
     surfaces.atlas.clear()
     surfaces.glow.clear(track)

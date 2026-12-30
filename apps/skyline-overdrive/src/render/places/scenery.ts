@@ -1,4 +1,5 @@
 import type { MoodStop } from '../atmosphere'
+import type { HallId } from '../halls'
 import type { AirshipRoute } from './airships'
 import type { BridgeStyle } from './bridges'
 import type { CityPlan } from './city'
@@ -16,7 +17,7 @@ export interface RoadLights {
   strips: { day: Tone; storm: Tone; dark: Tone; late: Tone; turn: readonly [from: number, to: number] }
 }
 
-/** How a hall is lit: lamps in a row, close enough to light the riders, and light from all around. */
+/** How a simple hall is lit: lamps in a row, close enough to light the riders, and light from all around. */
 export interface HallLight {
   gap: number
   height: number
@@ -37,6 +38,8 @@ export interface Scenery {
   moods: readonly MoodStop[]
   lights: RoadLights
   hall?: HallLight
+  /** A hall that brings its own light, for a road that leads into one of those. */
+  interior?: HallId
   /** What its bridges look like. A road with more bridges than this starts over. */
   bridges: readonly BridgeStyle[]
   city: CityPlan

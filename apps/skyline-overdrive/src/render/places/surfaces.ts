@@ -1,13 +1,15 @@
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import type { BakedTextures } from '../bake'
+import { vehicleColors } from '../bike-model'
+import { createHallMaterial } from '../hall-material'
 import { heartMaterial, type HeartMaterial } from '../heart-light'
-import { createStructureMaterial, type PaintMaterial } from '../materials'
+import { createPaintMaterial, createStructureMaterial, type PaintMaterial } from '../materials'
 import { ATRIUM_COLORS } from './atrium'
 import { birdMaterial } from './birds'
 import { facadeMaterial } from './facade'
 import { fireMaterial, smokeMaterial } from './fumes'
 import { haloMaterial } from './halos'
-import { HOSPITAL_HEART } from './hospital'
+import { HOSPITAL_COLORS, HOSPITAL_HEART } from './hospital'
 import { hologramMaterial, paintedWing } from './hologram'
 import { millWallMaterial } from './mill-walls'
 import { moltenMaterial } from './molten'
@@ -38,6 +40,13 @@ export interface Surfaces extends RoadSurfaces {
   mill: PaintMaterial
   foundry: PaintMaterial
   street: PaintMaterial
+  /** The hall of the hospital, which brings its own light. */
+  hallWalls: PaintMaterial
+  hallFloor: PaintMaterial
+  ambulance: PaintMaterial
+  beacons: PaintMaterial
+  /** Never seen itself. For things that are only there to throw a shadow. */
+  shadeOnly: THREE.Material
   facade: THREE.Material
   millWalls: THREE.Material
   streetWalls: THREE.Material
@@ -65,14 +74,20 @@ export function createSurfaces(textures: BakedTextures, anisotropy: number): Sur
   const rooms = paintedRooms()
   const wing = paintedWing()
   const glow = new RoadsideGlow()
+  const ambulance = vehicleColors('#f4f0e8', '#e8483a', '#2f9b98')
   return {
     ...createRoadSurfaces(textures, glow),
     structure: createStructureMaterial(STRUCTURE_COLORS, textures.concrete),
     atrium: createStructureMaterial(ATRIUM_COLORS, textures.concrete, { indoors: true }),
-    clinic: createStructureMaterial(CLINIC_COLORS, textures.concrete, { indoors: true }),
+    clinic: createPaintMaterial(CLINIC_COLORS, { fill: 0.5 }),
     mill: createStructureMaterial(MILL_COLORS, textures.concrete, { rusty: true }),
     foundry: createStructureMaterial(MILL_COLORS, textures.concrete, { indoors: true, rusty: true }),
     street: createStructureMaterial(STREET_COLORS, textures.concrete),
+    hallWalls: createHallMaterial(HOSPITAL_COLORS),
+    hallFloor: createHallMaterial(HOSPITAL_COLORS, true),
+    ambulance: createPaintMaterial(ambulance, { grime: 0.5, fill: 0.4, glossy: true, sculpted: true }),
+    beacons: createPaintMaterial(ambulance, { sculpted: true }),
+    shadeOnly: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }),
     facade: facadeMaterial(),
     millWalls: millWallMaterial(),
     streetWalls: streetWallMaterial(rooms),

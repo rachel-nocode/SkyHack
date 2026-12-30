@@ -1,6 +1,6 @@
 import { roadPoint } from '../ribbon'
 import { bowBridge, cableBridge } from './bridges'
-import { buildHospital, HOSPITAL_LIGHT } from './hospital'
+import { buildHospital } from './hospital'
 import { raiseMountains, type Peak } from './mountains'
 import { COOL_LAMP, WARM_LAMP, WHITE } from './paint'
 import type { Scenery } from './scenery'
@@ -23,7 +23,7 @@ export const dawn: Scenery = {
     bridge: [1, 0.8, 0.52],
     strips: { day: [1, 0.66, 0.3], storm: [1, 0.66, 0.3], dark: [0.24, 0.62, 1], late: [1, 0.6, 0.34], turn: [1800, 3200] },
   },
-  hall: HOSPITAL_LIGHT,
+  interior: 'hospital',
   bridges: [cableBridge(COOL_LAMP), bowBridge('amber', WARM_LAMP), cableBridge(WARM_LAMP), suspensionBridge],
   city: {
     seed: 612,

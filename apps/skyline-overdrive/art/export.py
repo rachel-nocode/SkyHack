@@ -2,7 +2,8 @@
 
 The game unpacks it in src/render/sculptures.ts. Both sides must agree on the layout: a 4-byte length, a JSON
 contents list, then for each piece its corners, normals, finish and shade, for a rider its bones and its place on the
-painted canvas, and last its triangles. Everything is stored one byte plane at a time, so that it squeezes well.
+painted canvas, for a hall its place on the picture of light, and last its triangles. Everything is stored one byte
+plane at a time, so that it squeezes well.
 """
 
 from __future__ import annotations
