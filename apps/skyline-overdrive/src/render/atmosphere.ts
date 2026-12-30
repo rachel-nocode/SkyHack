@@ -137,6 +137,8 @@ export const air = {
   uRoofGlow: { value: new THREE.Vector4(1, 1, 1, 0) },
   /** 1 while everything that shines mirrors the real hall around the player, so nothing has to be made up. */
   uInside: { value: 0 },
+  /** How many metres around the camera overdrive has turned to cold steel. */
+  uChill: { value: 0 },
   /** How wide one pixel is, one metre from the camera. Lines thinner than about three pixels break up into dots. */
   uPixel: { value: 0.003 },
 }
@@ -144,6 +146,10 @@ export const air = {
 /** How much artificial light matters, from 0 in the sun to 1 at night. `storm` is how dark a storm counts as. */
 export const darkness = (storm = 1) => Math.max(air.uNight.value, air.uStorm.value * storm)
 
+/** Overdrive reaches the sky once this many metres have turned to steel. */
+export const SKY_AWAY = 900
+
+/** The light and the air, and what overdrive does to every finished colour of the world, `away` metres from the camera. */
 export const AIR_UNIFORMS = /* glsl */ `
 uniform float uTime;
 uniform vec3 uKeyDir;
@@ -172,8 +178,17 @@ uniform vec3 uBeamDir;
 uniform float uRoof;
 uniform vec4 uRoofGlow;
 uniform float uInside;
+uniform float uChill;
 uniform float uPixel;
 #define CLOUD_TOP ${CLOUD_TOP.toFixed(1)}
+#define SKY_AWAY ${SKY_AWAY.toFixed(1)}
+vec3 chill(vec3 c, float away) {
+  float cold = clamp((uChill - away) / (uChill * 0.14 + 1.0), 0.0, 1.0);
+  float light = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  // The front of the wave shines as it runs over everything.
+  float front = cold * (1.0 - cold) * 4.0;
+  return mix(c, light * vec3(0.44, 0.80, 1.34), cold * 0.92) + vec3(0.5, 1.3, 2.6) * front * light;
+}
 `
 
 export const AIR_FUNCTIONS = /* glsl */ `
@@ -224,7 +239,7 @@ float thickness(float from, float to) {
 float hazeTo(vec3 world, vec3 eye, float dist) { return pow(dist * uFog * mix(thickness(eye.y, world.y), 1.0, uStorm), 1.25); }
 /** Lights carry much further through haze than walls do. This is what is left of one that the haze on its wall does not show. */
 float gleam(float haze, float dist) { return (exp(-haze * 0.28) - exp(-haze)) * smoothstep(uSight, uSight * 0.75, dist); }
-vec3 throughAir(vec3 surface, vec3 world, vec3 eye) {
+vec3 hazed(vec3 surface, vec3 world, vec3 eye) {
   vec3 ray = world - eye;
   float dist = length(ray);
   vec3 dir = ray / max(dist, 0.001);
@@ -236,6 +251,8 @@ vec3 throughAir(vec3 surface, vec3 world, vec3 eye) {
   vec3 c = mix(surface, deck, sink * smoothstep(20.0, 90.0, dist) * (1.0 - uStorm));
   return mix(c, airAlong(dir), haze);
 }
+/** The same for everything but the riders, the smoke and the sparks: overdrive leaves those their colours. */
+vec3 throughAir(vec3 surface, vec3 world, vec3 eye) { return chill(hazed(surface, world, eye), length(world - eye)); }
 `
 
 /** Light from the lamps and from the player's headlight on anything that is not the road itself. */
@@ -310,7 +327,7 @@ export function withAir<T extends THREE.Material>(material: T, { key = 'air', mo
       .replace('#include <lights_fragment_end>', lamps ? LAMP_LIGHT : '#include <lights_fragment_end>')
       .replace('#include <fog_fragment>', /* glsl */ `
         // A mirror-smooth surface can bounce back more sun than the picture can store, so it is capped.
-        gl_FragColor.rgb = throughAir(min(gl_FragColor.rgb, vec3(60.0)), vWorld, cameraPosition);
+        gl_FragColor.rgb = ${motion === 0 ? 'hazed' : 'throughAir'}(min(gl_FragColor.rgb, vec3(60.0)), vWorld, cameraPosition);
         gl_FragColor.a = ${motion === 0 ? HELD_SHARP.toFixed(1) : `streak(vWorld, cameraPosition) * ${motion.toFixed(3)}`};
       `)
   }

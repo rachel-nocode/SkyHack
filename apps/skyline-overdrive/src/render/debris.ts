@@ -33,6 +33,9 @@ export interface Burst {
 }
 
 const LIFE = 2.6
+/** The colours of a piece. The first one is the colour of whatever it broke off. */
+const [PAINTED, BARE, HOT] = [0, 1, 2]
+const PAINTS = ['#ffffff', '#7d858e', '#ff7426']
 const step = new THREE.Quaternion()
 const axis = new THREE.Vector3()
 const local = new THREE.Matrix4()
@@ -40,18 +43,17 @@ const scale = new THREE.Vector3()
 const nowhere = new THREE.Vector3()
 const world = new THREE.Matrix4()
 
-/** A torn scrap of fairing: a bent, tapering sheet. */
+/** A torn scrap of fairing: a bent, tapering sheet with bare metal behind the paint, still glowing where it tore. */
 function shard(): THREE.BufferGeometry {
   const m = new Modeler()
-  const rows = Array.from({ length: 4 }, (_, i) => {
-    const t = i / 3
-    return Array.from({ length: 4 }, (_, j) => {
-      const k = j / 3 - 0.5
-      return new THREE.Vector3(k * (1 - t * 0.7) + t * 0.15, Math.sin(t * 2) * 0.2 - k * k * 0.5, (t - 0.5) * 1.3)
-    })
-  })
-  m.paint(0, 0.35, 0.2).grid(rows)
-  m.paint(1, 0.8, 0).grid(rows.map((row) => [...row].reverse().map((point) => point.clone().add(new THREE.Vector3(0, -0.03, 0)))))
+  const at = (j: number, t: number, lift: number) => {
+    const k = j / 3 - 0.5
+    return new THREE.Vector3(k * (1 - t * 0.7) + t * 0.15, Math.sin(t * 2) * 0.2 - k * k * 0.5 + lift, (t - 0.5) * 1.3)
+  }
+  const sheet = (lift: number, columns: readonly number[]) => [0, 1, 2, 3].map((i) => columns.map((j) => at(j, i / 3, lift)))
+  m.paint(PAINTED, 0.35, 0.2).grid(sheet(0, [0, 1, 2, 3]))
+  m.paint(BARE, 0.42, 0.9).grid(sheet(-0.03, [3, 2, 1, 0]))
+  m.paint(HOT, 1, 0, 3).grid(sheet(0.012, [2.72, 3.12])).grid(sheet(-0.042, [3.12, 2.72]))
   return m.build()
 }
 
@@ -66,7 +68,7 @@ export class Debris {
     const geometry = shard()
     this.tints = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
     geometry.setAttribute('aTint', this.tints)
-    this.mesh = new THREE.InstancedMesh(geometry, createPaintMaterial(['#ffffff', '#16181b'], { motion: 0.2 }), capacity)
+    this.mesh = new THREE.InstancedMesh(geometry, createPaintMaterial(PAINTS, { motion: 0.2 }), capacity)
     this.mesh.frustumCulled = false
     this.mesh.castShadow = true
     this.pieces = Array.from({ length: capacity }, () => ({

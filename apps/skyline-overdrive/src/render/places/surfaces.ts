@@ -16,7 +16,7 @@ import { moltenMaterial } from './molten'
 import { rockMaterial } from './mountains'
 import { tubeMaterial } from './neon-tubes'
 import { CLINIC_COLORS } from './night-shift'
-import { MILL_COLORS, STREET_COLORS, STRUCTURE_COLORS } from './paint'
+import { MILL_COLORS, STREET_COLORS, STRUCTURE_COLORS, TOWER_COLORS } from './paint'
 import type { Painted } from './painted'
 import { createRoadSurfaces, type RoadSurfaces } from './road-surfaces'
 import { paintedRooms } from './room-art'
@@ -32,6 +32,8 @@ import { streetWallMaterial } from './street-walls'
  */
 export interface Surfaces extends RoadSurfaces {
   structure: PaintMaterial
+  /** For everything on the walls and roofs of the towers. */
+  towers: PaintMaterial
   /** The same paint under a roof, where there is no sky to light it. */
   atrium: PaintMaterial
   /** For the people in the hospital, and what they wear. */
@@ -78,6 +80,7 @@ export function createSurfaces(textures: BakedTextures, anisotropy: number): Sur
   return {
     ...createRoadSurfaces(textures, glow),
     structure: createStructureMaterial(STRUCTURE_COLORS, textures.concrete),
+    towers: createStructureMaterial(TOWER_COLORS, textures.concrete),
     atrium: createStructureMaterial(ATRIUM_COLORS, textures.concrete, { indoors: true }),
     clinic: createPaintMaterial(CLINIC_COLORS, { fill: 0.5, sculpted: true }),
     mill: createStructureMaterial(MILL_COLORS, textures.concrete, { rusty: true }),

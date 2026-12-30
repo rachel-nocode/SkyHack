@@ -19,12 +19,12 @@
 
 .hud > *,
 .armour,
-.speed {
+.dash {
   transition: opacity 0.25s;
 }
 
 /* Past the finish line there is nothing left to steer, so the winner gets the space. */
-.hud[data-phase='finished'] :is(.armour, .speed, .touch, .coach) {
+.hud[data-phase='finished'] :is(.armour, .dash, .touch, .coach) {
   visibility: hidden;
   opacity: 0;
   transition: opacity 0.25s, visibility 0s 0.25s;
@@ -205,12 +205,18 @@
   letter-spacing: 0.08em;
 }
 
-/* Speed and nitro */
+/* Overdrive, speed and nitro */
+.dash {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.4vmin, 26px);
+  margin-top: auto;
+}
+
 .speed {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  margin-top: auto;
 }
 
 .speed p {
@@ -243,6 +249,91 @@
 
 .burning p {
   color: #c9f2ff;
+}
+
+.blazing p {
+  color: #ffc98a;
+}
+
+/* A ring that shows how much there is. It empties anticlockwise. */
+.ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring) calc(var(--level, 0) * 1turn), rgb(255 247 236 / 0.24) 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - var(--thick, 7px)), #000 calc(100% - var(--thick, 7px) + 1px));
+}
+
+.dial {
+  --thick: clamp(7px, 1.3vmin, 13px);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(68px, 13vmin, 126px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(12 19 34 / 0.6);
+  text-shadow: none;
+}
+
+.dial .icon {
+  width: 46%;
+  height: 46%;
+}
+
+.dial .keys,
+.dial[data-state='ready'] .icon {
+  display: none;
+}
+
+.dial[data-state='ready'] .keys {
+  display: block;
+  font-size: clamp(26px, 5vmin, 50px);
+  font-weight: 800;
+}
+
+/* Stylish riding fills it. Full, it catches fire, and while it is on it burns away. */
+.overdrive {
+  --ring: var(--sun);
+  isolation: isolate;
+}
+
+.overdrive::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -32%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 190 92 / 0.95) 30%, rgb(255 107 61 / 0.75) 62%, transparent);
+  opacity: 0;
+}
+
+.overdrive:is([data-state='ready'], [data-state='on'], [data-state='ending']) {
+  background: var(--coral);
+  color: var(--ink);
+}
+
+/* In time with the music: a beat up, and a beat down. */
+.overdrive[data-state='ready']::after {
+  animation: glow 0.411s ease-in-out infinite alternate;
+}
+
+.overdrive[data-state='on']::after {
+  opacity: 0.8;
+}
+
+.overdrive[data-state='ending']::after {
+  animation: glow 0.103s linear infinite alternate;
+}
+
+@keyframes glow {
+  from {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* Score */
@@ -387,6 +478,31 @@
   translate: -50% -115%;
 }
 
+/* On the other side of the line, so that neither ever hides the other. */
+.track .ghost {
+  border-top: 0;
+  border-bottom: 13px solid var(--cyan);
+  translate: -50% 15%;
+}
+
+/* How far apart you and the ghost are */
+.lead {
+  color: var(--cyan);
+}
+
+.lead.behind {
+  color: var(--coral);
+}
+
+.lead:not(:empty) {
+  margin-top: -3px;
+  padding: 0.14em 0.6em 0.22em;
+  background: rgb(12 19 34 / 0.68);
+  text-shadow: none;
+  white-space: nowrap;
+  transform: skewX(-9deg);
+}
+
 /* Rival name plates */
 .plates > * {
   position: absolute;
@@ -423,6 +539,11 @@
 .plate.leader {
   padding-bottom: 11px;
   font-size: 29px;
+}
+
+.ghost-tag {
+  color: #bdeeff;
+  font: italic 800 29px/1.05 var(--font);
 }
 
 .plates b {
@@ -534,6 +655,25 @@
 .countdown .go {
   color: var(--coral);
   animation: go 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The time to beat, until everybody is off */
+.countdown p {
+  position: absolute;
+  top: 16%;
+  right: 0;
+  left: 0;
+  font: italic 800 clamp(28px, 6.4vmin, 68px) / 1 var(--font);
+  text-align: center;
+  transition: opacity 0.4s;
+}
+
+.countdown b {
+  color: var(--cyan);
+}
+
+.countdown .gone {
+  opacity: 0;
 }
 
 @keyframes beat {
@@ -735,19 +875,10 @@
 
 .pad-nitro {
   --size: clamp(76px, 19vmin, 94px);
+  --ring: var(--cyan);
   right: calc(var(--right) + 14px);
   bottom: calc(var(--bottom) + var(--strike) + 26px);
   box-shadow: 0 6px 18px rgb(6 10 20 / 0.4);
-}
-
-/* The ring is the tank. It empties anticlockwise as the nitro burns. */
-.pad-nitro::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(var(--cyan) calc(var(--level, 0) * 1turn), rgb(255 247 236 / 0.24) 0);
-  mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
 }
 
 .pad-nitro .icon {
@@ -757,6 +888,20 @@
 .pad-nitro:active {
   background: radial-gradient(circle at 50% 28%, #2fa3cf, #125a7c 72%);
   box-shadow: 0 0 28px rgb(70 210 255 / 0.75);
+}
+
+/* In the corner between the other three, a thumb's roll away from each. */
+.pad-overdrive {
+  --size: clamp(76px, 19vmin, 94px);
+  right: calc(var(--right) + 2px + var(--strike) * 1.36 - var(--size) / 2);
+  bottom: calc(var(--bottom) + 8px + var(--strike) * 1.2 - var(--size) / 2);
+  box-shadow: 0 6px 18px rgb(6 10 20 / 0.4);
+}
+
+/* No word on this one: a tip names it once, and after that nobody forgets. */
+.pad-overdrive .icon {
+  width: 54%;
+  height: 54%;
 }
 
 /* Beside the clock */
@@ -778,7 +923,7 @@
 }
 
 .hud-touch .armour,
-.hud-touch .speed {
+.hud-touch .dash {
   margin-top: 12px;
 }
 
@@ -786,7 +931,7 @@
   font-size: clamp(54px, 15vmin, 96px);
 }
 
-.hud-touch .speed {
+.hud-touch .dash {
   order: -1;
   margin: 0 0 8px;
 }
@@ -818,6 +963,15 @@
 
   .hud-top {
     width: 34vw;
+  }
+
+  /* Below everything that is in the corners */
+  .lead:not(:empty) {
+    margin-top: 58px;
+  }
+
+  .countdown p {
+    top: 20%;
   }
 
   .callouts {

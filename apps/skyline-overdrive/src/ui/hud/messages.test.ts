@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { AREAS, deliveryThrough } from '../../sim/areas'
 import type { RaceEvent } from '../../sim/events'
+import { quickRace } from '../../sim/quick-race'
 import { Race } from '../../sim/race'
-import { hold } from '../../sim/test-rides'
+import { hold, madeUp } from '../../sim/test-rides'
 import { headline, reward } from './messages'
 
 const [GOLDEN, THUNDERHEAD] = AREAS
@@ -73,5 +74,23 @@ describe('the small rewards', () => {
     const rig = race.rivals.find(({ tanks }) => tanks.length > 0)
     expect(reward({ type: 'blocked', rider: 1, side: 1 }, race)?.title).toBe('Blocked. Kick to break it')
     expect(reward({ type: 'blocked', rider: rig?.id ?? 0, side: 1 }, race)?.title).toBe('Only the tanks break')
+  })
+
+  it('call the ghost by its three letters', () => {
+    const race = new Race(5, quickRace(madeUp([80, 50])))
+    expect(reward({ type: 'ghost', ahead: true }, race)?.title).toBe('You passed BOB')
+    expect(reward({ type: 'ghost', ahead: false }, race)?.title).toBe('BOB passed you')
+  })
+})
+
+describe('overdrive', () => {
+  it('is named when it starts, and ends without a word', () => {
+    const race = inArea()
+    expect(headline({ type: 'overdrive', on: true }, race)?.title).toBe('Overdrive')
+    expect(headline({ type: 'overdrive', on: false }, race)).toBeNull()
+  })
+
+  it('says what a car was worth', () => {
+    expect(reward({ type: 'smashed', s: 900, x: 0, side: 1 }, inArea())).toEqual({ title: 'Smashed', detail: '+200' })
   })
 })

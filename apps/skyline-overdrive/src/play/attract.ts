@@ -18,41 +18,44 @@ interface Clip {
 
 const CHASE: Shots = [[0, 'chase']]
 
-/** The best moments from a few hundred simulated rides, cut like a trailer. The first one on every road comes early, because it has to be ready first. */
+/**
+ * The best moments from a few hundred simulated rides, cut like a trailer. The first one on every road comes early,
+ * because it has to be ready first. The next one always shows an overdrive.
+ */
 const CLIPS: Record<AreaId | 'race', readonly Clip[]> = {
   race: [
-    { seed: 24, from: 138, seconds: 8, shots: [[0, 'chase'], [6.95, 'side']] },
-    { seed: 179, from: 2544, seconds: 7.6, shots: [[0, 'front'], [1.3, 'chase'], [5.6, 'side']] },
-    { seed: 101, from: 957, seconds: 8, shots: [[0, 'chase'], [6.1, 'front']] },
-    { seed: 173, from: 3255, seconds: 9.4, shots: [[0, 'chase'], [7.5, 'front']] },
-    { seed: 233, from: 1446, seconds: 7, shots: [[0, 'sky'], [1.2, 'chase']] },
-    { seed: 2, from: 2332, seconds: 9, shots: [[0, 'side'], [1.4, 'chase']] },
+    { seed: 24, from: 100, seconds: 7, shots: CHASE },
+    { seed: 278, from: 1041, seconds: 7, shots: CHASE },
+    { seed: 166, from: 2599, seconds: 7, shots: CHASE },
+    { seed: 26, from: 2923, seconds: 7, shots: CHASE },
+    { seed: 246, from: 3893, seconds: 7, shots: CHASE },
+    { seed: 22, from: 3600, seconds: 7, shots: CHASE },
   ],
   golden: [
-    { seed: 45, from: -40, seconds: 9, shots: CHASE },
-    { seed: 111, from: 2643, seconds: 8, shots: CHASE },
-    { seed: 78, from: 696, seconds: 7, shots: [[0, 'chase'], [5.2, 'front']] },
-    { seed: 113, from: 1207, seconds: 8, shots: [[0, 'side'], [1, 'chase']] },
+    { seed: 43, from: 28, seconds: 8, shots: CHASE },
+    { seed: 130, from: 1558, seconds: 7, shots: CHASE },
+    { seed: 222, from: 1383, seconds: 7, shots: CHASE },
+    { seed: 64, from: 2908, seconds: 7, shots: CHASE },
   ],
   thunderhead: [
-    { seed: 65, from: 162, seconds: 7, shots: CHASE },
-    { seed: 18, from: 2971, seconds: 7, shots: CHASE },
-    { seed: 80, from: 1787, seconds: 8, shots: CHASE },
+    { seed: 1, from: 115, seconds: 7, shots: CHASE },
+    { seed: 171, from: 1865, seconds: 9, shots: CHASE },
+    { seed: 2, from: 3043, seconds: 7, shots: CHASE },
   ],
   rustworks: [
-    { seed: 32, from: -40, seconds: 8, shots: CHASE },
-    { seed: 4, from: 1920, seconds: 8, shots: CHASE },
-    { seed: 81, from: 873, seconds: 7, shots: CHASE },
+    { seed: 33, from: 28, seconds: 7, shots: CHASE },
+    { seed: 84, from: 2152, seconds: 7, shots: CHASE },
+    { seed: 17, from: 1534, seconds: 7, shots: CHASE },
   ],
   neon: [
-    { seed: 77, from: 47, seconds: 8, shots: CHASE },
-    { seed: 41, from: 751, seconds: 7, shots: CHASE },
-    { seed: 20, from: 2706, seconds: 9, shots: CHASE },
+    { seed: 56, from: 24, seconds: 7, shots: CHASE },
+    { seed: 109, from: 1692, seconds: 9, shots: CHASE },
+    { seed: 146, from: 2933, seconds: 7, shots: CHASE },
   ],
   dawn: [
-    { seed: 66, from: 101, seconds: 8, shots: CHASE },
-    { seed: 5, from: 1915, seconds: 9, shots: CHASE },
-    { seed: 81, from: 3987, seconds: 7, shots: CHASE },
+    { seed: 172, from: 110, seconds: 8, shots: CHASE },
+    { seed: 37, from: 276, seconds: 7, shots: CHASE },
+    { seed: 126, from: 3775, seconds: 9, shots: CHASE },
   ],
 }
 const SKILL = 0.88

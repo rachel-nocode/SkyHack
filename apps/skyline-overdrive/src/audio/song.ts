@@ -9,7 +9,7 @@ export const TEMPO = 146
 export const STEPS_PER_BAR = 16
 
 /** Every stretch of road has a part of the song with the same name. */
-export type SectionId = 'title' | 'grid' | StretchId | 'boss' | 'finish' | 'results' | 'lost' | 'home'
+export type SectionId = 'title' | 'grid' | StretchId | 'boss' | 'overdrive' | 'finish' | 'results' | 'lost' | 'home'
 
 export interface Chord {
   bass: number
@@ -215,6 +215,22 @@ export const SONG: Record<SectionId, Section> = {
     arpOctave: 1,
     lead: tune('G5:4 E5:4 G5:4 C6:4 | A5:4 F#5:4 A5:4 D6:4 | B5:4 E6:4 G#6:8 | E6:16'),
     pad: 1.1, open: 3200,
+  },
+  /** Half the speed and twice the weight. It has to last exactly as long as the real thing. */
+  overdrive: {
+    chords: [LOW_EM, C, LOW_G, BM],
+    drums: {
+      kick: 'X-----X-X-------', snare: '--------X-------', clap: '--------X-------', anvil: '--------x-------',
+      tom: 'x-----x-x-----xx', hat: 'x---x---x---x---',
+    },
+    fightDrums: { kick: 'X--x--X-X--x--x-', hat: 'x.x.x.x.x.x.x.x.' },
+    bass: '0=====0=o=====7=',
+    chug: 'X-----X-X---X-X-',
+    heavy: true,
+    arp: '0123321001233210',
+    arpOctave: 1, arpLevel: 1.1,
+    lead: tune('B5:6 G5:6 E5:4 | G5:6 E5:6 C6:4 | B5:6 D6:6 B5:4 | F#5:4 A5:4 B5:4 D6:4'),
+    pad: 1.2, open: 3100,
   },
   lost: {
     chords: [LOW_EM, LOW_F],

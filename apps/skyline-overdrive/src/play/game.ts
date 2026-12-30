@@ -8,17 +8,18 @@ import { AREAS, deliveryThrough } from '../sim/areas'
 import type { Delivery, DeliveryStats } from '../sim/delivery'
 import type { RaceEvent } from '../sim/events'
 import { clamp01 } from '../sim/math'
-import type { RaceStats } from '../sim/quick-race'
+import { ghostOf, quickRace, type RaceStats } from '../sim/quick-race'
 import { MPH, NEUTRAL_INPUT, PLAYER_ID, Race, type RaceInput, type Ride } from '../sim/race'
 import { Attract } from './attract'
 import { BoothLink } from './booth'
 import { Controls, type Device, type MenuKey, type SystemKey } from './controls'
+import { DARE, firstRoad } from './dare'
 import { Epilogue } from './epilogue'
 import type { Film } from './film'
 import { FramePacer } from './frame-pacer'
 import { afterLoss, afterWin, isLast, loadJourney, lossesIn, saveJourney, type Journey } from './journey'
 import { Radio } from './radio'
-import { addScore, loadPreferences, savePreferences } from './scores'
+import { addScore, champion, loadPreferences, savePreferences } from './scores'
 import { Signal } from './signal'
 import { STORY } from './story'
 
@@ -118,9 +119,9 @@ export class Game {
     this.sound = sound
     this.art = art
     const { muted } = loadPreferences()
-    const journey = loadJourney()
     this.state = {
-      screen: 'title', paused: false, muted, device: this.controls.device, ready: false, stats: null, photo: null, journey, area: journey.area, report: null, stuck: false,
+      screen: 'title', paused: false, muted, device: this.controls.device, ready: false, stats: null, photo: null,
+      journey: loadJourney(), area: firstRoad(), report: null, stuck: false,
     }
     sound.setMuted(muted)
     this.stage = new Stage(canvas, quality, art)
@@ -128,6 +129,7 @@ export class Game {
     this.show.weather.onStrike = (distance) => this.live && sound.thunder(distance)
     this.show.onFirework = (distance) => this.live && sound.play('firework', Math.min(1, 34 / distance))
     this.radio.changes.listen((line) => this.live && sound.play(line ? 'radioOn' : 'radioOff'))
+    this.booth.listen((message) => message.type === 'cheer' && this.controls.hear(message.loudness))
     this.controls.onDevice = (device) => this.change({ device })
     this.controls.onMenu = (key) => this.pressed(key)
     this.controls.onTouch = () => {
@@ -148,7 +150,7 @@ export class Game {
    * there the player is on the bike at once. Otherwise a cover goes up, and leaves by itself.
    */
   async ride(area: number | null): Promise<void> {
-    const race = area === null ? newRace() : newRace(deliveryThrough(AREAS[area], lossesIn(this.state.journey, area)))
+    const race = newRace(area === null ? quickRace(DARE ?? champion()) : deliveryThrough(AREAS[area], lossesIn(this.state.journey, area)))
     this.sound.play('uiConfirm')
     if (!this.stage.world.holds(race.track)) this.cover(area)
     if ((await this.lay(race)) && this.state.screen !== 'cover') this.setOff(area)
@@ -198,15 +200,13 @@ export class Game {
     this.change({ muted })
   }
 
-  /** Puts the finished race on today's board, tells the crowd's screen, and says where it landed. */
-  save(tag: string): number {
-    const { stats } = this.state
-    if (!stats) return 0
+  /** Puts a finished race on today's board, tells the crowd's screen, and says where it landed. */
+  save(tag: string, stats: RaceStats): { id: string; position: number } {
     const { entries, id, position } = addScore(tag, stats)
     this.patience = SHARING_LIMIT
     savePreferences({ tag })
     this.booth.send({ type: 'scores', entries, newest: id })
-    return position
+    return { id, position }
   }
 
   // --- The loop -------------------------------------------------------------
@@ -389,6 +389,8 @@ export class Game {
     else if (event.type === 'wreck') controls.rumble(1, 500)
     else if (event.type === 'crunch' || event.type === 'tankBurst') controls.rumble(0.8, 220)
     else if (event.type === 'gateShut') controls.rumble(1, 380)
+    else if (event.type === 'overdrive' && event.on) controls.rumble(1, 450)
+    else if (event.type === 'smashed') controls.rumble(0.8, 160)
     else if (event.type === 'blast' && event.hitPlayer) controls.rumble(1, 320)
     else if (event.type === 'land' && event.rider === PLAYER_ID && event.force > 5) controls.rumble(Math.min(1, event.force / 14), 120)
     else if (event.type === 'bump' || (event.type === 'scrape' && event.rider === PLAYER_ID)) controls.rumble(0.5, 90)
@@ -409,15 +411,18 @@ export class Game {
   private tellBooth(): void {
     this.sinceBooth = 0
     const { race, state } = this
-    const { player, goal, score, knockouts, track: { course } } = race
+    const { player, goal, score, knockouts, overdrive, track: { course } } = race
     const share = (s: number) => clamp01(s / course.length)
     const { id, name } = race.track.stretchAt(player.s)
+    const ghost = ghostOf(race)
     this.booth.send({
       type: 'ride',
       ride: {
         riding: this.live && state.screen === 'race',
         score: Math.round(score.total), mph: Math.round(player.v * MPH), knockouts,
         ...(goal.kind === 'race' && { place: goal.place }), ...(goal.kind === 'delivery' && { charge: goal.charge }),
+        ...(ghost && { ghost: { tag: ghost.ride.tag, lead: ghost.timeAt(player.s) - race.time, progress: share(ghost.rider.s) } }),
+        overdrive: { meter: overdrive.meter, state: overdrive.state },
         stretch: id, road: name, progress: share(player.s), marks: course.stretches.slice(1).map(({ from }) => share(from)),
       },
     })
@@ -467,4 +472,4 @@ export class Game {
   }
 }
 
-const newRace = (ride?: Ride) => new Race(Math.floor(Math.random() * 1e9), ride)
+const newRace = (ride: Ride) => new Race(Math.floor(Math.random() * 1e9), ride)

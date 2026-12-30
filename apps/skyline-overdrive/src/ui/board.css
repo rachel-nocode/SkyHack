@@ -68,10 +68,40 @@
   gap: 0 3vw;
 }
 
+/* The words grow with the noise, and the bar fills up with it. */
+.noise strong {
+  display: block;
+  color: var(--sun);
+  font: italic 800 min(5.3vw, 9.6vh) / 0.95 var(--font);
+  white-space: nowrap;
+  transform: scale(calc(1 + var(--loud, 0) * 0.16));
+  transform-origin: 0 100%;
+  transition: transform 0.1s linear;
+}
+
+.noise .bar {
+  width: 100%;
+  height: min(2.4vw, 4.4vh);
+  margin: 1.8vh 0 0 0.5vw;
+}
+
+.noise .bar b {
+  background: linear-gradient(90deg, var(--coral), var(--sun));
+  transition: transform 0.25s linear;
+}
+
+.noise:not([data-state='filling']) .bar {
+  box-shadow: 0 0 5vh rgb(255 107 61 / 0.9);
+}
+
 .riding-label {
   grid-column: 1 / -1;
   color: var(--coral);
-  font-size: 2.2vw;
+  font: 800 2.7vw/1.3 var(--font);
+}
+
+.riding-label.ahead {
+  color: var(--cyan);
 }
 
 .riding-place {
@@ -120,6 +150,11 @@
   transition: left 0.25s linear;
 }
 
+.riding .track .ghost {
+  border-top-width: 0;
+  border-bottom-width: 20px;
+}
+
 .board-best {
   align-self: start;
   padding: 2vh 1vw 1.4vh;
@@ -132,12 +167,22 @@
 }
 
 .board .score-table li {
-  padding: 0.6vh 1vw;
-  font-size: min(2.5vw, 4.7vh);
+  padding: 0.5vh 1vw;
+  font-size: min(2.4vw, 4.4vh);
 }
 
 .board .score-table li:nth-child(-n + 3):not(.you) > span {
   color: var(--sun);
+}
+
+/* Big enough to scan over somebody's shoulder */
+.board .ride-code {
+  --code: 31.5vh;
+  flex-direction: row;
+  align-items: center;
+  gap: 2vw;
+  margin: 2.6vh 1vw 1vh;
+  font-size: min(3.4vw, 6.2vh);
 }
 
 .operator {
@@ -171,7 +216,7 @@
 /* A screen turned on its side: everything goes in one column. */
 @media (max-aspect-ratio: 1 / 1) {
   .board {
-    /* One hundredth of the width, unless the screen is too short for ten names. */
+    /* One hundredth of the width, unless the screen is too short for everything on it. */
     --part: min(1vw, 0.53vh);
     grid-template-columns: 1fr;
     align-content: space-between;
@@ -195,8 +240,16 @@
     font-size: calc(11 * var(--part));
   }
 
+  .noise strong {
+    font-size: calc(12 * var(--part));
+  }
+
+  .noise .bar {
+    height: calc(4 * var(--part));
+  }
+
   .riding-label {
-    font-size: calc(4.4 * var(--part));
+    font-size: calc(5.2 * var(--part));
   }
 
   .riding-place {
@@ -221,5 +274,10 @@
 
   .board .score-table li {
     font-size: calc(4.1 * var(--part));
+  }
+
+  .board .ride-code {
+    --code: calc(34 * var(--part));
+    font-size: calc(6.4 * var(--part));
   }
 }

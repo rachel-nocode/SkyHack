@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { firstRoad } from '../play/dare'
 import type { Game, Screen } from '../play/game'
-import { loadJourney } from '../play/journey'
 import { prefetchModels } from '../play/prefetch'
 import { AREAS } from '../sim/areas'
 import { BACKDROPS } from './backdrops'
@@ -62,7 +62,7 @@ export function App() {
 
 /** A photo of the road, whenever the road itself is not there to be seen. */
 function Curtain({ game }: { game: Game | null }) {
-  const [first] = useState(() => loadJourney().area)
+  const [first] = useState(firstRoad)
   const { ready, screen, area } = useGameState(game) ?? { ready: false, screen: 'title', area: first }
   const drawn = !ready || screen === 'cover'
   return (

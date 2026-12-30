@@ -1,6 +1,7 @@
 import { STORY } from '../../play/story'
 import { isHeavy } from '../../sim/bodies'
 import type { KnockoutCause, PickupKind, RaceEvent } from '../../sim/events'
+import { ghostOf } from '../../sim/quick-race'
 import { PLAYER_ID, type Race } from '../../sim/race'
 import { isBoss } from '../../sim/roster'
 import { POINTS } from '../../sim/score'
@@ -62,6 +63,8 @@ export function headline(event: RaceEvent, race: Race): Message | null {
       return { title: 'Battery low', detail: 'Knock somebody out, or find a cell', tone: 'boss' }
     case 'leap':
       return { title: 'Hold on', tone: 'cool' }
+    case 'overdrive':
+      return event.on ? { title: 'Overdrive' } : null
     case 'escaped':
       return { title: `${nameOf(race, event.rider)} is getting away`, tone: 'cool' }
     case 'finish':
@@ -84,6 +87,8 @@ export function reward(event: RaceEvent, race: Race): Message | null {
       return { title: 'Barrel sent back', detail: `+${POINTS.counter}`, tone: 'cool' }
     case 'nearMiss':
       return { title: 'Near miss', detail: `+${event.score}` }
+    case 'smashed':
+      return { title: 'Smashed', detail: `+${POINTS.smash}` }
     case 'blocked':
       return { title: rivalOf(race, event.rider).tanks.length > 0 ? 'Only the tanks break' : 'Blocked. Kick to break it', tone: 'cool' }
     case 'ramMissed':
@@ -96,6 +101,10 @@ export function reward(event: RaceEvent, race: Race): Message | null {
       return { title: 'Weapon broke' }
     case 'pickup':
       return { title: FOUND[event.kind], tone: 'cool' }
+    case 'ghost': {
+      const tag = ghostOf(race)?.ride.tag
+      return event.ahead ? { title: `You passed ${tag}`, tone: 'cool' } : { title: `${tag} passed you` }
+    }
     default:
       return null
   }

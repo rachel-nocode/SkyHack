@@ -21,4 +21,8 @@ export class Painted {
     this.paint?.()
     this.paint = null
   }
+
+  dispose(): void {
+    this.texture.dispose()
+  }
 }

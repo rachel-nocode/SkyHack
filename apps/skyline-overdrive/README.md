@@ -9,7 +9,7 @@ Motorcycle combat on a highway above the clouds. You carry a heart in a glowing 
 There are two ways to play:
 
 - **Ride** is the story, in five areas. Each has its own place, its own enemies and a gate that slams shut behind you. The whole way takes about seven minutes.
-- **Quick race** is eight riders and one road, over in about 80 seconds. It keeps a queue moving at an event.
+- **Quick race** is eight riders and one road, over in about 80 seconds. The best rider of the day rides along, made of light. Afterwards you get a code to scan, and a friend can race you on their own phone.
 
 Made for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 3: Event Mini Game. It runs in a web browser, on computers and phones, with nothing to install.
 
@@ -30,6 +30,7 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 | Strike | Space or J | X | Strike button |
 | Kick | K or E | A | Kick button |
 | Nitro | W, Up or Shift | Right trigger | Nitro button |
+| Overdrive | Q or F | Either bumper | The flame |
 | Brake | S or Down | Left trigger | Left thumb, down |
 | Pause | Esc or P | Start | Pause button |
 
@@ -38,6 +39,7 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 - **Keep the heart charged.** Its battery always runs down. Every knockout charges it, so running away is never the answer.
 - **Let the road do the work.** Kick a rider into the barrier, over the edge or into traffic. A crash hurts them far more than a hit.
 - **Strike while they wind up.** That is a counter, and it does double damage.
+- **Fill the ring, then let go.** Fighting with style fills it. When the flame lights up, press Q. For four bars of music the world slows down and you don't, every hit is huge, and cars fly out of your way.
 - **Let cars hurt themselves.** When a car's lights flash, brake or boost. It swings past you, into the barrier or into one of its own.
 - **Send barrels back.** Swing at them as they roll towards you.
 - **Grab better weapons.** Ride through the sledges and chains on the road.
@@ -55,12 +57,14 @@ If the battery runs out, only that area starts again, and a little kinder each t
 ## At a booth
 
 - **Quick race** is the one for a queue. Everyone gets a full ride: a crash costs time and places, never the ride.
+- **Somebody to beat.** The best ride of the day comes back as a ghost made of light, exactly where that rider was at that moment. Until somebody beats it, that is ACE, who ships with the game.
 - **Crowd screen.** Press **Crowd screen** on the start page, or add `#crowd` to the address. Put that window on a second monitor. It shows who is riding and today's best scores. The view behind them follows the ride.
-- **No internet needed.** Scores and the crowd screen live on that one computer.
+- **The crowd can help.** Press Shift+O on the crowd screen, then **Listen to the crowd**. Now cheering fills the rider's Overdrive. Only how loud it is gets used. No sound is kept or sent anywhere.
+- **Something to take home.** Every quick race makes a poster with the rider's photo, tag, place and time, and a square code. Whoever scans the code races that very ride on their own phone. The crowd screen shows the champion's code, so the whole room can try.
+- **No internet needed.** Scores and the crowd screen live on that one computer. Only the phones that scan a code need to be online.
 - **One file.** `npm run build:single` folds the whole game into `dist-single/index.html`. Copy it to a USB stick and double-click it.
 - **Runs itself.** With nobody there, it plays a reel of its best moments. The results make way for the next rider by themselves.
-- **Staff panel.** Press Shift+O on the crowd screen to download the scores or clear the day.
-- **Something to take home.** Every quick race makes a poster with the rider's photo, tag, place and time.
+- **Staff panel.** The same Shift+O also downloads the scores or clears the day.
 
 If a machine struggles, add `?quality=low` to the address. The game also lowers its own picture quality when it has to.
 
@@ -73,7 +77,7 @@ React draws the menus. Three.js draws the world. Everything else is written for 
 | `src/sim` | The rules: roads, riders, cars, trucks, traffic, scoring. No graphics, so the tests ride 150 whole rides in a few seconds. Every area is one file in `src/sim/areas` |
 | `src/render` | The picture: sky, roads, bikes, weather, cameras, effects. Every place is one file in `src/render/places` |
 | `src/audio` | The sound: engines, impacts and music, all made from scratch in the browser |
-| `src/play` | One arcade machine: controls, sessions, the story, scores, the link to the crowd screen |
+| `src/play` | One arcade machine: controls, sessions, the story, scores, rides that fit into a link, the crowd screen's connection |
 | `src/ui` | Menus, the race display, touch controls, the poster |
 | `art` | Python scripts that sculpt every bike, vehicle and person with Blender, work out the light in the hospital, and paint the skies |
 | `dev` | Pages for looking at any spot on the road, hearing any sound, and checking for glitches on phones. Never part of the built game |
@@ -88,6 +92,16 @@ Every bike, truck, rider, building, sound and song is original. No stock models,
 | `npm run build:single` | Makes the one-file version in `dist-single` |
 
 The plan, with "done when" checks for every part, is in [GAME_PLAN.md](GAME_PLAN.md). The story of how AI helped, bugs included, is in [AI_SHOWCASE.md](AI_SHOWCASE.md).
+
+## A whole ride in a link
+
+There is no server behind the codes. The link itself holds the ride, in about 600 letters.
+
+- Four times a second the game notes how far along the road you are, and eight times a second how far to the side.
+- A bike mostly carries on the way it was going, so most notes only say "as expected". A small packer turns those into almost nothing.
+- Played back, the ghost is within half a metre of the real ride, 99 times out of 100.
+- Three letters at the start seal it. If a single letter is wrong, the game simply opens as usual.
+- It holds the ride, its time and three letters for a name. Nothing else about anyone.
 
 ## Checking it on phones
 

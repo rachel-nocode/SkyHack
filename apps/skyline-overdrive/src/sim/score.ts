@@ -12,6 +12,7 @@ export const POINTS = {
   trafficBonus: 700,
   edgeBonus: 400,
   nearMiss: 150,
+  smash: 200,
   airSecond: 250,
   metre: 1.2,
   secondSaved: 120,
@@ -26,9 +27,11 @@ export class ScoreKeeper {
   chain = 0
   bestChain = 0
   timer = 0
+  /** How many times over everything stylish counts right now, on top of the chain. */
+  boost = 1
 
   get multiplier(): number {
-    return Math.min(MAX_MULTIPLIER, 1 + Math.floor(this.chain / 2) * 0.5)
+    return this.boost * Math.min(MAX_MULTIPLIER, 1 + Math.floor(this.chain / 2) * 0.5)
   }
 
   /** Share of the chain window left, for the HUD. */
@@ -72,9 +75,9 @@ export class ScoreKeeper {
 }
 
 export function rankFor(score: number, place: number): Rank {
-  if (place === 1 && score >= 60000) return 'S+'
-  if (place === 1 && score >= 38000) return 'S'
-  if (place <= 3 && score >= 22000) return 'A'
-  if (place <= FIELD_SIZE - 2 && score >= 12000) return 'B'
+  if (place === 1 && score >= 100000) return 'S+'
+  if (place === 1 && score >= 60000) return 'S'
+  if (place <= 3 && score >= 35000) return 'A'
+  if (place <= FIELD_SIZE - 2 && score >= 20000) return 'B'
   return 'C'
 }

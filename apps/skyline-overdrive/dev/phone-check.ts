@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { Mixer } from '../src/audio/mixer'
 import { Epilogue } from '../src/play/epilogue'
+import { champion } from '../src/play/scores'
 import { bringAll, loadArt } from '../src/render/art'
 import { FullscreenPass, screenMaterial } from '../src/render/bake'
 import { guessQuality, QUALITY, type QualityId } from '../src/render/quality'
@@ -8,6 +9,7 @@ import { Show } from '../src/render/show'
 import { Stage } from '../src/render/stage'
 import { AREAS, deliveryThrough } from '../src/sim/areas'
 import type { RaceEventType } from '../src/sim/events'
+import { quickRace } from '../src/sim/quick-race'
 import { Race, type Ride } from '../src/sim/race'
 import { Playback, STEP } from './playback'
 import { beStrict } from './strict-maths'
@@ -24,15 +26,16 @@ interface Trip {
   seed: number
   /** 1 rides like a champion. Low numbers get hit a lot. */
   skill: number
-  /** The quick race, unless it says otherwise. */
-  ride?: Ride
+  ride: Ride
   /** Seconds to keep watching after the line, while the rider celebrates. */
   afterwards?: number
 }
 
+/** With the champion's ghost along, the way anyone else rides it. */
+const RACE = quickRace(champion())
 const TRIPS: readonly Trip[] = [
-  { name: 'Quick race, expert', seed: 44, skill: 0.95 },
-  { name: 'Quick race, beginner', seed: 7, skill: 0.35 },
+  { name: 'Quick race, expert', seed: 44, skill: 0.95, ride: RACE },
+  { name: 'Quick race, beginner', seed: 7, skill: 0.35, ride: RACE },
   ...AREAS.map((area) => ({ name: area.name, seed: 7, skill: 0.85, ride: deliveryThrough(area), afterwards: area.arrival && 14 })),
 ]
 const LAST_SCENE = TRIPS.length

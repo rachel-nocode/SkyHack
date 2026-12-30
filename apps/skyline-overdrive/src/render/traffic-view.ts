@@ -1,10 +1,11 @@
 import * as THREE from 'three'
-import type { Vehicle, VehicleKind } from '../sim/traffic'
+import type { Flung, Traffic, Vehicle, VehicleKind } from '../sim/traffic'
+import type { Effects } from './act'
 import { air, darkness } from './atmosphere'
 import { vehicleColors } from './bike-model'
 import { levelAt, VEHICLE_LENGTHS } from './levels'
 import { createPaintMaterial } from './materials'
-import { roadMatrix } from './ribbon'
+import { roadMatrix, type RoadSpot } from './ribbon'
 import type { RoadGlow } from './road-glow'
 import type { Sculpture } from './sculptures'
 
@@ -22,7 +23,12 @@ const MOST = 12
 const RED = new THREE.Color('#ff2010')
 const WARM = new THREE.Color('#ffe8c4')
 const PLACE = new THREE.Matrix4()
+const TURN = new THREE.Matrix4()
 const SPOT = new THREE.Vector3()
+/** How something that was sent flying goes: metres a second sideways and up, how hard it falls, and how fast it rolls and turns over. */
+const FLIGHT = { out: 13, up: 8.5, fall: 7.5, roll: 3.4, flip: 2.1 } as const
+
+export const paintOf = ({ paint }: Vehicle): THREE.Color => PAINTS[paint % PAINTS.length]
 
 /** Every vehicle of one kind that is drawn with the same amount of detail. */
 interface Fleet {
@@ -58,13 +64,20 @@ export class TrafficView {
     return Object.values(this.fleets).flat()
   }
 
-  update(vehicles: readonly Vehicle[], eye: THREE.Vector3, glow: RoadGlow, time: number): void {
+  update({ vehicles, flung }: Traffic, eye: THREE.Vector3, { glow, sparks }: Effects, time: number, dt: number): void {
     const dark = darkness()
     this.material.paint.uShine.value = 0.7 + dark * 0.5
     for (const { mesh } of this.all) mesh.count = 0
     for (const vehicle of vehicles) {
-      this.draw(vehicle, eye, time)
+      // A little sway on the suspension.
+      const sway = Math.sin(time * 1.7 + vehicle.id * 2.4) * 0.05
+      this.draw(vehicle, roadMatrix(vehicle.s, vehicle.x + sway, 0, PLACE), eye)
       this.lightRoad(vehicle, glow, dark)
+    }
+    for (const each of flung) {
+      const spot = inFlight(each)
+      this.draw(each.vehicle, tumbling(each, spot), eye)
+      sparks.smoulder(spot, each.vehicle.v, dt, 1, each.vehicle.height / 2)
     }
     for (const { mesh, tints } of this.all) {
       mesh.visible = mesh.count > 0
@@ -73,14 +86,13 @@ export class TrafficView {
     }
   }
 
-  private draw({ id, kind, s, x, halfLength, paint }: Vehicle, eye: THREE.Vector3, time: number): void {
-    // A little sway on the suspension.
-    const sway = Math.sin(time * 1.7 + id * 2.4) * 0.05
-    const lengths = SPOT.setFromMatrixPosition(roadMatrix(s, x + sway, 0, PLACE)).distanceTo(eye) / (halfLength * 2)
+  private draw(vehicle: Vehicle, place: THREE.Matrix4, eye: THREE.Vector3): void {
+    const { kind, halfLength } = vehicle
+    const lengths = SPOT.setFromMatrixPosition(place).distanceTo(eye) / (halfLength * 2)
     const { mesh, tints } = this.fleets[kind][levelAt(lengths, VEHICLE_LENGTHS, this.sharpest)]
     if (mesh.count >= MOST) return
-    mesh.setMatrixAt(mesh.count, PLACE)
-    PAINTS[paint % PAINTS.length].toArray(tints.array, mesh.count * 3)
+    mesh.setMatrixAt(mesh.count, place)
+    paintOf(vehicle).toArray(tints.array, mesh.count * 3)
     mesh.count += 1
   }
 
@@ -100,4 +112,15 @@ export class TrafficView {
     }
     this.material.dispose()
   }
+}
+
+/** The middle of something that was sent flying: over the barrier, and down into the clouds. */
+const inFlight = ({ vehicle: { s, x, height }, side, age }: Flung): RoadSpot =>
+  ({ s, x: x + side * FLIGHT.out * age, h: (FLIGHT.up - FLIGHT.fall * age) * age + height / 2 })
+
+/** End over end, around its middle. */
+function tumbling({ vehicle, side, age }: Flung, { s, x, h }: RoadSpot): THREE.Matrix4 {
+  roadMatrix(s, x, h, PLACE)
+  PLACE.multiply(TURN.makeRotationZ(-side * FLIGHT.roll * age)).multiply(TURN.makeRotationX(FLIGHT.flip * age))
+  return PLACE.multiply(TURN.makeTranslation(0, -vehicle.height / 2, 0))
 }

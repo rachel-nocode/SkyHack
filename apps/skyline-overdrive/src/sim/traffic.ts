@@ -1,4 +1,5 @@
 import { clamp } from './math'
+import type { Side } from './rider'
 import type { Rng } from './rng'
 import { LANES, type Track } from './track'
 
@@ -16,6 +17,14 @@ export interface Vehicle {
   /** True once the player has gone by, so a near miss counts once. */
   passed: boolean
   paint: number
+}
+
+/** A vehicle that was sent flying. It is out of everybody's way from then on. */
+export interface Flung {
+  vehicle: Vehicle
+  side: Side
+  /** Seconds since it left the road. */
+  age: number
 }
 
 interface VehicleShape {
@@ -36,10 +45,13 @@ const MIX: readonly VehicleKind[] = ['coupe', 'coupe', 'coupe', 'van', 'van', 't
 const SIGHT = 430
 /** Nobody drives this close to a broken bridge. */
 const ROAD_CLOSED = 140
+/** By then, whatever was sent flying is a long way down. */
+const FLIGHT_SECONDS = 3
 
 /** Slow traffic to weave through, thinned out so there is always a way past. */
 export class Traffic {
   readonly vehicles: Vehicle[] = []
+  readonly flung: Flung[] = []
   /** How many vehicles there may be at once. */
   crowd = 11
   private nextId = 1
@@ -54,12 +66,23 @@ export class Traffic {
   step(playerS: number, dt: number): void {
     const { gaps, length } = this.track.course
     for (const vehicle of this.vehicles) vehicle.s += vehicle.v * dt
+    for (const each of this.flung) {
+      each.vehicle.s += each.vehicle.v * dt
+      each.age += dt
+    }
+    if (this.flung[0]?.age > FLIGHT_SECONDS) this.flung.shift()
     for (let i = this.vehicles.length - 1; i >= 0; i -= 1) {
       const { s } = this.vehicles[i]
       const blocked = gaps.some((gap) => s > gap.from - ROAD_CLOSED + 40 && s < gap.to)
       if (s < playerS - 45 || s > length - 60 || blocked) this.vehicles.splice(i, 1)
     }
     if (this.vehicles.length < this.crowd) this.trySpawn(playerS, playerS < 60 ? 170 : 290)
+  }
+
+  /** Sends a vehicle over the barrier, carried along at `speed`. */
+  fling(vehicle: Vehicle, side: Side, speed: number): void {
+    this.vehicles.splice(this.vehicles.indexOf(vehicle), 1)
+    this.flung.push({ vehicle: { ...vehicle, v: speed }, side, age: 0 })
   }
 
   /** Distance to the nearest vehicle ahead that overlaps a path at `x`. */

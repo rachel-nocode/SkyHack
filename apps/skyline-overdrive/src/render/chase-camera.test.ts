@@ -30,7 +30,7 @@ function expectInPicture(camera: THREE.Camera, spot: RoadSpot): void {
 
 /** Somebody riding along with nobody near them. */
 const alone = (spot: RoadSpot, speed: number): Scene => ({
-  subject: { spot, speed, drift: 0, lean: 0, boost: 0 }, fight: { x: 0, power: 0 }, crash: null, solids: [],
+  subject: { spot, speed, drift: 0, lean: 0, boost: 0, overdrive: 0 }, fight: { x: 0, power: 0 }, crash: null, solids: [],
 })
 
 /** Plays a race through the camera, and calls `look` for every frame of it. */
@@ -43,7 +43,7 @@ function film(seed: number, aspect: number, look: (race: Race, chase: ChaseCamer
     race.step(FRAME, pilot.drive(race, FRAME))
     const { player, takedown, traffic: { vehicles: solids } } = race
     chase.update({
-      subject: { spot: player, speed: player.v, drift: player.vx, lean: 0, boost: 0 },
+      subject: { spot: player, speed: player.v, drift: player.vx, lean: 0, boost: 0, overdrive: Number(race.overdrive.on) },
       fight: { x: 0, power: 0 },
       crash: takedown && { takedown, rider: { ...takedown.rival, h: takedown.rival.h + 0.8 }, bike: takedown.rival },
       solids,

@@ -19,6 +19,12 @@ export class SlowMotion {
     this.recoverFor = recover
   }
 
+  /** Back to normal at once, to make room for something else. */
+  stop(): void {
+    this.hold = 0
+    this.recover = 0
+  }
+
   /** Takes real seconds, returns how fast race time should run. */
   tick(realDt: number): number {
     if (this.hold > 0) {

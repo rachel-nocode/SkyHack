@@ -1,11 +1,11 @@
 import type { Device } from '../play/controls'
 
-export type Action = 'steer' | 'strike' | 'kick' | 'nitro' | 'brake'
+export type Action = 'steer' | 'strike' | 'kick' | 'nitro' | 'brake' | 'overdrive'
 
 /** What each button is called on whatever the player is holding. */
 const BUTTONS: Record<Exclude<Device, 'touch'>, Record<Action, readonly string[]>> = {
-  keys: { steer: ['A', 'D'], strike: ['Space'], kick: ['K'], nitro: ['W'], brake: ['S'] },
-  pad: { steer: ['Stick'], strike: ['X'], kick: ['A'], nitro: ['RT'], brake: ['LT'] },
+  keys: { steer: ['A', 'D'], strike: ['Space'], kick: ['K'], nitro: ['W'], brake: ['S'], overdrive: ['Q'] },
+  pad: { steer: ['Stick'], strike: ['X'], kick: ['A'], nitro: ['RT'], brake: ['LT'], overdrive: ['LB'] },
 }
 
 export function Keys({ device, action }: { device: Device; action: Action }) {
@@ -17,7 +17,7 @@ export function Keys({ device, action }: { device: Device; action: Action }) {
   )
 }
 
-const LEGEND: ReadonlyArray<readonly [Action, string]> = [['steer', 'Steer'], ['strike', 'Strike'], ['kick', 'Kick'], ['nitro', 'Nitro']]
+const LEGEND: ReadonlyArray<readonly [Action, string]> = [['steer', 'Steer'], ['strike', 'Strike'], ['kick', 'Kick'], ['nitro', 'Nitro'], ['overdrive', 'Overdrive']]
 
 /** The whole game in one line, on the start and pause screens. */
 export function ControlsGuide({ device }: { device: Device }) {

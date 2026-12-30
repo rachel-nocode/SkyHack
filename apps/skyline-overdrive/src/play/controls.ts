@@ -1,18 +1,20 @@
 import type { RaceInput } from '../sim/race'
-import { clamp } from '../sim/math'
+import { clamp, clamp01 } from '../sim/math'
 
 export type Device = 'keys' | 'pad' | 'touch'
 /** Buttons that work the menus, whatever they came from. */
 export type MenuKey = 'confirm' | 'back' | 'left' | 'right' | 'up' | 'down'
 /** The two that also stop a race: Escape on a keyboard, Start on a gamepad. */
 export type SystemKey = 'escape' | 'start'
+/** Buttons that do their job once, however long they are held down. */
+export type TapAction = 'strike' | 'kick' | 'overdrive'
 
 const HOLD: Record<string, 'left' | 'right' | 'nitro' | 'brake'> = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   KeyW: 'nitro', ArrowUp: 'nitro', ShiftLeft: 'nitro', ShiftRight: 'nitro', KeyS: 'brake', ArrowDown: 'brake',
 }
-const TAP: Record<string, 'strike' | 'kick'> = {
-  Space: 'strike', KeyJ: 'strike', KeyK: 'kick', KeyE: 'kick', KeyL: 'kick',
+const TAP: Record<string, TapAction> = {
+  Space: 'strike', KeyJ: 'strike', KeyK: 'kick', KeyE: 'kick', KeyL: 'kick', KeyQ: 'overdrive', KeyF: 'overdrive',
 }
 const MENU: Record<string, MenuKey | SystemKey> = {
   Enter: 'confirm', NumpadEnter: 'confirm', Space: 'confirm', Escape: 'escape', KeyP: 'escape',
@@ -20,7 +22,10 @@ const MENU: Record<string, MenuKey | SystemKey> = {
 }
 
 /** Standard gamepad layout. */
-const PAD = { south: 0, east: 1, west: 2, north: 3, leftTrigger: 6, rightTrigger: 7, start: 9, up: 12, down: 13, left: 14, right: 15 } as const
+const PAD = {
+  south: 0, east: 1, west: 2, north: 3, leftBumper: 4, rightBumper: 5, leftTrigger: 6, rightTrigger: 7,
+  start: 9, up: 12, down: 13, left: 14, right: 15,
+} as const
 const DEAD_ZONE = 0.16
 /** Phones only allow sound from the end of a tap, not the start of one. */
 const TAP_ENDS = ['pointerup', 'touchend', 'click'] as const
@@ -28,7 +33,9 @@ const TAP_ENDS = ['pointerup', 'touchend', 'click'] as const
 /** What someone is probably holding, before they have touched anything. */
 export const likelyDevice = (): Device => (window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys')
 
-/** Keyboard, gamepad and touch, all turned into the same handful of numbers. */
+const isTap = (name: string): name is TapAction => name === 'strike' || name === 'kick' || name === 'overdrive'
+
+/** Keyboard, gamepad, touch and a cheering crowd, all turned into the same handful of numbers. */
 export class Controls {
   device = likelyDevice()
   onMenu: (key: MenuKey | SystemKey) => void = () => {}
@@ -37,10 +44,11 @@ export class Controls {
   onTouch: () => void = () => {}
 
   private readonly held = new Set<string>()
-  private strike = false
-  private kick = false
+  private readonly tapped = new Set<TapAction>()
   private padBefore = new Set<string>()
   private steer = 0
+  /** How loud the crowd is, from 0 to 1. Fades by itself, in case nobody says that it went quiet. */
+  private cheer = 0
   /** What the on-screen stick and buttons are doing. */
   private readonly touch = { steer: 0, nitro: false, brake: false }
   private typing = false
@@ -77,9 +85,13 @@ export class Controls {
     this.typing = typing
   }
 
-  press(action: 'strike' | 'kick'): void {
-    if (action === 'strike') this.strike = true
-    else this.kick = true
+  press(action: TapAction): void {
+    this.tapped.add(action)
+  }
+
+  /** The crowd at the big screen was heard, from 0 for nothing special to 1 for a roar. */
+  hear(loudness: number): void {
+    this.cheer = clamp01(loudness)
   }
 
   use(device: Device): void {
@@ -90,7 +102,7 @@ export class Controls {
 
   /** Call once a frame. Taps are handed over once, then forgotten. */
   read(dt: number): RaceInput {
-    const { held, touch } = this
+    const { held, touch, tapped, cheer } = this
     const pad = this.readPad()
     const keys = Number(held.has('right')) - Number(held.has('left'))
     // Keys are all or nothing, so they ease in. A stick already says exactly what it means.
@@ -100,11 +112,13 @@ export class Controls {
       steer: clamp(this.steer + touch.steer + pad.steer, -1, 1),
       nitro: held.has('nitro') || touch.nitro || pad.nitro,
       brake: held.has('brake') || touch.brake || pad.brake,
-      strike: this.strike,
-      kick: this.kick,
+      strike: tapped.has('strike'),
+      kick: tapped.has('kick'),
+      overdrive: tapped.has('overdrive'),
+      cheer,
     }
-    this.strike = false
-    this.kick = false
+    tapped.clear()
+    this.cheer = Math.max(0, cheer - dt)
     return input
   }
 
@@ -128,6 +142,7 @@ export class Controls {
     const mark = (name: string, on: boolean) => on && now.add(name)
     mark('strike', down(PAD.west) || down(PAD.east))
     mark('kick', down(PAD.south) || down(PAD.north))
+    mark('overdrive', down(PAD.leftBumper) || down(PAD.rightBumper))
     mark('confirm', down(PAD.south))
     mark('start', down(PAD.start))
     mark('back', down(PAD.east))
@@ -139,7 +154,7 @@ export class Controls {
       if (this.padBefore.has(name)) continue
       this.use('pad')
       this.onTouch()
-      if (name === 'strike' || name === 'kick') this.press(name)
+      if (isTap(name)) this.press(name)
       else this.onMenu(name as MenuKey | SystemKey)
     }
     this.padBefore = now

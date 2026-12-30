@@ -13,6 +13,8 @@ export interface Subject {
   drift: number
   lean: number
   boost: number
+  /** 0 to 1, how deep they are in overdrive. */
+  overdrive: number
 }
 
 /** Everything that decides the shot. */
@@ -134,7 +136,7 @@ export class ChaseCamera {
 
   private compose(subject: Subject, fight: Scene['fight']): void {
     const { goal, portrait } = this
-    const { spot, speed, drift, lean, boost } = subject
+    const { spot, speed, drift, lean, boost, overdrive } = subject
     const rush = clamp01((speed - 28) / 52)
     goal.roll = 0
     const orbit = (angle: number, radius: number, height: number, lookHeight = 0.95) => {
@@ -153,14 +155,15 @@ export class ChaseCamera {
     switch (this.mode) {
       case 'chase': {
         const bend = onScreen.track.curvatureAt(spot.s + 20)
-        const back = lerp(3.5, 3.95, rush) + boost * 0.75 + portrait * 1 + fight.power * 0.55
+        // In overdrive it moves in close and low, because the rider is the whole show.
+        const back = lerp(3.5, 3.95, rush) + boost * 0.75 - overdrive * 0.9 + portrait * 1 + fight.power * 0.55
         goal.eye.s = spot.s - back
         goal.eye.x = spot.x * 0.92 - fight.x * fight.power * 0.16 - drift * 0.045
-        goal.eye.h = 1.84 + portrait * 0.35 + spot.h * 0.86 - boost * 0.2 + fight.power * 0.1
+        goal.eye.h = 1.84 + portrait * 0.35 + spot.h * 0.86 - boost * 0.2 - overdrive * 0.2 + fight.power * 0.1
         goal.look.s = spot.s + 9
         goal.look.x = spot.x * 0.94 + fight.x * fight.power * 0.24 + drift * 0.08 + clamp(bend * 160, -0.6, 0.6)
         goal.look.h = 1.16 + spot.h * 0.86 - portrait * 0.2
-        goal.fov = 60 + rush * 10 + boost * 10
+        goal.fov = 60 + rush * 10 + boost * 10 - overdrive * 3
         goal.roll = lean * 0.2
         break
       }

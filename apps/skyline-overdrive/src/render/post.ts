@@ -269,7 +269,8 @@ void main() {
   color += (1.0 - smoothstep(0.0, 0.35, luma)) * vec3(-0.004, 0.0, 0.009);
 
   color = mix(color, vec3(0.78, 0.05, 0.03) * (0.35 + luma), clamp(uHurtEdge * smoothstep(0.1, 0.62, corner) * 1.35, 0.0, 0.8));
-  color = mix(color, vec3(1.0, 0.97, 0.93), uWhite);
+  // A flash burns the picture out from its brightest parts.
+  color = mix(color * (1.0 + uWhite * 6.0), vec3(1.0, 0.97, 0.93), uWhite * uWhite * uWhite);
   color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
   color += (speck(gl_FragCoord.xy + floor(fract(uClock * 7.13) * 977.0)) - 0.5) * 0.02;
   gl_FragColor = vec4(color, 1.0);

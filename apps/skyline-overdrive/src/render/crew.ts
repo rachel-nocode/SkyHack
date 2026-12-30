@@ -56,6 +56,11 @@ export class Crew {
     return new Passenger(look, this.garage.rider, this.wardrobe.outfit(look.livery).suit, this.garage.sharpest)
   }
 
+  /** Somebody who moves like the player, for a ghost to copy. */
+  double(): Racer {
+    return this.createRacer(PLAYER_LOOK, CLOSE_UP, false)
+  }
+
   private createRacer(look: Look, sharpness: number, player: boolean): Racer {
     const racer = new Racer(look, this.garage, this.wardrobe.outfit(look.livery, sharpness))
     racer.onImpact = (impact, metal) => this.scuff(racer.spot.s, impact, metal, player)

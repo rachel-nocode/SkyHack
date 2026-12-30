@@ -90,8 +90,8 @@ void main() {
   float shape = smoothstep(wide, wide * 0.25, from) * (1.0 - smoothstep(0.45 + lick * 0.5, 1.0, up)) * smoothstep(0.0, 0.03, up);
   float core = smoothstep(wide * 0.75, 0.0, from) * (1.0 - smoothstep(0.1, 0.75, up));
   vec3 hot = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.5, 0.12), shape * (0.4 + fork * 0.6)) * shape * 3.4 + vec3(1.0, 0.74, 0.36) * core * 3.6;
-  float haze = hazeTo(vWorld, cameraPosition, length(vWorld - cameraPosition));
-  gl_FragColor = vec4(hot * vLook.y * exp(-haze * 0.5), 1.0);
+  float dist = length(vWorld - cameraPosition);
+  gl_FragColor = vec4(chill(hot * vLook.y * exp(-hazeTo(vWorld, cameraPosition, dist) * 0.5), dist), 1.0);
 }
 `
 

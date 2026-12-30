@@ -2,7 +2,10 @@ import { describe, expect, test } from 'vitest'
 import type { RaceStats } from '../sim/quick-race'
 import { posterName, posterWords, type Run } from './poster'
 
-const stats: RaceStats = { score: 41250, rank: 'S', place: 2, knockouts: 5, nearMisses: 9, bestChain: 4, topSpeedMph: 188, seconds: 84.62 }
+const stats: RaceStats = {
+  score: 41250, rank: 'S', place: 2, knockouts: 5, nearMisses: 9, bestChain: 4, topSpeedMph: 188, seconds: 84.62,
+  recording: { seconds: 84.62, along: [], across: [], returns: [] }, ghost: null,
+}
 const run = (change: Partial<RaceStats> = {}): Run => ({ tag: 'RAY', stats: { ...stats, ...change }, day: new Date(2026, 11, 28, 20, 15) })
 
 describe('the poster', () => {

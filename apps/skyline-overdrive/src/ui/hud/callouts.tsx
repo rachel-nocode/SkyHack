@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Game } from '../../play/game'
+import { ghostOf } from '../../sim/quick-race'
+import { clock } from '../format'
 import { useRaceEvent } from '../hooks'
 import { headline, reward, type Message } from './messages'
 
@@ -82,5 +84,12 @@ export function Countdown({ game }: { game: Game }) {
     if (event.type === 'count') setBeat({ key: event.value, text: String(event.value) })
     else if (event.type === 'go') setBeat({ key: 0, text: 'Go' })
   })
-  return <div className="countdown">{beat && <strong key={beat.key} className={beat.key === 0 ? 'go' : ''}>{beat.text}</strong>}</div>
+  const ghost = ghostOf(game.race)
+  const gone = beat?.key === 0
+  return (
+    <div className="countdown">
+      {beat && <strong key={beat.key} className={gone ? 'go' : ''}>{beat.text}</strong>}
+      {ghost && <p className={gone ? 'gone' : ''}>Beat <b>{ghost.ride.tag}</b> {clock(ghost.ride.seconds)}</p>}
+    </div>
+  )
 }

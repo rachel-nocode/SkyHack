@@ -23,7 +23,7 @@ void main() {
   vec3 world = aLamp.xyz + facing * min(radius * 0.6, dist * 0.5) + (side * position.x + cross(facing, side) * position.y) * radius;
   vCard = position.xy;
   float flicker = 1.0 + aTone.w * (0.16 * sin(uTime * 9.0 + aLamp.x) + 0.12 * sin(uTime * 23.0 + aLamp.z));
-  vTone = aTone.rgb * flicker * smoothstep(radius * 0.4, radius * 1.6, dist) * exp(-hazeTo(aLamp.xyz, cameraPosition, dist) * 0.5);
+  vTone = chill(aTone.rgb * flicker * smoothstep(radius * 0.4, radius * 1.6, dist) * exp(-hazeTo(aLamp.xyz, cameraPosition, dist) * 0.5), dist);
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
 `

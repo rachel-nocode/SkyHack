@@ -128,7 +128,7 @@ const inspector = {
       const move = attack.kind === 'kick' ? KICK : WEAPONS[state.weapon].moves[attack.step % WEAPONS[state.weapon].moves.length]
       state.attack = { ...attack, move, touched: [] }
     }
-    const around = { boosting: false, braking: false, steer: 0, guarding: false, cheer: 0, time: 0, pace: 1, ...context }
+    const around = { boosting: false, braking: false, steer: 0, guarding: false, cheer: 0, blaze: 0, time: 0, pace: 1, ...context }
     // Run the pose for a moment so every spring comes to rest, walking the swing up to its time.
     for (let i = 0; i < settle; i += 1) {
       if (state.attack && attack) state.attack.time = (attack.time * (i + 1)) / settle

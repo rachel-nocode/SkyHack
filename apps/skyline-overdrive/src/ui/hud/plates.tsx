@@ -6,6 +6,7 @@ import { clamp, clamp01 } from '../../sim/math'
 import { isWindingUp } from '../../sim/rider'
 import type { Rival } from '../../sim/rival'
 import { fill, useFrame, write } from '../hooks'
+import { GhostTag } from './ghost-tag'
 
 /** How many names can be up at once. */
 const SLOTS = 7
@@ -79,6 +80,7 @@ export function Plates({ game }: { game: Game }) {
   })
   return (
     <div className="plates" aria-hidden="true">
+      <GhostTag game={game} />
       {NUMBERS.map((i) => (
         <div key={i} className="plate" ref={(element) => { slots.current[i].plate = element }}>
           <span ref={(element) => { slots.current[i].name = element }} />

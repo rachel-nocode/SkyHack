@@ -8,12 +8,12 @@ import { heartCard } from '../heart-light'
 import { Mirror } from '../mirror'
 import { Modeler } from '../modeling'
 import { roadMatrix } from '../ribbon'
-import { outline, type TowerPlan } from './city'
-import { BASE, WallBuilder, WARD_BAY, WARDS, type Facade } from './facade'
+import { BASE, sidesOf, WallBuilder, WARD_BAY, WARDS, type Facade } from './facade'
 import { nightShift } from './night-shift'
 import { CONCRETE, COOL_LAMP, RED, STEEL, WARM_LAMP, WHITE } from './paint'
 import type { Site } from './site'
 import { archedBeam, archLine, CANDLE } from './suspension'
+import { outline, type TowerPlan } from './towers'
 
 /** Where the story ends: a white hospital over the clouds that holds its arms out to the road, with a beating heart of light as wide as a street. */
 
@@ -162,7 +162,8 @@ export function buildHospital(site: Site): void {
   const levels = 10
   const scale = (t: number) => 1 - TOWER.taper * t * t
   const ring = (t: number) => outline(plan, 32, 4.5, scale(t), 0, ground + lerp(TOWER.foot, TOWER.top, t))
-  for (let i = 0; i < levels; i += 1) walls.storey(ring(i / levels), ring((i + 1) / levels), LOOK, true, ring(0))
+  const sides = sidesOf(ring(0))
+  for (let i = 0; i < levels; i += 1) walls.storey(ring(i / levels), ring((i + 1) / levels), LOOK, true, sides)
 
   site.piece((m) => {
     m.at(matrix, () => {

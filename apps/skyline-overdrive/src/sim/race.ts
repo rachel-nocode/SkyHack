@@ -5,12 +5,13 @@ import type { KnockoutCause, Phase, PickupKind, RaceEvent } from './events'
 import type { Goal } from './goal'
 import { Hazards } from './hazards'
 import { clamp, clamp01, sideOf } from './math'
-import { KICK, WEAPONS } from './moves'
+import { KICK, WEAPONS, type Move } from './moves'
 import type { Outing } from './outing'
+import { Overdrive, OVERDRIVE_BLAST, OVERDRIVE_POINTS, supercharged } from './overdrive'
 import { QUICK_RACE, type QuickRace } from './quick-race'
 import {
-  createRider, extraLength, extraWidth, inReach, isRamming, isWindingUp, moveRider, overlapOf, separate, startAttack, tickAttack,
-  type Attack, type AttackKind, type Drive, type MoveResult, type Rider, type Side,
+  createRider, DOWN_SECONDS, extraLength, extraWidth, inReach, isRamming, isWindingUp, moveRider, overlapOf, separate, startAttack,
+  tickAttack, type Attack, type AttackKind, type Drive, type MoveResult, type Overlap, type Rider, type Side,
 } from './rider'
 import { createRival, type Rival, type Tank } from './rival'
 import { driveRival } from './rival-brain'
@@ -29,6 +30,9 @@ export interface RaceInput {
   /** True only on the step the button goes down. */
   strike: boolean
   kick: boolean
+  overdrive: boolean
+  /** How loud the crowd is, from 0 to 1. */
+  cheer: number
 }
 
 export interface Pickup {
@@ -57,7 +61,7 @@ export interface RideStats {
   seconds: number
 }
 
-export const NEUTRAL_INPUT: RaceInput = { steer: 0, nitro: false, brake: false, strike: false, kick: false }
+export const NEUTRAL_INPUT: RaceInput = { steer: 0, nitro: false, brake: false, strike: false, kick: false, overdrive: false, cheer: 0 }
 export const PLAYER_ID = 0
 export const PLAYER_HEALTH = 100
 export const MPH = 2.23694
@@ -67,9 +71,10 @@ const COUNTDOWN = 3
 const CRUISE = 52
 const NITRO = 80
 const BRAKE = 30
+/** Overdrive, on the way to whoever is next. */
+const DASH = 108
 const NITRO_BURN = 0.3
 const NITRO_REGEN = 0.035
-const DOWN_SECONDS = 1.5
 /** Anyone starting again this close to a broken bridge could not make the jump, so they start on the far side. */
 const RUN_UP = 130
 /** Once the ride is over, the bike rolls to a stop this far short of where the road ends. */
@@ -105,6 +110,10 @@ const INPUT_MEMORY = 0.18
 const COMBO_MEMORY = 0.9
 /** How near a tank a swing has to land. */
 const TANK_REACH = 2.3
+/** How long whoever is near stays off balance when overdrive starts, and how hard they are pushed. */
+const BLAST = { dazed: 0.9, shove: 5 } as const
+/** In overdrive, traffic goes flying a moment before the bike would touch it. */
+const SMASH_REACH = 1.2
 
 /**
  * A rival on the way down. The camera leaves the road to watch, so until it is over
@@ -130,6 +139,7 @@ export class Race {
   readonly pickups: Pickup[]
   readonly score = new ScoreKeeper()
   readonly slow = new SlowMotion()
+  readonly overdrive = new Overdrive()
 
   phase: Phase = 'grid'
   /** Seconds since the player got the controls. */
@@ -185,7 +195,8 @@ export class Race {
     this.input = input
     if (this.input.strike) this.buffered = { kind: 'strike', age: 0 }
     if (this.input.kick) this.buffered = { kind: 'kick', age: 0 }
-    this.pace = this.slow.tick(realDt)
+    this.stepOverdrive(realDt)
+    this.pace = this.slow.tick(realDt) * this.overdrive.world
     this.stepTakedown(realDt)
     let remaining = realDt * this.pace
     while (remaining > 1e-6) {
@@ -218,6 +229,7 @@ export class Race {
     this.phase = 'finished'
     this.boosting = false
     this.takedown = null
+    if (this.overdrive.stop()) this.endOverdrive()
     if (player.state === 'down') Object.assign(player, { state: 'ride', health: PLAYER_HEALTH })
     this.slow.start(0.3, 0.7, 0.8)
     this.emit({ type: 'finish' })
@@ -271,32 +283,86 @@ export class Race {
     if (this.countdown <= 0) this.begin()
   }
 
+  // --- Overdrive ----------------------------------------------------------
+
+  private stepOverdrive(realDt: number): void {
+    const { overdrive, input } = this
+    if (this.phase === 'racing') {
+      if (overdrive.cheer(input.cheer, realDt)) this.emit({ type: 'overdriveReady' })
+      if (input.overdrive && this.player.state !== 'down' && overdrive.start()) this.startOverdrive()
+    }
+    if (overdrive.tick(realDt)) this.endOverdrive()
+  }
+
+  /** Everything slows down but the player, and whoever is near loses their balance. */
+  private startOverdrive(): void {
+    const { player, slow, score } = this
+    this.takedown = null
+    score.boost = OVERDRIVE_POINTS
+    slow.stop()
+    slow.start(0.1, 0.12, 0.2)
+    for (const rival of this.rivals) {
+      if (rival.state === 'down' || Math.abs(this.stepsTo(rival)) > OVERDRIVE_BLAST) continue
+      this.daze(rival, BLAST.dazed)
+      if (!isHeavy(rival.body)) rival.vx = sideOf(rival.x - player.x) * BLAST.shove
+    }
+    this.emit({ type: 'overdrive', on: true })
+  }
+
+  private endOverdrive(): void {
+    this.score.boost = 1
+    this.player.safe = Math.max(this.player.safe, TAKEDOWN_GRACE)
+    this.emit({ type: 'overdrive', on: false })
+  }
+
+  /** Points for doing something with style. They fill up the next overdrive too. */
+  private style(points: number): number {
+    const earned = this.score.style(points)
+    if (this.overdrive.reward(earned)) this.emit({ type: 'overdriveReady' })
+    return earned
+  }
+
+  /** In overdrive, traffic is no longer in the way. */
+  private smash(vehicle: Vehicle): boolean {
+    const { player } = this
+    if (!this.overdrive.on || !insideOf(vehicle, player, SMASH_REACH)) return false
+    const side = sideOf(vehicle.x - player.x)
+    this.traffic.fling(vehicle, side, player.v * 0.85)
+    this.style(POINTS.smash)
+    this.slow.start(0.1, 0.05, 0.08)
+    this.emit({ type: 'smashed', s: vehicle.s, x: vehicle.x, side })
+    return true
+  }
+
   // --- Player -------------------------------------------------------------
 
   private stepPlayer(dt: number): void {
-    const { player } = this
+    const { player, overdrive } = this
     if (player.state === 'down') {
       this.stepWreck(dt)
       return
     }
+    if (overdrive.on) player.safe = Math.max(player.safe, 0.2)
     if (player.state === 'stagger' && player.stateTime > 0.28) player.state = 'ride'
-    this.sinceStrike += dt
+    // In overdrive the player's own moves run at their usual speed, while the world crawls.
+    const own = dt * overdrive.quick
+    this.sinceStrike += own
     if (this.sinceStrike > COMBO_MEMORY) player.combo = 0
     if (Math.abs(this.input.steer) > 0.25) this.facing = sideOf(this.input.steer)
 
     this.updateNitro(dt)
     this.updateDraft(dt)
-    this.takeBufferedAttack(dt)
+    this.takeBufferedAttack(own)
 
     const result = moveRider(player, this.playerDrive(), this.track, dt)
     this.reportMovement(player, result)
     this.topSpeed = Math.max(this.topSpeed, player.v)
     if (this.phase === 'racing') this.score.steady(player.v * dt * POINTS.metre)
 
-    const attack = tickAttack(player, dt)
+    const attack = tickAttack(player, own)
     if (!attack) return
     if (this.hazards.bat(this, attack)) {
-      this.score.style(POINTS.counter)
+      this.style(POINTS.counter)
       this.slow.start(0.08, 0.07, 0.1)
     }
     for (const rival of this.rivals) this.tryHitRival(rival, attack)
@@ -307,9 +373,13 @@ export class Race {
     if (this.phase === 'finished') return { ...this.rollOut(), drift: clamp(-player.x, -3, 3), driftRate: 3 }
     const { goal }: { goal: Goal } = this
     const focus = this.nearestRival(7, 5)
+    const { on, quick } = this.overdrive
     let speed = (goal.cruise ?? CRUISE) + this.draft * 6
     let speedRate = 1.7
-    if (this.boosting) {
+    if (on && !focus) {
+      speed = this.dashSpeed()
+      speedRate = 6
+    } else if (this.boosting && !on) {
       speed = NITRO
       speedRate = 2.8
     } else if (input.brake) {
@@ -328,7 +398,14 @@ export class Race {
     if (this.takedown && this.traffic.clearAhead(player.s, player.x, 0.7) < TAKEDOWN_SIGHT) {
       drift = clamp((this.safestLane(player.s, player.x, 8) - player.x) * 5, -10, 10)
     }
-    return { speed, speedRate, drift, driftRate: 9 }
+    return { speed, speedRate, drift: drift * quick, driftRate: 9 * quick }
+  }
+
+  /** As fast as it goes, but slow enough to pull up right beside the next rival ahead. */
+  private dashSpeed(): number {
+    const next = this.nearestRival(90, Infinity)
+    const steps = next ? this.stepsTo(next) : 0
+    return next && steps > 0 ? clamp(next.v + steps * 1.6, CRUISE, DASH) : DASH
   }
 
   /** The ride is over, and the bike comes to a stop: on the spot, at the place it was going to, or in its own time. */
@@ -353,7 +430,7 @@ export class Race {
     const was = this.boosting
     this.boosting = wants && this.nitro > (was ? 0 : 0.06)
     if (this.boosting) {
-      this.nitro = Math.max(0, this.nitro - NITRO_BURN * dt)
+      if (!this.overdrive.on) this.nitro = Math.max(0, this.nitro - NITRO_BURN * dt)
       if (!was) this.emit({ type: 'boost' })
     } else {
       this.nitro = clamp01(this.nitro + (NITRO_REGEN + this.draft * 0.14) * dt)
@@ -391,10 +468,11 @@ export class Race {
     const dx = target ? target.x - player.x : 0
     const side = target && Math.abs(dx) > 0.35 ? sideOf(dx) : this.facing
     const { moves } = WEAPONS[player.weapon]
+    const charged = (move: Move) => (this.overdrive.on ? supercharged(move) : move)
     if (buffered.kind === 'kick') {
-      startAttack(player, 'kick', side, KICK)
+      startAttack(player, 'kick', side, charged(KICK))
     } else {
-      startAttack(player, 'strike', side, moves[player.combo % moves.length])
+      startAttack(player, 'strike', side, charged(moves[player.combo % moves.length]))
       player.combo += 1
       this.sinceStrike = 0
     }
@@ -488,7 +566,7 @@ export class Race {
     const busy = this.rivals.filter((other) => other.attack !== null).length
     return (
       this.phase === 'racing' && rival.cooldown <= 0 && busy < this.goal.attackers(this) &&
-      player.state !== 'down' && player.safe <= 0 && !player.airborne && !rival.airborne
+      player.state !== 'down' && (player.safe <= 0 || this.overdrive.on) && !player.airborne && !rival.airborne
     )
   }
 
@@ -647,7 +725,7 @@ export class Race {
 
   /** Everything the player gets for a swing that connects. */
   private landHit(rival: Rival, { kind, move }: Attack, side: Side, damage: number, strong: boolean, counter: boolean): void {
-    this.score.style(counter ? POINTS.counter : move.heavy ? POINTS.heavy : POINTS.hit)
+    this.style(counter ? POINTS.counter : move.heavy ? POINTS.heavy : POINTS.hit)
     this.nitro = clamp01(this.nitro + (counter ? 0.16 : 0.07))
     this.slow.start(0.06, strong ? 0.085 : 0.05, 0.08)
     this.emit({ type: 'hit', attacker: PLAYER_ID, victim: rival.id, kind, side, damage, heavy: strong, counter })
@@ -692,7 +770,7 @@ export class Race {
       return
     }
     const bonus = (cause === 'traffic' ? POINTS.trafficBonus : 0) + (overEdge ? POINTS.edgeBonus : 0)
-    const score = this.score.style(rival.profile.bounty + bonus)
+    const score = this.style(rival.profile.bounty + bonus)
     this.knockouts += 1
     this.nitro = clamp01(this.nitro + 0.35)
     this.player.health = Math.min(PLAYER_HEALTH, this.player.health + 25)
@@ -701,6 +779,12 @@ export class Race {
   }
 
   private playTakedown(rival: Rival, side: Side, overEdge: boolean): void {
+    if (this.overdrive.on && !isBoss(rival.profile)) {
+      // A rampage does not stop for a closer look.
+      this.slow.start(0.06, 0.1, 0.14)
+      return
+    }
+    if (this.overdrive.stop()) this.endOverdrive()
     const { scale, hold, recover } = TAKEDOWN[isBoss(rival.profile) ? 'last' : rival.profile.minor ? 'minor' : overEdge ? 'edge' : 'usual']
     this.slow.start(scale, hold, recover)
     this.takedown = { rival, side, overEdge, age: 0, left: hold + recover }
@@ -722,7 +806,7 @@ export class Race {
     }
     if (result.landed > 0) {
       this.emit({ type: 'land', rider: rider.id, force: result.landed, airTime: rider.airTime })
-      if (isPlayer && rider.airTime > 0.5) this.score.style(rider.airTime * POINTS.airSecond)
+      if (isPlayer && rider.airTime > 0.5) this.style(rider.airTime * POINTS.airSecond)
     }
     if (result.barrier > 2.5) {
       this.emit({ type: 'scrape', rider: rider.id, side: sideOf(rider.x), force: result.barrier })
@@ -763,7 +847,8 @@ export class Race {
   }
 
   private checkVehicles(): void {
-    for (const vehicle of this.traffic.vehicles) {
+    for (const vehicle of [...this.traffic.vehicles]) {
+      if (this.smash(vehicle)) continue
       this.checkNearMiss(vehicle)
       this.checkContact(this.player, vehicle)
       for (const rival of this.rivals) this.checkContact(rival, vehicle)
@@ -780,16 +865,13 @@ export class Race {
     if (!steering || space > 1.35 || player.v - vehicle.v < 12) return
     this.nearMisses += 1
     this.nitro = clamp01(this.nitro + 0.13)
-    this.emit({ type: 'nearMiss', score: this.score.style(POINTS.nearMiss) })
+    this.emit({ type: 'nearMiss', score: this.style(POINTS.nearMiss) })
   }
 
   private checkContact(rider: Rider, vehicle: Vehicle): void {
     if (rider.state === 'down') return
-    const dx = rider.x - vehicle.x
-    const ds = rider.s - vehicle.s
-    const overlapX = vehicle.halfWidth + rider.body.slim - Math.abs(dx)
-    const overlapS = vehicle.halfLength + rider.body.short - Math.abs(ds)
-    if (overlapX <= 0 || overlapS <= 0 || rider.h > vehicle.height) return
+    const overlap = insideOf(vehicle, rider)
+    if (!overlap) return
 
     const isPlayer = rider.id === PLAYER_ID
     if (rider.airborne && rider.vh < 0 && rider.h > vehicle.height - 1) {
@@ -799,7 +881,7 @@ export class Race {
       this.emit({ type: 'land', rider: rider.id, force: 8, airTime: 0 })
       return
     }
-    const side = sideOf(dx)
+    const side = sideOf(rider.x - vehicle.x)
     const wild = rider.state === 'stagger' || (isHeavy(rider.body) && isRamming(rider))
     if (wild && !isPlayer) {
       const rival = rider as Rival
@@ -808,12 +890,12 @@ export class Race {
       rider.state = 'ride'
       rider.attack = null
     }
-    const headOn = overlapS < overlapX && ds < 0
+    const headOn = overlap.s < overlap.x && rider.s < vehicle.s
     if (isPlayer && headOn && rider.safe <= 0 && this.phase === 'racing') {
       this.wreckPlayer('traffic', side)
       return
     }
-    rider.x += side * overlapX
+    rider.x += side * overlap.x
     rider.vx = side * Math.max(3, Math.abs(rider.vx) * 0.4)
     if (isPlayer) this.emit({ type: 'bump', rider: rider.id, vehicle: vehicle.id, side })
   }
@@ -855,4 +937,11 @@ export class Race {
     this.stretch = id
     this.emit({ type: 'stretch', id, name })
   }
+}
+
+/** How far a rider is inside one of the ordinary vehicles, or null while there is air between them. `reach` counts as part of the rider. */
+function insideOf(vehicle: Vehicle, { body, s, x, h }: Rider, reach = 0): Overlap | null {
+  const across = vehicle.halfWidth + body.slim - Math.abs(x - vehicle.x)
+  const along = vehicle.halfLength + body.short + reach - Math.abs(s - vehicle.s)
+  return across <= 0 || along <= 0 || h > vehicle.height ? null : { x: across, s: along }
 }

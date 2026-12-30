@@ -9,6 +9,7 @@ import { sceneryFor } from './places'
 import { Place } from './places/place'
 import { FIRST_LAMP, LAMP_GAP } from './places/road-surfaces'
 import { lampStands } from './places/roadside'
+import type { Disposable } from './places/site'
 import { createSurfaces, type Surfaces } from './places/surfaces'
 import type { Mirror } from './mirror'
 import type { Quality } from './quality'
@@ -198,6 +199,7 @@ export class World {
 
   dispose(): void {
     this.leave()
-    for (const thing of [...Object.values(this.surfaces), this.sky, this.clouds, this.textures]) thing.dispose()
+    const surfaces: Record<keyof Surfaces, Disposable> = this.surfaces
+    for (const thing of [...Object.values(surfaces), this.sky, this.clouds, this.textures]) thing.dispose()
   }
 }

@@ -12,6 +12,10 @@ export const WARM_LAMP = 5
 export const WHITE = 6
 export const COOL_LAMP = 7
 
+/** Towers have no use for amber, but they do have gardens. */
+export const LEAF = AMBER
+export const TOWER_COLORS = STRUCTURE_COLORS.map((color, slot) => (slot === LEAF ? '#4c7a3a' : color))
+
 /** What a steel mill is painted with, under all the rust. Its lamps are cold and white, so they stand out from the fires. */
 export const MILL_COLORS = ['#8d6148', '#5d5552', '#a3968a', '#eba52f', '#a04630', '#cfe6ff', '#ff6a1c', '#ff3a26'] as const
 

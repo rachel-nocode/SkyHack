@@ -95,7 +95,7 @@ void main() {
   float line = 0.5 + 0.5 * sin(vWorld.y * 5.0 - uTime * 7.0);
   float lines = mix(line, 0.5, smoothstep(0.15, 0.5, dist * uPixel));
   float hum = 0.94 + 0.06 * sin(uTime * 31.0);
-  gl_FragColor = vec4(c * (0.75 + lines * 0.75) * hum * 1.5 * exp(-hazeTo(vWorld, cameraPosition, dist) * 0.6), 1.0);
+  gl_FragColor = vec4(chill(c * (0.75 + lines * 0.75) * hum * 1.5 * exp(-hazeTo(vWorld, cameraPosition, dist) * 0.6), dist), 1.0);
 }
 `
 
