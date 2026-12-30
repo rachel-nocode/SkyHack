@@ -20,7 +20,7 @@ export interface Shadows {
   receive?: boolean
 }
 
-interface Disposable {
+export interface Disposable {
   dispose(): void
 }
 
