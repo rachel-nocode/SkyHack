@@ -72,7 +72,7 @@ function lamps(site: Site, street: Tone): void {
   const { track, surfaces: { structure, lampCone } } = site
   const placements: Placement[] = []
   const tint = new THREE.Color(...street).lerp(new THREE.Color(1, 1, 1), 0.5)
-  for (let s = FIRST_LAMP; s < track.end - 100; s += LAMP_GAP) {
+  for (let s = FIRST_LAMP; s < Math.min(track.end - 100, track.paved); s += LAMP_GAP) {
     if (!lampStands(site, s)) continue
     placements.push({ s, tint, matrix: roadMatrix(s, EDGE + 0.42, 0.5) })
     placements.push({ s, tint, matrix: roadMatrix(s, -EDGE - 0.42, 0.5).multiply(FLIP) })
@@ -96,7 +96,7 @@ function railPosts(site: Site): void {
   const height = RAIL.top - 0.6
   m.paint(WHITE, 0.45, 0.1).move(0, 0.6 + height / 2, 0, () => m.box(0.05, height, 0.075))
   const placements: Placement[] = []
-  for (let s = track.start + 6; s < track.end - 6; s += 2.5) {
+  for (let s = track.start + 6; s < Math.min(track.end - 6, track.paved); s += 2.5) {
     if (site.nearGap(s, 0.5)) continue
     for (const side of [-1, 1]) placements.push({ s, matrix: roadMatrix(s, side * RAIL.x, 0) })
   }
@@ -117,7 +117,7 @@ function piers(site: Site): void {
   // Lofts run along Z, so tip the column upright: Z becomes down.
   const geometry = m.build().rotateX(Math.PI / 2).translate(0, -2.5, 0)
   const placements: Placement[] = []
-  for (let s = track.start + 40; s < track.end; s += 60) {
+  for (let s = track.start + 40; s < track.paved; s += 60) {
     if (site.indoors(s, 20) || site.nearGap(s, 14) || site.onBridge(s, -20)) continue
     placements.push({ s, matrix: roadMatrix(s, 0, 0, undefined, true) })
   }

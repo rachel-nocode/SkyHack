@@ -125,8 +125,9 @@ export function sweep(parts: SweepPart[], from: number, to: number, step: number
 }
 
 export function eachChunk(length: number, visit: (from: number, to: number) => void): void {
-  const { start, end } = onScreen.track
-  for (let from = start + 4; from < end - 4; from += length) visit(from, Math.min(from + length, end - 4))
+  const { start, end, paved } = onScreen.track
+  const last = Math.min(end - 4, paved)
+  for (let from = start + 4; from < last; from += length) visit(from, Math.min(from + length, last))
 }
 
 export interface Placement {

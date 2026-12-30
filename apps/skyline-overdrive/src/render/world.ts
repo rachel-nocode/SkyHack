@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { clamp01 } from '../sim/math'
+import { clamp01, lerp, smoothstep } from '../sim/math'
 import { presence, type Track } from '../sim/track'
 import type { Art } from './art'
 import { air, CLOUD_TOP, darkness, keyDirection, MOODS, moodAt, setMood, type LightState, type MoodId } from './atmosphere'
@@ -10,6 +10,7 @@ import { Place } from './places/place'
 import { FIRST_LAMP, LAMP_GAP } from './places/road-surfaces'
 import { lampStands } from './places/roadside'
 import { createSurfaces, type Surfaces } from './places/surfaces'
+import type { Mirror } from './mirror'
 import type { Quality } from './quality'
 import { layRoad, roadPoint } from './ribbon'
 import { Sky } from './sky'
@@ -27,23 +28,28 @@ export class World {
   light: LightState = { keyPower: 0, ambient: 0, exposure: 1 }
 
   private readonly quality: Quality
+  private readonly art: Art
   private readonly textures: BakedTextures
   private readonly surfaces: Surfaces
   private readonly sky: Sky
   private readonly clouds: CloudSea
   private place: Place | null = null
+  /** What shiny things mirror inside a hall that brings its own light. */
+  private interior: THREE.Texture | null = null
   private readonly key = new THREE.DirectionalLight('#ffffff', 1)
-  private mood: MoodId | null = null
   private readonly scratch = new THREE.Vector3()
+  /** How far along the road the action is. */
+  private at = 0
   /** Metres covered by one dot of the shadow map. */
   private shadowDot = 1
 
-  constructor(renderer: THREE.WebGLRenderer, quality: Quality, { skies }: Art) {
+  constructor(renderer: THREE.WebGLRenderer, quality: Quality, art: Art) {
     this.quality = quality
+    this.art = art
     this.textures = bakeTextures(renderer, quality.textureSize)
     air.uNoise.value = this.textures.noise
     this.surfaces = createSurfaces(this.textures, renderer.capabilities.getMaxAnisotropy())
-    this.sky = new Sky(renderer, skies)
+    this.sky = new Sky(renderer, art.skies)
     this.clouds = new CloudSea(CLOUD_TOP, quality.cloudDetail)
     this.scene.add(this.sky.mesh, this.clouds.mesh, this.key, this.key.target)
     this.setUpShadows(quality.shadowSize)
@@ -60,9 +66,19 @@ export class World {
     this.leave()
     layRoad(track)
     const scenery = sceneryFor(track.course)
-    this.place = new Place(track, scenery, this.surfaces, this.quality)
+    this.place = new Place(track, scenery, this.surfaces, this.quality, this.art)
     this.scene.add(this.place.site.group)
     for (const { mood } of scenery.moods) this.sky.reflection(mood)
+    if (scenery.interior) this.filmInterior(this.place)
+  }
+
+  /** Seen from further in than half way, because that is where riders come to a stop. */
+  private filmInterior({ site }: Place): void {
+    const { from, to } = site.track.course.halls[0]
+    const s = lerp(from, to, 0.6)
+    const spot = roadPoint(s, 0, 1.2)
+    this.update(spot, spot, s, 0)
+    this.interior = site.keep(this.sky.film(this.scene, spot)).texture
   }
 
   private leave(): void {
@@ -70,6 +86,7 @@ export class World {
     this.scene.remove(this.place.site.group)
     this.place.dispose()
     this.place = null
+    this.interior = null
   }
 
   /** Clears the sky of anything that could end up behind the rider in a photo. It comes back with the next frame. */
@@ -98,11 +115,13 @@ export class World {
   update(focus: THREE.Vector3, camera: THREE.Vector3, s: number, dt: number): void {
     const { place } = this
     if (!place) return
+    this.at = s
     air.uTime.value += dt
     const blend = moodAt(place.scenery.moods, s)
     const { from, to, t } = blend
     this.light = setMood(MOODS[from], MOODS[to], t)
     this.sky.show(blend)
+    air.uInside.value = place.scenery.interior ? presence(place.site.track.course.halls, s, 5) : 0
     this.useReflections(t < 0.5 ? from : to, t)
     this.placeKeyLight(focus, t < 0.5 ? from : to)
     this.clouds.follow(camera)
@@ -116,7 +135,7 @@ export class World {
   private placeLamps({ site, scenery: { lights, hall } }: Place, s: number): void {
     const { bridges, halls } = site.track.course
     const { uLamps, uLampTone, uRoof } = air
-    const roof = presence(halls, s, 6)
+    const roof = hall ? presence(halls, s, 6) : 0
     const dark = darkness()
     uRoof.value = roof
     uLampTone.value.setRGB(...lights.street).lerp(TONE.setRGB(...lights.bridge), presence(bridges, s, 20))
@@ -142,14 +161,25 @@ export class World {
     })
   }
 
-  /** The reflected sky changes in one step, hidden by a dip in brightness inside the storm wall. */
+  /** The reflected sky changes in one step, hidden by a dip in brightness inside the storm wall, or by the doorway of a hall. */
   private useReflections(mood: MoodId, t: number): void {
-    if (mood !== this.mood) {
-      this.mood = mood
-      this.scene.environment = this.sky.reflection(mood)
+    const { scene, interior } = this
+    if (interior && air.uInside.value > 0.5) {
+      scene.environment = interior
+      scene.environmentIntensity = 1
+      return
     }
+    scene.environment = this.sky.reflection(mood)
     const dip = 1 - Math.max(0, 1 - Math.abs(t - 0.5) * 6) * 0.45
-    this.scene.environmentIntensity = this.light.ambient * dip
+    scene.environmentIntensity = this.light.ambient * dip
+  }
+
+  /** The polished floor of a hall that is not far away, and how clearly to show what it mirrors. */
+  get mirror(): { mirror: Mirror; power: number } | null {
+    if (!this.place?.site.mirror) return null
+    const { mirror, track } = this.place.site
+    const power = smoothstep(-190, -130, this.at - track.course.halls[0].from)
+    return power > 0 ? { mirror, power } : null
   }
 
   private placeKeyLight(focus: THREE.Vector3, mood: MoodId): void {

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { CloudSheet } from './atmosphere'
 import { FullscreenPass, screenMaterial } from './bake'
-import { download } from './download'
+import { downloadSheet } from './download'
 import goldenFile from './skies/golden.webp?url'
 import layout from './skies/layout.json'
 import nightFile from './skies/night.webp?url'
@@ -15,11 +15,7 @@ import stormFile from './skies/storm.webp?url'
 const FILES: Record<CloudSheet, string> = { golden: goldenFile, storm: stormFile, night: nightFile }
 export const SKIES = Object.keys(FILES) as CloudSheet[]
 
-export async function loadSky(id: CloudSheet): Promise<ImageBitmap> {
-  const picture = new Blob([await download(FILES[id])], { type: 'image/webp' })
-  // The sheets hold measurements, not colours, so nothing may tidy them up on the way in.
-  return createImageBitmap(picture, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
-}
+export const loadSky = (id: CloudSheet): Promise<ImageBitmap> => downloadSheet(FILES[id])
 
 const FOLD = /* glsl */ `
 uniform sampler2D uSheet;

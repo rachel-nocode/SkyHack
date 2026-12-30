@@ -222,7 +222,7 @@ const LACQUER = /* glsl */ `
 `
 
 /** Dims light from all around by the shade baked into the model. */
-const BAKED_SHADE = /* glsl */ `
+export const BAKED_SHADE = /* glsl */ `
   reflectedLight.indirectDiffuse *= computeMultiBounceOcclusion(FINISH.w, material.diffuseContribution);
   float square = saturate(dot(geometryNormal, geometryViewDir));
   reflectedLight.indirectSpecular *= computeSpecularOcclusion(square, FINISH.w, material.roughness);

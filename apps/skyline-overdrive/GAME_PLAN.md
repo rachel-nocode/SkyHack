@@ -7,7 +7,7 @@
 | Reference | What we take | What we leave |
 |---|---|---|
 | Classic motorcycle brawlers | Fighting side by side at speed, kicks, weapon pickups, traffic as a hazard | Names, art, characters, gore |
-| Road combat journeys | Area after area, new places, tougher enemies, bikes and then cars and trucks | Upgrade shops, random maps |
+| Road combat journeys | Area after area, new places, tougher enemies, bikes and then cars and trucks, one new power after each area | Shops, money, random maps |
 | Arcade racers | Nitro, near misses, big jumps, a clear finish line | Long menus |
 
 **Two ways to play**
@@ -122,6 +122,8 @@ Rachel's note after the second playtest: make it look more like a big-studio gam
 - **Skies.** ✓ Clouds painted ahead of time by working out how light passes through them. *Done when* each stretch has its own sky, reflections match it, and phones lose no speed.
 - **Light and mist.** ✓ *Done when* shaded sides look cool instead of brown, and no rider or road gets lost in the dark.
 - **Road, towers and tunnel.** ✓ *Done when* close-ups of all three hold up on a big screen.
+- **Traffic.** ✓ Five sculpted vehicles in place of boxes on wheels. *Done when* they can be told apart by their lights alone, and phones lose no speed.
+- **The hospital.** ✓ A hall with daylight worked out in Blender, a floor that mirrors it, and four people who watch you roll in. *Done when* the last picture of the story is the best one.
 
 ## The Heart: the story ride
 
@@ -143,6 +145,44 @@ Rachel's note after the first try: the intro must be way quicker, with far fewer
   - the first enemy is there within seconds, and each area opens with one sentence;
   - the ride starts before everything has loaded, and the rest arrives on the way.
 
+## The big three
+
+Rachel picked all three from a list on December 29. Each one is playable before the next one starts.
+
+### 1. Overdrive
+
+Fight with style, or get the crowd to cheer, and a ring fills up. Press it, and for four bars of music the world slows down while you don't. Every hit is huge, it lands on both sides, and cars fly out of your way.
+
+*Done when*
+
+- you can tell that it is ready, on, or nearly over with the sound off, and also with the picture off;
+- one key, one button or one thumb sets it off, and a new player is shown how in a few words;
+- the road, the traffic and every wind-up can still be read while it is on;
+- robot riders use it, and every area is still as hard as it was;
+- cheering at the crowd screen fills the ring, and nothing the microphone hears is kept or sent anywhere.
+
+### 2. The champion's ghost
+
+In the quick race, the best rider of the day rides along, made of light. After your race there is a code to scan, and a friend races your ghost on their own phone. The whole ride is inside the link, so it needs no server.
+
+*Done when*
+
+- the ghost is always where the champion was at that moment, to within a metre;
+- a phone camera can read the code from the results screen, and one tap starts the race;
+- an old or broken link still starts a good race, only without a ghost;
+- the link holds the ride and its three-letter tag, and nothing else about anyone.
+
+### 3. A new power at every gate
+
+When a gate slams shut behind you, three powers light up. Tap one, and you are already riding on.
+
+*Done when*
+
+- picking takes one tap, in place of the tap that was there before;
+- you can feel each one in the very next fight, and it is explained in six words or fewer;
+- robot riders reach the hospital with any mix of them, and no single one makes the last area easy;
+- they stay with you when an area starts again, and they are gone when the story does.
+
 ## Not in this version
 
-Upgrades between areas, choosing your rider, online scores, multiplayer. Pitch them first, build them only if agreed.
+Choosing your rider, online scores, multiplayer. Pitch them first, build them only if agreed.

@@ -2,7 +2,8 @@
 
 The game unpacks it in src/render/sculptures.ts. Both sides must agree on the layout: a 4-byte length, a JSON
 contents list, then for each piece its corners, normals, finish and shade, for a rider its bones and its place on the
-painted canvas, and last its triangles. Everything is stored one byte plane at a time, so that it squeezes well.
+painted canvas, for a hall its place on the picture of light, and last its triangles. Everything is stored one byte
+plane at a time, so that it squeezes well.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ GLOW = 12.0
 # Marks corners that take their colour from the painted canvas.
 PAINTED = 128
 # How far away something can be and still cast shade, in metres.
-REACH = {'bike': 0.35, 'rider': 0.24, 'car': 0.8, 'hauler': 1.2, 'tollkeeper': 1.5}
+REACH = {'bike': 0.35, 'rider': 0.24, 'car': 0.8, 'hauler': 1.2, 'tollkeeper': 1.5, 'traffic': 1.0, 'staff': 0.5}
 
 
 @dataclass
@@ -86,8 +87,16 @@ def stood(name: str, level: Level) -> Group:
 
 
 def scenes(name: str, level: Level, beside: Group) -> list[tuple[list[str], Group]]:
-    """What to shade together, and everything that stands near it. Spinning parts only count what spins with them."""
+    """What to shade together, and everything that stands near it. Spinning parts only count what spins with them.
+
+    In a model of many vehicles, only the pieces that share the word before the dot stand together.
+    """
     everything = stood(name, level)
+    if getattr(importlib.import_module(name), 'APART', False):
+        families: dict[str, list[str]] = {}
+        for piece in level:
+            families.setdefault(piece.partition('.')[0], []).append(piece)
+        return [(family, {piece: everything[piece] for piece in family}) for family in families.values()]
     turning = [piece for piece in level if piece.endswith(('spokes', 'disc', 'wheel'))]
     options = [piece for piece in level if piece.startswith('crest.')]
     still = [piece for piece in level if piece not in turning + options]

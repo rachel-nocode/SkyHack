@@ -1,6 +1,6 @@
 import { roadPoint } from '../ribbon'
 import { bowBridge, cableBridge } from './bridges'
-import { buildHospital, HOSPITAL_LIGHT } from './hospital'
+import { buildHospital } from './hospital'
 import { raiseMountains, type Peak } from './mountains'
 import { COOL_LAMP, WARM_LAMP, WHITE } from './paint'
 import type { Scenery } from './scenery'
@@ -12,7 +12,7 @@ const PEAKS: readonly Peak[] = [
   { s: 1250, x: -210, radius: 190, height: 130 }, { s: 1330, x: 260, radius: 230, height: 190 }, { s: 1000, x: 620, radius: 420, height: 300 }, { s: 900, x: -760, radius: 460, height: 260 },
   { s: 1900, x: 560, radius: 430, height: 340 }, { s: 2050, x: -330, radius: 270, height: 200 }, { s: 2640, x: 190, radius: 165, height: 120 }, { s: 2700, x: -420, radius: 330, height: 270 },
   { s: 3250, x: 380, radius: 280, height: 240 }, { s: 3480, x: -520, radius: 380, height: 330 }, { s: 3900, x: 230, radius: 170, height: 110 },
-  { s: 4350, x: -640, radius: 440, height: 380 }, { s: 4500, x: 780, radius: 420, height: 230 }, { s: 5900, x: -560, radius: 520, height: 460 }, { s: 6300, x: 620, radius: 460, height: 250 },
+  { s: 4350, x: -640, radius: 440, height: 380 }, { s: 4500, x: 780, radius: 420, height: 230 }, { s: 6500, x: -1010, radius: 560, height: 430 }, { s: 6300, x: 620, radius: 460, height: 250 },
 ]
 
 /** Area 5: out over the open clouds, with the hospital at the far end of the longest bridge and the sun coming up. */
@@ -23,7 +23,7 @@ export const dawn: Scenery = {
     bridge: [1, 0.8, 0.52],
     strips: { day: [1, 0.66, 0.3], storm: [1, 0.66, 0.3], dark: [0.24, 0.62, 1], late: [1, 0.6, 0.34], turn: [1800, 3200] },
   },
-  hall: HOSPITAL_LIGHT,
+  interior: 'hospital',
   bridges: [cableBridge(COOL_LAMP), bowBridge('amber', WARM_LAMP), cableBridge(WARM_LAMP), suspensionBridge],
   city: {
     seed: 612,

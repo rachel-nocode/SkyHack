@@ -43,6 +43,11 @@ describe.each(roads)('the road of $name', ({ course }) => {
     }
   })
 
+  it('is paved up to the finish, and up to the floor of any building it ends in', () => {
+    expect(track.paved).toBeGreaterThan(course.length)
+    if (course.paved) expect(Math.abs(course.halls[0].from - course.paved)).toBeLessThan(3)
+  })
+
   it('keeps bends, halls, bridges and gaps out of each other’s way', () => {
     const inOrder = (spans: ReadonlyArray<{ from: number; to: number }>) =>
       spans.every(({ from, to }, i) => from < to && (i === 0 || from >= spans[i - 1].to))

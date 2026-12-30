@@ -1,7 +1,8 @@
 import type { Race } from '../sim/race'
 import { MOODS, type CloudSheet } from './atmosphere'
+import { bringHall, HALLS, type Hall, type HallId } from './halls'
 import { sceneryFor } from './places'
-import { loadBike, loadMachine, loadRider, MACHINES, type MachineId, type MachineSculpture, type RiderSculpture, type Sculpture } from './sculptures'
+import { loadBike, loadMachine, loadRider, loadTraffic, MACHINES, type MachineId, type MachineSculpture, type RiderSculpture, type Sculpture } from './sculptures'
 import { Shelf } from './shelf'
 import { loadSky, SKIES } from './skies'
 
@@ -9,28 +10,31 @@ import { loadSky, SKIES } from './skies'
 interface Shelves {
   machines: Shelf<MachineId, MachineSculpture>
   skies: Shelf<CloudSheet, ImageBitmap>
+  halls: Shelf<HallId, Hall>
 }
 
-/** Everything that was made ahead of time in `art/`. The bike and its rider are in every ride. */
+/** Everything that was made ahead of time in `art/`. The bike, its rider and the traffic are in every ride. */
 export interface Art extends Shelves {
   bike: Sculpture
   rider: RiderSculpture
+  traffic: Sculpture
 }
 
-/** Gets the bike, its rider, and whatever else the first ride needs. */
+/** Gets what is in every ride, and whatever else the first one needs. */
 export async function loadArt(first: Race): Promise<Art> {
-  const shelves: Shelves = { machines: new Shelf(loadMachine), skies: new Shelf(loadSky) }
-  const [bike, rider] = await Promise.all([loadBike(), loadRider(), bringFor(first, shelves)])
-  return { bike, rider, ...shelves }
+  const shelves: Shelves = { machines: new Shelf(loadMachine), skies: new Shelf(loadSky), halls: new Shelf(bringHall) }
+  const [bike, rider, traffic] = await Promise.all([loadBike(), loadRider(), loadTraffic(), bringFor(first, shelves)])
+  return { bike, rider, traffic, ...shelves }
 }
 
 /** Waits for anything this ride needs that is not here yet. */
-export async function bringFor({ goal, track }: Race, { machines, skies }: Shelves): Promise<void> {
+export async function bringFor({ goal, track }: Race, { machines, skies, halls }: Shelves): Promise<void> {
   const rides = goal.lineup.flat().flatMap(({ ride = 'bike' }) => (ride === 'bike' ? [] : ride))
-  const sheets = sceneryFor(track.course).moods.map(({ mood }) => MOODS[mood].clouds)
-  await Promise.all([machines.bring(rides), skies.bring(sheets)])
+  const { moods, interior } = sceneryFor(track.course)
+  const sheets = moods.map(({ mood }) => MOODS[mood].clouds)
+  await Promise.all([machines.bring(rides), skies.bring(sheets), halls.bring(interior ? [interior] : [])])
 }
 
-export async function bringAll({ machines, skies }: Shelves): Promise<void> {
-  await Promise.all([machines.bring(MACHINES), skies.bring(SKIES)])
+export async function bringAll({ machines, skies, halls }: Shelves): Promise<void> {
+  await Promise.all([machines.bring(MACHINES), skies.bring(SKIES), halls.bring(HALLS)])
 }

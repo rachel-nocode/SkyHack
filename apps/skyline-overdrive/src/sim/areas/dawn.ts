@@ -14,6 +14,7 @@ export const DAWN: Area = {
   arrival: { speed: 54, brake: 11 },
   course: {
     length: 4850,
+    paved: 5338,
     stretches: [{ id: 'dawn', name: 'First Light', from: 0 }],
     bends: [
       { from: 220, to: 620, radius: 520 },

@@ -135,6 +135,8 @@ export const air = {
   uRoof: { value: 0 },
   /** The light that fills that hall, and in w how much more of it comes from above than from below. */
   uRoofGlow: { value: new THREE.Vector4(1, 1, 1, 0) },
+  /** 1 while everything that shines mirrors the real hall around the player, so nothing has to be made up. */
+  uInside: { value: 0 },
   /** How wide one pixel is, one metre from the camera. Lines thinner than about three pixels break up into dots. */
   uPixel: { value: 0.003 },
 }
@@ -169,6 +171,7 @@ uniform vec4 uBeam;
 uniform vec3 uBeamDir;
 uniform float uRoof;
 uniform vec4 uRoofGlow;
+uniform float uInside;
 uniform float uPixel;
 #define CLOUD_TOP ${CLOUD_TOP.toFixed(1)}
 `
@@ -182,7 +185,7 @@ float streak(vec3 world, vec3 eye) { return uRush / max(length(world - eye), 1.0
  * away, so the edges are metres wide. Anything crisper reads as a black line.
  */
 float keyShade(vec3 world) {
-  float day = (1.0 - uStorm) * (1.0 - smoothstep(0.0, 0.4, uNight));
+  float day = (1.0 - uStorm) * (1.0 - smoothstep(0.0, 0.4, uNight)) * (1.0 - uInside);
   vec2 flatKey = normalize(uKeyDir.xz + vec2(1e-5));
   float across = dot(world.xz, vec2(-flatKey.y, flatKey.x));
   float wall = texture2D(uNoise, vec2(across * 0.0031, 0.23)).a;

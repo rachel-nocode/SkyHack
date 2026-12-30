@@ -32,15 +32,16 @@ class Part:
     name: str
     piece: str
     finish: Finish
-    build: Callable[[], Shape | list[Mesh]]
+    build: Callable[..., Shape | list[Mesh]]
     faces: int
     voxel: float
     both: bool
     levels: int
     lining: tuple[Finish, Callable[[], Shape]] | None
-    under: Callable[[], Shape] | None
+    under: Callable[..., Shape] | None
     bone: str
     wrap: str
+    about: tuple = ()
 
 
 @dataclass
@@ -81,15 +82,21 @@ class Model:
         self.parts: list[Part] = []
 
     def part(
-        self, piece: str, finish: Finish, faces: int = 400, voxel: float = 0.002, both: bool = False, levels: int = 3,
-        lining: tuple[Finish, Callable[[], Shape]] | None = None, under: Callable[[], Shape] | None = None, bone: str = '', wrap: str = '',
+        self, piece: str | dict[str, object], finish: Finish | Callable[..., Finish], faces: int = 400, voxel: float = 0.002, both: bool = False, levels: int = 3,
+        lining: tuple[Finish, Callable[[], Shape]] | None = None, under: Callable[..., Shape] | None = None, bone: str = '', wrap: str = '',
     ) -> Callable[[Callable], Callable]:
         """Adds what the function below it makes to a piece, or to several with spaces between. `both` sculpts the right side and mirrors it. `levels` is how many
         levels of detail keep the part. `lining` gives the inside of a thin panel its own finish. `under` is what covers
         the part: whatever lies inside it is never seen, so it is left out. `bone` names what carries a part that bends,
-        and `wrap` the patch of the painted canvas it wears."""
+        and `wrap` the patch of the painted canvas it wears.
+
+        One recipe can serve several pieces, such as a coat for everyone who wears one. Then `piece` lists them with what is
+        special about each, and the function hears that. So do `under` and `finish`, if it depends on who it is for."""
         def add(build: Callable) -> Callable:
-            self.parts.append(Part(build.__name__, piece, finish, build, faces, voxel, both, levels, lining, under, bone, wrap))
+            shared = isinstance(piece, dict)
+            for name, about in [(name, (about,)) for name, about in piece.items()] if shared else [(piece, ())]:
+                label = f'{name}.{build.__name__}' if shared else build.__name__
+                self.parts.append(Part(label, name, finish(*about) if callable(finish) else finish, build, faces, voxel, both, levels, lining, under, bone, wrap, about))
             return build
         return add
 
@@ -125,18 +132,18 @@ def _key(part: Part, sources: dict[str, str], helpers: list[str]) -> str:
         waiting += [word for word in words if word in sources and word not in used]
     if part.lining:
         used['lining'] = inspect.getsource(part.lining[1])
-    text = [repr(sorted(used.items())), repr((part.faces, part.voxel, part.both, part.levels, LEVELS))]
+    text = [repr(sorted(used.items())), repr((part.faces, part.voxel, part.both, part.levels, LEVELS)), *map(repr, part.about)]
     text += [inspect.getsource(module) for module in (shapes, meshing)] + helpers
     return hashlib.sha1('\n'.join(text).encode()).hexdigest()[:20]
 
 
 def _sculpt(part: Part) -> list[list[tuple[int, np.ndarray, np.ndarray, np.ndarray]]]:
-    made = part.build()
+    made = part.build(*part.about)
     if isinstance(made, list):
         return [[(0, m.points, m.normals, m.faces)] for m in made]
     dense = meshing.sculpt(made, part.voxel)
     if part.under:
-        dense = _uncovered(*dense, part.under())
+        dense = _uncovered(*dense, part.under(*part.about))
     levels = []
     for share in LEVELS[:part.levels]:
         mesh = meshing.mesh_of(made, dense, max(16, int(part.faces * share)), part.voxel)

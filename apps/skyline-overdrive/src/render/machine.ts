@@ -7,14 +7,13 @@ import type { Fighter } from '../sim/roster'
 import type { Actor, Blow, RideContext } from './actor'
 import { darkness } from './atmosphere'
 import { vehicleColors } from './bike-model'
+import { levelAt, VEHICLE_LENGTHS } from './levels'
 import { createPaintMaterial, type PaintMaterial } from './materials'
 import type { Garage } from './racer'
 import { roadMatrix, roadSpot, type RoadSpot } from './ribbon'
 import type { Axle, MachineId, MachineSculpture } from './sculptures'
 import { createBoxTumble, readBoxTumble, standTumble, type Impact, type Tumble } from './tumble'
 
-/** How many times its own length away the next simpler model takes over. */
-const FARTHEST = [5, 15] as const
 const MOST_ROLL = 0.09
 /** Radians a second it rolls over with when it goes down. The heavier, the slower. */
 const ROLL_OVER: Record<MachineId, number> = { car: 4.4, hauler: 1.9, rig: 1.4 }
@@ -79,10 +78,7 @@ export class Machine implements Actor {
 
   setDistance(metres: number): void {
     const { body, wheel, tank } = this.model.pieces
-    const lengths = metres / (BODIES[this.id].halfLength * 2)
-    let { level } = this
-    while (level < FARTHEST.length && lengths > FARTHEST[level] * 1.08) level += 1
-    while (level > this.sharpest && lengths < FARTHEST[level - 1] * 0.92) level -= 1
+    const level = levelAt(metres / (BODIES[this.id].halfLength * 2), VEHICLE_LENGTHS, this.sharpest, this.level)
     if (level === this.level) return
     this.level = level
     this.body.geometry = body[level]

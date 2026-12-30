@@ -7,7 +7,7 @@ Rachel directed. AI built. This page says who did what, what went wrong, and how
 ## Who did what
 
 - **Rachel** chose the idea, the look and what to build next. Rachel also played it on a phone, found the worst bug, and picked features from a short list. Anything not picked was not built.
-- **Claude Code**, with the Opus 5.6 model, wrote the game and its tests. It sculpted the bikes, riders, car and trucks with Blender scripts, painted the skies with a small program, and made every sound in code.
+- **Claude Code**, with the Opus 5.6 model, wrote the game and its tests. It sculpted the bikes, riders, vehicles and hospital staff with Blender scripts, painted the skies with a small program, and made every sound in code.
 - **Codex** reviewed the pull request and found two real bugs.
 - **JetBrains tools:** see [the JetBrains step](#the-jetbrains-step).
 
