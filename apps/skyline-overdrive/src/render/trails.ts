@@ -5,24 +5,30 @@ import type { GlowRibbons } from './glow-ribbons'
 import type { Racer } from './racer'
 import { roadPoint, type RoadSpot } from './ribbon'
 
-const TRAIL_POINTS = 22
-const TRAIL_SPACING = 1.5
-
 /** The line of light a tail lamp leaves behind, drawn along the path the bike really took. */
 export class TailTrail {
   private readonly spots: RoadSpot[] = []
   private readonly head: RoadSpot = { s: 0, x: 0, h: 0 }
-  private readonly points = Array.from({ length: TRAIL_POINTS + 1 }, () => new THREE.Vector3())
+  private readonly points: readonly THREE.Vector3[]
+  private readonly longest: number
+  private readonly spacing: number
+
+  /** `spacing` is how many metres lie between two of its points. */
+  constructor(longest = 22, spacing = 1.5) {
+    this.points = Array.from({ length: longest + 1 }, () => new THREE.Vector3())
+    this.longest = longest
+    this.spacing = spacing
+  }
 
   follow(rider: Rider, lean: number): void {
-    const { head, spots } = this
+    const { head, spots, longest, spacing } = this
     head.s = rider.s - 1
     head.x = rider.x + Math.sin(lean) * 0.88
     head.h = rider.h + Math.cos(lean) * 0.9
     const last = spots[0]
     if (last && Math.abs(head.s - last.s) > 40) this.clear()
-    if (last && head.s - last.s < TRAIL_SPACING) return
-    const spot = spots.length >= TRAIL_POINTS ? spots.pop()! : { s: 0, x: 0, h: 0 }
+    if (last && head.s - last.s < spacing) return
+    const spot = spots.length >= longest ? spots.pop()! : { s: 0, x: 0, h: 0 }
     spots.unshift(Object.assign(spot, head))
   }
 

@@ -4,6 +4,7 @@ import type { KnockoutCause, RaceEvent } from '../sim/events'
 import type { Goal } from '../sim/goal'
 import { clamp, clamp01, damp, lerp, smoothstep } from '../sim/math'
 import type { WeaponId } from '../sim/moves'
+import { ghostOf } from '../sim/quick-race'
 import { PLAYER_ID, type Race, type RaceInput } from '../sim/race'
 import { extraLength, extraWidth, isWindingUp, type Rider, type Side } from '../sim/rider'
 import type { Rival } from '../sim/rival'
@@ -21,6 +22,7 @@ import { Crew, type Scuff } from './crew'
 import { Debris } from './debris'
 import { Flames } from './flames'
 import { Gates } from './gates'
+import { GhostLook } from './ghost-look'
 import { GlowRibbons } from './glow-ribbons'
 import { HeartBox } from './heart-box'
 import { OverdriveLook } from './overdrive-look'
@@ -54,6 +56,7 @@ const ECHOES: Record<Quality['id'], number> = { high: 3, medium: 2, low: 0 }
 export class Show {
   readonly camera: ChaseCamera
   readonly weather: Weather
+  readonly ghost: GhostLook
   /** Called when a firework goes off, with how far away it was in metres. */
   onFirework: (distance: number) => void = () => {}
   private readonly stage: Stage
@@ -92,6 +95,7 @@ export class Show {
     this.crew = new Crew(art, simple)
     this.crew.onScuff = (scuff) => this.scuff(scuff)
     this.overdrive = new OverdriveLook(this.player, ECHOES[quality.id])
+    this.ghost = new GhostLook(this.crew.double())
     this.player.mount(this.box.group)
     this.gates.onSlam = (s) => this.slam(s)
     this.camera = new ChaseCamera(stage.camera)
@@ -107,7 +111,7 @@ export class Show {
     this.effects = { glow: this.glow, flames: this.flames, ribbons: this.ribbons, sparks: this.sparks, trails: 1 }
     this.extras = [
       this.crew.foes, this.traffic.group, this.props.group, this.gates.group, this.debris.mesh, this.flames.mesh, this.ribbons.mesh, this.particles.group, this.weather.group,
-      this.overdrive.group,
+      this.overdrive.group, this.ghost.group,
     ]
     stage.world.scene.add(this.player.group, this.glow.mesh, ...this.extras)
   }
@@ -125,6 +129,7 @@ export class Show {
     this.debris.clear()
     this.weather.calm()
     this.overdrive.clear()
+    this.ghost.clear()
     this.hurt = 0
     this.whiteout = 0
     this.drained = 0
@@ -397,6 +402,8 @@ export class Show {
     this.updatePlayer(race, input, own)
     this.overdrive.update(this.player, player, race.overdrive, this.glow, this.sparks, dt, own)
     this.crew.update(race, (rival) => this.foeContext(rival, race), this.effects, eye, raceDt)
+    const ghost = ghostOf(race)
+    if (ghost) this.ghost.update(ghost, player, this.contextOf(ghost.rider, race), this.effects, eye, raceDt)
     this.aimHeadlight()
     this.traffic.update(race.traffic, eye, this.effects, this.time, raceDt)
     this.props.update(race, player.s, this.time, this.glow, 1 - this.watching)
@@ -436,19 +443,17 @@ export class Show {
     if (race.goal.kind === 'outing') this.passenger?.update(actor.matrix, actor.pose.joints, this.time)
   }
 
-  private foeContext(rival: Rival, { player, pace }: Race): RideContext {
-    const { state, surge, v, vx, s, profile, attack } = rival
-    const near = Math.abs(s - player.s) < 9
+  /** What somebody's own numbers say about how they ride. */
+  private contextOf({ state, surge, v, vx }: Rider, { pace }: Race): RideContext {
     return {
-      boosting: state === 'ride' && (surge > 0 || v > 72),
-      braking: false,
-      steer: clamp(vx / 8, -1, 1),
-      guarding: profile.guards && state === 'ride' && near && !isWindingUp(rival) && attack === null,
-      cheer: 0,
-      blaze: 0,
-      time: this.time,
-      pace,
+      boosting: state === 'ride' && (surge > 0 || v > 72), braking: false, steer: clamp(vx / 8, -1, 1), guarding: false, cheer: 0, blaze: 0, time: this.time, pace,
     }
+  }
+
+  private foeContext(rival: Rival, race: Race): RideContext {
+    const { state, s, profile, attack } = rival
+    const near = Math.abs(s - race.player.s) < 9
+    return { ...this.contextOf(rival, race), guarding: profile.guards && state === 'ride' && near && !isWindingUp(rival) && attack === null }
   }
 
   /** The player's headlight lights up whatever is ahead: rivals, trucks, signs. */
@@ -551,7 +556,7 @@ export class Show {
 
   dispose(): void {
     this.passenger?.dispose()
-    for (const part of [this.crew, this.box, this.overdrive, this.weather, this.traffic, this.props, this.gates, this.particles, this.debris, this.flames, this.ribbons, this.glow]) part.dispose()
+    for (const part of [this.crew, this.box, this.overdrive, this.ghost, this.weather, this.traffic, this.props, this.gates, this.particles, this.debris, this.flames, this.ribbons, this.glow]) part.dispose()
   }
 }
 

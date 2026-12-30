@@ -129,6 +129,35 @@ kbd {
   gap: 4px;
 }
 
+/* A code to scan, and a few words on why. */
+.ride-code {
+  --code: 32vmin;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.5em;
+  margin: 0;
+  font: italic 800 clamp(22px, 3.6vmin, 60px) / 1 var(--font);
+}
+
+/* Every square is a whole number of pixels wide, and never fewer than three. */
+.ride-code svg {
+  display: block;
+  flex: none;
+  width: max(var(--squares) * 3px, round(down, var(--code), var(--squares) * 1px));
+  border-radius: 4px;
+  background: var(--paper);
+  fill: var(--ink);
+}
+
+.ride-code figcaption {
+  text-wrap: balance;
+}
+
+.ride-code strong {
+  color: var(--cyan);
+}
+
 /* The name, cut in two by the horizon. */
 .wordmark {
   font: italic 800 clamp(58px, min(11.4vw, 21vh), 184px) / 0.8 var(--font);

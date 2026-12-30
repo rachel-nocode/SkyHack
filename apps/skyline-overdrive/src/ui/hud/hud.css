@@ -478,6 +478,31 @@
   translate: -50% -115%;
 }
 
+/* On the other side of the line, so that neither ever hides the other. */
+.track .ghost {
+  border-top: 0;
+  border-bottom: 13px solid var(--cyan);
+  translate: -50% 15%;
+}
+
+/* How far apart you and the ghost are */
+.lead {
+  color: var(--cyan);
+}
+
+.lead.behind {
+  color: var(--coral);
+}
+
+.lead:not(:empty) {
+  margin-top: -3px;
+  padding: 0.14em 0.6em 0.22em;
+  background: rgb(12 19 34 / 0.68);
+  text-shadow: none;
+  white-space: nowrap;
+  transform: skewX(-9deg);
+}
+
 /* Rival name plates */
 .plates > * {
   position: absolute;
@@ -514,6 +539,11 @@
 .plate.leader {
   padding-bottom: 11px;
   font-size: 29px;
+}
+
+.ghost-tag {
+  color: #bdeeff;
+  font: italic 800 29px/1.05 var(--font);
 }
 
 .plates b {
@@ -625,6 +655,25 @@
 .countdown .go {
   color: var(--coral);
   animation: go 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The time to beat, until everybody is off */
+.countdown p {
+  position: absolute;
+  top: 16%;
+  right: 0;
+  left: 0;
+  font: italic 800 clamp(28px, 6.4vmin, 68px) / 1 var(--font);
+  text-align: center;
+  transition: opacity 0.4s;
+}
+
+.countdown b {
+  color: var(--cyan);
+}
+
+.countdown .gone {
+  opacity: 0;
 }
 
 @keyframes beat {
@@ -914,6 +963,15 @@
 
   .hud-top {
     width: 34vw;
+  }
+
+  /* Below everything that is in the corners */
+  .lead:not(:empty) {
+    margin-top: 58px;
+  }
+
+  .countdown p {
+    top: 20%;
   }
 
   .callouts {

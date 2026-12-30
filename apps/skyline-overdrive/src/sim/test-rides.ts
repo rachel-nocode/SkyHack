@@ -1,5 +1,6 @@
 import { Autopilot } from './autopilot'
 import type { RaceEvent, RaceEventType } from './events'
+import { ACROSS, ALONG, notesIn, type GhostRide } from './ghost'
 import { NEUTRAL_INPUT, Race, type RaceInput, type Ride } from './race'
 
 /** For the tests only: rides that go by as fast as the computer can count. */
@@ -17,6 +18,17 @@ export function rideOut(seed: number, skill: number, ride?: Ride) {
     events.push(...race.drainEvents())
   }
   return { race, events, count: (type: RaceEventType) => events.filter((event) => event.type === type).length }
+}
+
+/** A recording of nobody: one speed after another, straight down the middle. Pairs of seconds and metres a second. */
+export function madeUp(...legs: ReadonlyArray<readonly [seconds: number, speed: number]>): GhostRide {
+  const seconds = legs.reduce((sum, leg) => sum + leg[0], 0)
+  const along = [0]
+  // The last note is just past the finish.
+  for (const [length, speed] of [...legs, [ALONG.every, legs[legs.length - 1][1]]]) {
+    for (let t = 0; t < length; t += ALONG.every) along.push(along[along.length - 1] + (speed * ALONG.every) / ALONG.step)
+  }
+  return { tag: 'BOB', seconds, along: along.map(Math.round), across: Array(notesIn(seconds, ACROSS)).fill(0), returns: [] }
 }
 
 /** Keeps the same buttons down for a while, and hands over everything that happened. */

@@ -205,6 +205,9 @@ export class RaceAudio {
       case 'place':
         if (race.time > 2) this.play(event.gained ? 'placeUp' : 'placeDown', { gain: 0.8 })
         break
+      case 'ghost':
+        this.play(event.ahead ? 'placeUp' : 'placeDown', { gain: 0.9, rate: 1.5, space: 0.35 })
+        break
       case 'finish':
         if (race.goal.lost) {
           music.cut('lost', false)

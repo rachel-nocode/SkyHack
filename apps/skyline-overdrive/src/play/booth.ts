@@ -10,6 +10,8 @@ export interface LiveRide {
   knockouts: number
   /** Only in the quick race. */
   place?: number
+  /** Who they are up against: the ghost's three letters, how many seconds it is behind, and how far through the course. */
+  ghost?: { tag: string; lead: number; progress: number }
   /** What is left in the box's battery, from 0 to 1. Only in the story. */
   charge?: number
   /** The ring the crowd can help to fill, from 0 to 1. */

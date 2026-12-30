@@ -13,7 +13,7 @@
 **Two ways to play**
 
 - **Ride** is the story, The Heart: five areas, about seven minutes from the first to the last.
-- **Quick race** is one road, eight riders and about 80 seconds. It is for a queue at an event.
+- **Quick race** is one road, eight riders and about 80 seconds, against the ghost of the best ride of the day. It is for a queue at an event.
 
 **One rule above all others: playing comes first.** One sentence on the start screen, one tap, and the bike is moving. The story is told on the road, in lines short enough to read at full speed.
 
@@ -162,7 +162,7 @@ Fight with style, or get the crowd to cheer, and a ring fills up. Press it, and 
 - robot riders use it, and every area is still as hard as it was;
 - cheering at the crowd screen fills the ring, and nothing the microphone hears is kept or sent anywhere.
 
-### 2. The champion's ghost
+### 2. The champion's ghost ✓
 
 In the quick race, the best rider of the day rides along, made of light. After your race there is a code to scan, and a friend races your ghost on their own phone. The whole ride is inside the link, so it needs no server.
 
@@ -170,7 +170,7 @@ In the quick race, the best rider of the day rides along, made of light. After y
 
 - the ghost is always where the champion was at that moment, to within a metre;
 - a phone camera can read the code from the results screen, and one tap starts the race;
-- an old or broken link still starts a good race, only without a ghost;
+- an old or broken link still opens the game, and the race is as good as ever;
 - the link holds the ride and its three-letter tag, and nothing else about anyone.
 
 ### 3. A new power at every gate

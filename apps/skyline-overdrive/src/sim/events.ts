@@ -45,6 +45,8 @@ export type RaceEvent =
   | { type: 'tankBurst'; rider: number; tank: number; left: number }
   | { type: 'escaped'; rider: number }
   | { type: 'place'; place: number; gained: boolean }
+  /** The player has passed the ghost of an earlier ride, or the other way round. */
+  | { type: 'ghost'; ahead: boolean }
   | { type: 'wave'; number: number }
   | { type: 'joined'; rider: number }
   | { type: 'waveCleared'; number: number }

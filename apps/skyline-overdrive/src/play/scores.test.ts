@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { RaceStats } from '../sim/quick-race'
+import { madeUp } from '../sim/test-rides'
 
 const ride = (score: number, seconds = 80): RaceStats => ({
-  score, seconds, rank: 'A', place: 2, knockouts: 5, nearMisses: 4, bestChain: 6, topSpeedMph: 180,
-} as RaceStats)
+  score, seconds, rank: 'A', place: 2, knockouts: 5, nearMisses: 4, bestChain: 6, topSpeedMph: 180, recording: madeUp([seconds, 57]), ghost: null,
+})
 
 /** A stand-in for the browser's storage. */
 function storage(refuse = false): Storage {
@@ -28,6 +29,23 @@ test('a new day starts with sample scores, and they all say so', async () => {
   const board = loadScores()
   expect(board.length).toBeGreaterThan(0)
   expect(board.every((entry) => entry.sample)).toBe(true)
+})
+
+test('even the first rider of the day has a ghost to chase', async () => {
+  vi.stubGlobal('localStorage', storage())
+  const { champion, loadScores } = await fresh()
+  const [{ tag, seconds }] = loadScores()
+  expect(champion()).toMatchObject({ tag, seconds })
+})
+
+test('the best ride of the day is the one to beat, and nobody else keeps theirs', async () => {
+  vi.stubGlobal('localStorage', storage())
+  const { addScore, champion, loadScores } = await fresh()
+  addScore('LOW', ride(1))
+  expect(champion()?.tag).toBe('ACE')
+  addScore('RAE', ride(1e6, 70))
+  expect(champion()).toEqual({ ...madeUp([70, 57]), tag: 'RAE' })
+  expect(loadScores().filter((entry) => entry.ride)).toHaveLength(1)
 })
 
 test('a score lands in the right place and stays there', async () => {

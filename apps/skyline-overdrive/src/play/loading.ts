@@ -3,9 +3,10 @@ import { FONT } from '../font'
 import { bringAll, loadArt } from '../render/art'
 import { QUALITY, guessQuality, type Quality, type QualityId } from '../render/quality'
 import { AREAS, deliveryThrough } from '../sim/areas'
+import { QUICK_RACE } from '../sim/quick-race'
 import { Race } from '../sim/race'
+import { firstRoad } from './dare'
 import { breathe, Game } from './game'
-import { loadJourney } from './journey'
 import { loadPreferences } from './scores'
 
 function chooseQuality(): Quality {
@@ -15,7 +16,8 @@ function chooseQuality(): Quality {
 
 /** Gets everything ready, reporting how far along it is from 0 to 1. */
 export async function loadGame(canvas: HTMLCanvasElement, progress: (share: number) => void): Promise<Game> {
-  const loading = loadArt(new Race(1, deliveryThrough(AREAS[loadJourney().area])))
+  const area = firstRoad()
+  const loading = loadArt(new Race(1, area === null ? QUICK_RACE : deliveryThrough(AREAS[area])))
   // Signs, bike numbers and posters are painted with this font, so it has to be here first.
   const fonts = Promise.all(['600', '800', 'italic 800'].map((style) => document.fonts.load(`${style} 64px ${FONT}`))).catch(() => {})
   // Made while the models are on their way. Nobody has to wait for it, because it joins in whenever it is ready.

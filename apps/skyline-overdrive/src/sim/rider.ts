@@ -68,6 +68,9 @@ const CENTRIFUGAL = 0.34
 const PAD_SPEED = 84
 const PAD_TIME = 1.1
 
+/** From a wreck until the player is back on the bike. */
+export const DOWN_SECONDS = 1.5
+
 /** Closest a bike's centre gets to the barrier. */
 export const EDGE = BIKE.edge
 
@@ -102,14 +105,15 @@ export function moveRider(rider: Rider, drive: Drive, track: Track, dt: number):
     rider.x = sideOf(rider.x) * edge
     rider.vx *= -0.25
   }
-  moveVertically(rider, result, track, dt)
+  Object.assign(result, moveVertically(rider, track, dt))
   rider.stateTime += dt
   rider.safe = Math.max(0, rider.safe - dt)
   rider.surge = Math.max(0, rider.surge - dt)
   return result
 }
 
-function moveVertically(rider: Rider, result: MoveResult, track: Track, dt: number): void {
+/** Up a ramp, through the air, and down again. */
+export function moveVertically(rider: Rider, track: Track, dt: number): Pick<MoveResult, 'landed' | 'jumped'> {
   const ramp = track.rampAt(rider.s, rider.x)
   const slope = ramp ? ramp.height / ramp.length : 0
   const ground = track.overGap(rider.s) ? -Infinity : ramp ? (rider.s - ramp.from) * slope : 0
@@ -117,21 +121,22 @@ function moveVertically(rider: Rider, result: MoveResult, track: Track, dt: numb
     rider.h = ground
     // Remember how fast the ramp lifts the bike, so leaving it launches at the right angle.
     rider.vh = slope * Math.min(rider.v, PAD_SPEED)
-    return
+    return { landed: 0, jumped: false }
   }
-  if (!rider.airborne) {
+  const jumped = !rider.airborne
+  if (jumped) {
     rider.airborne = true
     rider.airTime = 0
-    result.jumped = true
   }
   rider.airTime += dt
   rider.vh -= GRAVITY * dt
   rider.h += rider.vh * dt
-  if (rider.h > ground) return
-  result.landed = Math.max(0.01, -rider.vh)
+  if (rider.h > ground) return { landed: 0, jumped }
+  const landed = Math.max(0.01, -rider.vh)
   rider.h = ground
   rider.vh = 0
   rider.airborne = false
+  return { landed, jumped }
 }
 
 export function startAttack(rider: Rider, kind: AttackKind, side: Side, move: Move): void {

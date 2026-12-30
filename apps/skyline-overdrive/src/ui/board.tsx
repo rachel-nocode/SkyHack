@@ -1,16 +1,20 @@
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { BoothLink, type LiveRide } from '../play/booth'
+import { linkTo } from '../play/ghost-link'
 import { loadScores, resetScores, scoresAsCsv, today, type ScoreEntry } from '../play/scores'
 import type { OverdriveState } from '../sim/overdrive'
 import type { StretchId } from '../sim/track'
 import { BACKDROPS } from './backdrops'
-import { ordinal, points } from './format'
+import { gap, ordinal, points } from './format'
+import { RideCode } from './ride-code'
 import { ScoreTable } from './score-table'
 import { useCrowd, type Ear } from './use-crowd'
 import { Wordmark } from './wordmark'
 
 /** With no news for this long, nobody is riding. */
 const STALE = 2500
+/** How many of the day's best are up. */
+const BEST = 5
 
 /** The second screen at a booth: who is riding now, and today's best. Works with no internet. */
 export function Board() {
@@ -39,7 +43,7 @@ export function Board() {
       window.clearInterval(check)
     }
   }, [])
-  const top = entries.slice(0, 10)
+  const [champion] = entries
   return (
     <main className="board">
       <Backdrop stretch={ride?.stretch} />
@@ -50,7 +54,8 @@ export function Board() {
       </section>
       <section className="board-best">
         <h2>Today’s best</h2>
-        <ScoreTable entries={top} highlight={top.findIndex((entry) => entry.id === newest)} />
+        <ScoreTable entries={entries} best={BEST} newest={newest} />
+        {champion?.ride && <RideCode link={linkTo(champion.ride)}>Scan to race <strong>{champion.tag}</strong> on your phone</RideCode>}
       </section>
       <Operator entries={entries} onReset={setEntries} ear={ear} onEar={toggle} />
     </main>
@@ -77,10 +82,10 @@ function Noise({ overdrive: { meter, state }, ref }: { overdrive: LiveRide['over
 }
 
 function Riding({ ride }: { ride: LiveRide }) {
-  const { score, place, charge = 0, mph, knockouts, progress, road, marks } = ride
+  const { score, place, ghost, charge = 0, mph, knockouts, progress, road, marks } = ride
   return (
     <div className="riding">
-      <p className="riding-label">Riding now</p>
+      <p className={ghost && ghost.lead > 0 ? 'riding-label ahead' : 'riding-label'}>{ghost ? gap(ghost.lead, ghost.tag) : 'Riding now'}</p>
       {place
         ? <p className="riding-place"><strong>{place}</strong><em>{ordinal(place)}</em></p>
         : <p className="riding-place"><strong>{Math.ceil(charge * 100)}</strong><em>% battery</em></p>}
@@ -92,6 +97,7 @@ function Riding({ ride }: { ride: LiveRide }) {
       </dl>
       <div className="track">
         {marks.map((mark) => <b key={mark} style={{ left: `${mark * 100}%` }} />)}
+        {ghost && <em className="ghost" style={{ left: `${ghost.progress * 100}%` }} />}
         <em style={{ left: `${progress * 100}%` }} />
       </div>
     </div>

@@ -10,8 +10,8 @@ import type { Outing } from './outing'
 import { Overdrive, OVERDRIVE_BLAST, OVERDRIVE_POINTS, supercharged } from './overdrive'
 import { QUICK_RACE, type QuickRace } from './quick-race'
 import {
-  createRider, extraLength, extraWidth, inReach, isRamming, isWindingUp, moveRider, overlapOf, separate, startAttack, tickAttack,
-  type Attack, type AttackKind, type Drive, type MoveResult, type Overlap, type Rider, type Side,
+  createRider, DOWN_SECONDS, extraLength, extraWidth, inReach, isRamming, isWindingUp, moveRider, overlapOf, separate, startAttack,
+  tickAttack, type Attack, type AttackKind, type Drive, type MoveResult, type Overlap, type Rider, type Side,
 } from './rider'
 import { createRival, type Rival, type Tank } from './rival'
 import { driveRival } from './rival-brain'
@@ -75,7 +75,6 @@ const BRAKE = 30
 const DASH = 108
 const NITRO_BURN = 0.3
 const NITRO_REGEN = 0.035
-const DOWN_SECONDS = 1.5
 /** Anyone starting again this close to a broken bridge could not make the jump, so they start on the far side. */
 const RUN_UP = 130
 /** Once the ride is over, the bike rolls to a stop this far short of where the road ends. */

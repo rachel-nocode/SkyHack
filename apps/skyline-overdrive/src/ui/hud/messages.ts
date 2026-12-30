@@ -1,6 +1,7 @@
 import { STORY } from '../../play/story'
 import { isHeavy } from '../../sim/bodies'
 import type { KnockoutCause, PickupKind, RaceEvent } from '../../sim/events'
+import { ghostOf } from '../../sim/quick-race'
 import { PLAYER_ID, type Race } from '../../sim/race'
 import { isBoss } from '../../sim/roster'
 import { POINTS } from '../../sim/score'
@@ -100,6 +101,10 @@ export function reward(event: RaceEvent, race: Race): Message | null {
       return { title: 'Weapon broke' }
     case 'pickup':
       return { title: FOUND[event.kind], tone: 'cool' }
+    case 'ghost': {
+      const tag = ghostOf(race)?.ride.tag
+      return event.ahead ? { title: `You passed ${tag}`, tone: 'cool' } : { title: `${tag} passed you` }
+    }
     default:
       return null
   }

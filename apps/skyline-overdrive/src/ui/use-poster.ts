@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Game } from '../play/game'
-import { canShare, download, share } from '../play/share'
+import { canShare, download, handOver } from '../play/share'
 import type { Photo } from '../render/photo'
 import { useGameState } from './hooks'
 import type { Choice } from './menu-list'
@@ -41,13 +41,7 @@ export function usePoster(game: Game, run: Run | null): { picture: Poster | null
   const takeHome = async () => {
     if (!picture) return
     game.sound.play('uiConfirm')
-    try {
-      if (sharing) return await share(picture.file)
-    } catch (problem) {
-      console.warn('The share menu would not open, so the poster is saved instead.', problem)
-    }
-    download(picture.file)
-    setSaved(true)
+    setSaved(await handOver(sharing && { files: [picture.file] }, () => download(picture.file)))
   }
-  return { picture, choice: { label: sharing ? 'Share' : saved ? 'Saved' : 'Save poster', act: () => void takeHome() } }
+  return { picture, choice: { label: saved ? 'Saved' : sharing ? 'Share poster' : 'Save poster', act: () => void takeHome() } }
 }
