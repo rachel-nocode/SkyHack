@@ -106,7 +106,7 @@ cd art
 python preview.py bike           # take pictures of the model
 python export.py bike            # pack it for the game
 python halls.py hospital look 24 0:1.7:-55:0:3:-86:22    # take a picture of the hospital
-python halls.py hospital bake 64                         # work out its light, in about half an hour
+python halls.py hospital bake 96                         # work out its light, in about ten minutes
 python sky.py golden --draft     # paint a quick small sky
 python sky.py golden             # paint it at full size, in a few minutes
 ```
