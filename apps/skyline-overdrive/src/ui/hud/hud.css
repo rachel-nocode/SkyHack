@@ -435,6 +435,10 @@
   flex-direction: column;
   align-items: center;
   gap: 11px;
+}
+
+.route,
+.lead {
   font-size: clamp(18px, 2.7vmin, 25px);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -495,9 +499,13 @@
   translate: -50% 15%;
 }
 
-/* How far apart you and the ghost are */
+/* How far apart you and the ghost are: under the clock, or on a tall screen, where that is too narrow, under the score. */
 .lead {
   color: var(--cyan);
+}
+
+.hud-right .lead {
+  display: none;
 }
 
 .lead.behind {
@@ -1019,9 +1027,13 @@
     width: 34vw;
   }
 
-  /* Below everything that is in the corners */
-  .lead:not(:empty) {
-    margin-top: 58px;
+  .route .lead {
+    display: none;
+  }
+
+  .hud-right .lead:not(:empty) {
+    display: block;
+    margin-top: 2px;
   }
 
   .countdown p {
@@ -1037,8 +1049,9 @@
     top: max(25%, calc(var(--corners) + 46px + 5vw));
   }
 
-  .hud:has(.track .ghost) .feed {
-    margin-top: 30px;
+  /* Either of them leaves room for two small rewards. */
+  .hud:has(.boss-bar.on, .track .ghost) .feed li:nth-last-child(n + 3) {
+    display: none;
   }
 
   /* A knockout is announced right below the corners, and whatever else is there lets it go first. */
@@ -1050,7 +1063,7 @@
     align-self: flex-start;
   }
 
-  .hud:has(.callout.caption) :is(.feed, .boss-bar) {
+  .hud:has(.callout.caption) :is(.feed, .lead, .boss-bar) {
     opacity: 0;
   }
 

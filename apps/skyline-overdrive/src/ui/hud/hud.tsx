@@ -6,6 +6,7 @@ import { BossBar } from './boss-bar'
 import { Callouts, Countdown, Feed } from './callouts'
 import { Coach } from './coach'
 import { EdgeWarning } from './edges'
+import { Lead } from './lead'
 import { OverdriveDial } from './overdrive-dial'
 import { Plates } from './plates'
 import { RadioLine } from './radio-line'
@@ -23,6 +24,7 @@ const phaseOf = ({ race, state }: Game) => (state.screen === 'passage' || (race.
 export function Hud({ game }: { game: Game }) {
   const { device, paused, area } = useGameState(game)
   const root = useRef<HTMLDivElement>(null)
+  const words = useRef<HTMLDivElement>(null)
   // Written to attributes, so React's own class names stay out of the way.
   useFrame(game, () => {
     const { current } = root
@@ -34,7 +36,7 @@ export function Hud({ game }: { game: Game }) {
   const story = area !== null
   return (
     <div className={`hud hud-${device}${story ? ' hud-story' : ''}${paused ? ' away' : ''}`} data-phase={phaseOf(game)} ref={root}>
-      <Plates game={game} />
+      <Plates game={game} words={words} />
       <EdgeWarning game={game} />
       <div className="hud-left">
         {story ? <StoryPanel game={game} /> : <Standing game={game} />}
@@ -46,13 +48,14 @@ export function Hud({ game }: { game: Game }) {
       </div>
       <div className="hud-right">
         <Score game={game} />
+        <Lead game={game} />
         <Feed game={game} />
         <div className="dash">
           {device !== 'touch' && <OverdriveDial game={game} device={device} />}
           <Speed game={game} />
         </div>
       </div>
-      <Callouts game={game} />
+      <Callouts game={game} ref={words} />
       {!story && <Countdown game={game} />}
       <div className="hud-talk">
         <Coach game={game} />

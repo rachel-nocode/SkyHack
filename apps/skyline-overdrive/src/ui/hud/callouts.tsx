@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import type { Game } from '../../play/game'
 import { ghostOf } from '../../sim/quick-race'
 import { clock } from '../format'
@@ -43,14 +43,14 @@ function useMessages(game: Game, limit: number, life: number): readonly [Shown[]
 /** Points add up, so they may repeat. A plain note that is still on screen does not. */
 const sameNews = (one: Message, other: Message) => !one.detail && one.title === other.title
 
-export function Callouts({ game }: { game: Game }) {
+export function Callouts({ game, ref }: { game: Game; ref: Ref<HTMLDivElement> }) {
   const [messages, add] = useMessages(game, 1, 1900)
   useRaceEvent(game, (event) => {
     const message = headline(event, game.race)
     if (message) add(message)
   })
   return (
-    <div className="callouts" role="status">
+    <div className="callouts" role="status" ref={ref}>
       {messages.map(({ id, title, detail, tone = 'hot', caption, rank }) => (
         <p key={id} className={`callout ${tone}${caption ? ' caption' : ''}`}>
           <strong>{title}</strong>

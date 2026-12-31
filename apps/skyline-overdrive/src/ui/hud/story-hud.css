@@ -200,13 +200,9 @@
     max-width: 88vw;
   }
 
-  /* Below the corners there is room for a wide one, with two small rewards above it. */
+  /* Below the corners there is room for a wide one. */
   .boss-bar {
     width: 60vw;
     margin: calc(var(--corners) - var(--top) - 29px) 0 0 -13vw;
-  }
-
-  .hud:has(.boss-bar.on) .feed li:nth-last-child(n + 3) {
-    display: none;
   }
 }
