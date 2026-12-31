@@ -14,11 +14,11 @@ export interface EngineCharacter {
   grit: number
 }
 
-/** Uneven four: growls low down and howls up high. */
+/** Big four with four different gaps between its bangs. Even gaps add up to one long note, like a vacuum cleaner. */
 export const FOUR: EngineCharacter = {
-  firing: [0, 270, 450, 540],
-  pipe: [[96, 0.7, 1.1], [235, 0.55, 1.3], [540, 0.8, 1.7], [1180, 0.95, 2.1], [2350, 0.8, 2.2], [4300, 0.5, 1.8]],
-  grit: 0.5,
+  firing: [0, 190, 430, 660],
+  pipe: [[84, 1.1, 1.1], [190, 0.9, 1.2], [420, 0.5, 1.2], [900, 1, 1.3], [1900, 0.65, 1.5], [3600, 0.3, 1.6]],
+  grit: 0.7,
 }
 
 /** Big twin: slow, heavy, lumpy. */
@@ -58,16 +58,15 @@ function bakeLoop(character: EngineCharacter, rpm: number, seed: number): Engine
   const cycles = Math.max(12, Math.round((RATE * 1.4) / cycleLength))
   const length = Math.round(cycles * cycleLength)
   const raw = new Float32Array(length + SEAM)
-  const strength = character.firing.map(() => rng.range(0.66, 1.12))
+  // Every cylinder has its own voice, and no two bangs are alike.
+  const voices = character.firing.map((degrees) => ({ turn: degrees / 720, power: rng.range(0.66, 1.12), length: rng.range(0.8, 1.3) }))
+  const bangs = Array.from({ length: cycles }, () => voices.map(() => ({ late: rng.range(-0.014, 0.014), power: rng.range(0.6, 1.2) })))
   // Short, sharp bangs are what put the rasp in the note.
-  const bang = clamp((cycleLength / RATE) * 0.085, 0.0009, 0.0032)
+  const bang = clamp((cycleLength / RATE) * 0.1, 0.0011, 0.0036)
   for (let cycle = -1; cycle * cycleLength < raw.length; cycle += 1) {
-    character.firing.forEach((degrees, i) => {
-      const at = (cycle + degrees / 720) * cycleLength
-      // The same cycle repeats after the loop point, so the variation has to repeat too.
-      const vary = 1 + Math.sin(((cycle + cycles) % cycles) * 2.399 + i * 1.7) * 0.07
-      addBang(raw, at, bang, strength[i] * vary, character.grit, rng)
-    })
+    // The same cycle comes back after the loop point, so its bangs have to come back too.
+    const own = bangs[(cycle + cycles) % cycles]
+    voices.forEach(({ turn, power, length: long }, i) => addBang(raw, (cycle + turn + own[i].late) * cycleLength, bang * long, power * own[i].power, character.grit, rng))
   }
   const sung = sing(raw, character)
   return { rpm, buffer: toBuffer([level(seamless(sung, SEAM), 0.5)], RATE) }
@@ -127,8 +126,8 @@ export interface EngineSet extends Record<EngineKind, EngineLoop> {
 
 export function bakeEngines(): EngineSet {
   return {
-    player: [2600, 5600, 9400].map((rpm, i) => bakeLoop(FOUR, rpm, 11 + i)),
-    four: bakeLoop(FOUR, 7000, 31),
+    player: [2100, 4500, 7500].map((rpm, i) => bakeLoop(FOUR, rpm, 11 + i)),
+    four: bakeLoop(FOUR, 5600, 31),
     twin: bakeLoop(TWIN, 4200, 41),
     eight: bakeLoop(EIGHT, 3600, 51),
     diesel: bakeLoop(DIESEL, 1500, 61),

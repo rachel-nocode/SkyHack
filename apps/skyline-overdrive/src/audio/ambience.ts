@@ -36,7 +36,7 @@ export class Ambience {
     this.rain = this.bed('white', 'bandpass', 5200, 0.35)
     this.drops = this.bed('crackle', 'highpass', 1500, 0.6)
     this.jet = this.bed('pink', 'lowpass', 900, 1.1)
-    this.jetTone = this.bed('white', 'bandpass', 2300, 9)
+    this.jetTone = this.bed('white', 'bandpass', 1300, 1.6)
   }
 
   update({ speed, airborne, storm, boost, volume }: Air, dt: number): void {
@@ -50,7 +50,7 @@ export class Ambience {
     this.set(this.rain, volume * storm * 0.13, 4600 + rush * 1500)
     this.set(this.drops, volume * storm * 0.85, 1500)
     this.set(this.jet, volume * boost * 0.85, 700 + boost * 900)
-    this.set(this.jetTone, volume * boost * 0.2, 2100 + rush * 700)
+    this.set(this.jetTone, volume * boost * 0.14, 1100 + rush * 500)
   }
 
   private bed(color: NoiseColor, type: BiquadFilterType, frequency: number, q: number): Bed {

@@ -37,17 +37,18 @@ Two things made that possible:
 
 The robot also showed where it was dull. In the first area, an everyday rider spent 27 seconds alone, most of them right before the gate. So now a last wave of four turns up there.
 
-## Three notes, one evening
+## Four notes, one evening
 
-On December 30, Rachel played the live game and sent three short messages. This is what became of them.
+On December 30, Rachel played the live game and sent four short messages. This is what became of them.
 
 | The note | What it took |
 |---|---|
 | "The last wave needs to be slightly harder" | "Slightly" is a number. Robot riders of four skills took on the boss, 250 rides each. More helpers for him made it *easier*, because every knockout charges the heart. So his truck learned to roll two barrels at once. An everyday rider now wins 72 first tries in 100 instead of 79, and 99 second tries |
 | "There was a slight glitch in between the waves starting" | Claude filmed every start of a wave, picture by picture, at phone and computer size. A new wave could begin in the middle of a knockout scene, so now it waits for the scene to end, and a test makes sure it does. The other faults only showed on phones, most of all with Safari's address bar on screen: the boss's name stood there twice, and words landed on top of his health bar and of your own armour. A script then measured 16 screen sizes, from a small phone to a computer, until no words touched each other |
 | "It would be cool if you didn't have to start the levels and they just progressed into each other" | A gate slams, a cloud rolls over, and the next road is there two and a half seconds later. The game swaps the roads while nobody can see it. The song changes on the beat, and the storm is in the sky before you reach it |
+| "Some of the sound effects are a little silly. Can we make them more serious?" | Claude can't listen, so it measured. About 25 of the 80 sounds were clean notes, chimes and slides, the stuff of toys. A small slide whistle played after every knockout. Now they are steel, latches, tyres, gas and air, and hardly a clean note is left. Phones were half of the problem: their speakers can't play a deep thud, so only the chimes came through. Every sound now has weight where a phone can play it. The engine changed too, because nearly half of it was one long whine. A test keeps that from coming back |
 
-Rachel's MacBook was not connected that evening, so these three were made in Claude's own workspace and not in WebStorm.
+Rachel's MacBook was not connected that evening, so all four were made in Claude's own workspace and not in WebStorm.
 
 ## Six bugs worth telling
 

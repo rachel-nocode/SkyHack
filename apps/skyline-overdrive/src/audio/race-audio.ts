@@ -107,7 +107,7 @@ export class RaceAudio {
         this.play('knockout', { ...this.from(race, event.rider), gain: 1, space: 0.25 })
         if (isHeavy(race.rider(event.rider).body)) this.play('explosion', { ...this.from(race, event.rider), gain: 1, rate: 0.86, delay: 0.05, space: 0.3 })
         if (race.phase === 'racing' && !race.overdrive.on) this.play('slowdown', { gain: 0.8 })
-        if (event.cause === 'traffic') this.play('horn', { gain: 0.8, delay: 0.12, rate: 0.94 })
+        if (event.cause === 'traffic') this.play('skid', { ...this.from(race, event.rider), gain: 0.8, delay: 0.1, space: 0.2 })
         mixer.duck(0.75, 0.45)
         break
       case 'wreck':
@@ -123,10 +123,11 @@ export class RaceAudio {
         break
       case 'bump':
         this.spaced('bump', 0.15, { pan: -event.side * 0.4, rate: vary(0.08) })
-        if (Math.random() < 0.6) this.spaced('horn', 0.8, { pan: -event.side * 0.5, gain: 0.7, delay: 0.1, rate: vary(0.12) })
+        this.honk(-event.side * 0.5, 0.35)
         break
       case 'nearMiss':
-        this.spaced('horn', 0.7, { pan: Math.random() < 0.5 ? -0.5 : 0.5, gain: 0.55, rate: vary(0.12) })
+        this.spaced('nearMiss', 0.15, { rate: vary(0.1), space: 0.08 })
+        this.honk(Math.random() < 0.5 ? -0.5 : 0.5, 0.2)
         break
       case 'leap':
         this.play('leap')
@@ -212,7 +213,7 @@ export class RaceAudio {
         if (race.time > 2) this.play(event.gained ? 'placeUp' : 'placeDown', { gain: 0.8 })
         break
       case 'ghost':
-        this.play(event.ahead ? 'placeUp' : 'placeDown', { gain: 0.9, rate: 1.5, space: 0.35 })
+        this.play(event.ahead ? 'placeUp' : 'placeDown', { gain: 0.9, rate: 1.2, space: 0.35 })
         break
       case 'finish':
         if (race.goal.lost) {
@@ -264,6 +265,11 @@ export class RaceAudio {
     this.play(name, { ...this.from(race, other), gain: 1, rate: vary(0.07), space: heavy || counter ? 0.12 : 0.04 })
     if (victim === PLAYER_ID) this.play('hitKick', { gain: 0.6, rate: 0.7 })
     if (heavy || counter) this.mixer.duck(0.5, 0.14)
+  }
+
+  /** Only every now and then. A horn after every close call turns the road into a comedy. */
+  private honk(pan: number, delay: number): void {
+    if (Math.random() < 0.35) this.spaced('horn', 7, { pan, delay, gain: 0.8, rate: vary(0.1) })
   }
 
   private land(id: number, force: number, race: Race): void {
