@@ -64,3 +64,25 @@ export function toBuffer(channels: Float32Array<ArrayBuffer>[], rate: number): A
   channels.forEach((data, i) => buffer.copyToChannel(data, i))
   return buffer
 }
+
+/**
+ * How a big open space answers back: a wash of echoes that gets darker as it fades.
+ * Unlike a recording, echoes only work at the exact rate the device plays at, and devices differ.
+ */
+export function bakeSpace(rate: number, seconds: number, brightness: number, ears: 1 | 2 = 2): AudioBuffer {
+  const length = Math.round(seconds * rate)
+  const channels = [1, 2].slice(0, ears).map((seed) => {
+    const rng = new Rng(seed * 977)
+    const data = new Float32Array(length)
+    let soft = 0
+    for (let i = 0; i < length; i += 1) {
+      const t = i / length
+      const open = brightness * (1 - t) ** 2 + 0.04
+      soft += (rng.range(-1, 1) - soft) * open
+      const early = Math.min(1, i / (rate * 0.02))
+      data[i] = soft * (1 - t) ** 3.2 * early
+    }
+    return data
+  })
+  return toBuffer(channels, rate)
+}

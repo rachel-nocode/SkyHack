@@ -1,4 +1,4 @@
-import type { MoodStop } from '../atmosphere'
+import type { MoodId, MoodStop } from '../atmosphere'
 import type { HallId } from '../halls'
 import type { AirshipRoute } from './airships'
 import type { BridgeStyle } from './bridges'
@@ -36,6 +36,8 @@ export interface HallLight {
  */
 export interface Scenery {
   moods: readonly MoodStop[]
+  /** The weather behind the gate at the end, if there is another road there. */
+  next?: MoodId
   lights: RoadLights
   hall?: HallLight
   /** A hall that brings its own light, for a road that leads into one of those. */

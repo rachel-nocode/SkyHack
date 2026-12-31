@@ -8,7 +8,7 @@ Motorcycle combat on a highway above the clouds. You carry a heart in a glowing 
 
 There are two ways to play:
 
-- **Ride** is the story, in five areas. Each has its own place, its own enemies and a gate that slams shut behind you. The whole way takes about seven minutes.
+- **Ride** is the story, in five areas. Each has its own place, its own enemies and a gate that slams shut behind you. Then a cloud rolls over, and you are on the next road. The whole way takes about seven minutes, and one tap.
 - **Quick race** is eight riders and one road, over in about 80 seconds. The best rider of the day rides along, made of light. Afterwards you get a code to scan, and a friend can race you on their own phone.
 
 Made for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 3: Event Mini Game. It runs in a web browser, on computers and phones, with nothing to install.
@@ -41,7 +41,7 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 - **Strike while they wind up.** That is a counter, and it does double damage.
 - **Fill the ring, then let go.** Fighting with style fills it. When the flame lights up, press Q. For four bars of music the world slows down and you don't, every hit is huge, and cars fly out of your way.
 - **Let cars hurt themselves.** When a car's lights flash, brake or boost. It swings past you, into the barrier or into one of its own.
-- **Send barrels back.** Swing at them as they roll towards you.
+- **Send barrels back.** Swing at them as they roll towards you. One swing is enough for two.
 - **Grab better weapons.** Ride through the sledges and chains on the road.
 
 If the battery runs out, only that area starts again, and a little kinder each time.
@@ -79,7 +79,7 @@ React draws the menus. Three.js draws the world. Everything else is written for 
 | `src/audio` | The sound: engines, impacts and music, all made from scratch in the browser |
 | `src/play` | One arcade machine: controls, sessions, the story, scores, rides that fit into a link, the crowd screen's connection |
 | `src/ui` | Menus, the race display, touch controls, the poster |
-| `art` | Python scripts that sculpt every bike, vehicle and person with Blender, work out the light in the hospital, and paint the skies |
+| `art` | Python scripts that sculpt every bike, vehicle and person with Blender, work out the light in the hospital, and paint the skies and the mist |
 | `dev` | Pages for looking at any spot on the road, hearing any sound, and checking for glitches on phones. Never part of the built game |
 
 Every bike, truck, rider, building, sound and song is original. No stock models, pictures or samples.
@@ -123,6 +123,7 @@ python halls.py hospital look 24 0:1.7:-55:0:3:-86:22    # take a picture of the
 python halls.py hospital bake 96                         # work out its light, in about ten minutes
 python sky.py golden --draft     # paint a quick small sky
 python sky.py golden             # paint it at full size, in a few minutes
+python mist.py                   # paint a tuft of the cloud between two areas
 ```
 
 The sky painter follows sunlight through every cloud, one dot at a time. In the hospital, Blender follows it from the window over the floor to the ceiling. That is far too slow for a phone, so the game loads the finished pictures and lights them with its own colours.

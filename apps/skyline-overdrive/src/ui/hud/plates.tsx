@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type RefObject } from 'react'
 import type { Game } from '../../play/game'
 import type { RoadSpot } from '../../render/ribbon'
 import { isHeavy } from '../../sim/bodies'
@@ -7,6 +7,7 @@ import { isWindingUp } from '../../sim/rider'
 import type { Rival } from '../../sim/rival'
 import { fill, useFrame, write } from '../hooks'
 import { GhostTag } from './ghost-tag'
+import { isFree, patchesOf } from './patch'
 
 /** How many names can be up at once. */
 const SLOTS = 7
@@ -29,14 +30,14 @@ interface Slot {
 const newSlots = (): Slot[] => Array.from({ length: SLOTS }, () => ({ owner: 0, plate: null, name: null, ring: null }))
 const NUMBERS = Array.from({ length: SLOTS }, (_, i) => i)
 
-/** Names and health floating over rivals, and the ring that closes in when one is about to swing. */
-export function Plates({ game }: { game: Game }) {
+/** Names and health floating over rivals, and the ring that closes in when one is about to swing. `words` holds the headlines. */
+export function Plates({ game, words }: { game: Game; words: RefObject<HTMLElement | null> }) {
   const slots = useRef(newSlots())
   const showing = useRef(new Set<number>())
   useFrame(game, () => {
     const { race, show } = game
     const { innerWidth: width, innerHeight: height } = window
-    const taken: Array<{ x: number; y: number; half: number; tall: number }> = []
+    const taken = patchesOf(words.current)
     const turn = ({ id, s }: Rival) => Math.abs(s - race.player.s) - (showing.current.has(id) ? STAYS : 0)
     // A rig has a bar of its own at the top of the screen.
     const near = race.rivals
@@ -45,7 +46,7 @@ export function Plates({ game }: { game: Game }) {
       .slice(0, SLOTS)
     hand(slots.current, near)
     const seen = (spot: RoadSpot, lift: number) => show.locate({ ...spot, h: spot.h + lift })
-    // The closest rival goes first. Anyone whose name would land on top of a closer one waits for a gap.
+    // A headline goes first, then the closest rival. Anyone whose name would land on top of those waits for a gap.
     for (const rival of near) {
       const slot = slots.current.find(({ owner }) => owner === rival.id)
       const spot = show.actor(rival.id)?.spot
@@ -59,10 +60,10 @@ export function Plates({ game }: { game: Game }) {
         const [x, y] = [at.x * width, at.y * height]
         const size = clamp(1.06 - away / 130, 0.55, 1)
         const room = profile.style === 'leader' ? LEADER_ROOM : ROOM
-        const [half, tall] = [room.half * size, room.tall * size]
-        if (!taken.some((other) => Math.abs(other.x - x) < other.half + half && Math.abs(other.y - y) < Math.max(other.tall, tall))) {
+        const patch = { x, y, half: room.half * size, tall: room.tall * size }
+        if (isFree(patch, taken)) {
           showing.current.add(rival.id)
-          taken.push({ x, y, half, tall })
+          taken.push(patch)
         }
         plate.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${size.toFixed(3)})`
         plate.style.setProperty('--tone', profile.colors[1])
@@ -80,7 +81,7 @@ export function Plates({ game }: { game: Game }) {
   })
   return (
     <div className="plates" aria-hidden="true">
-      <GhostTag game={game} />
+      <GhostTag game={game} words={words} />
       {NUMBERS.map((i) => (
         <div key={i} className="plate" ref={(element) => { slots.current[i].plate = element }}>
           <span ref={(element) => { slots.current[i].name = element }} />

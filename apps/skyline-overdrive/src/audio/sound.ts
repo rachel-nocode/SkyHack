@@ -69,8 +69,9 @@ export class Sound {
     this.audio?.music.holdOn()
   }
 
-  reset(): void {
-    this.audio?.reset()
+  /** Makes room for a new race. */
+  reset(race: Race): void {
+    this.audio?.reset(race)
   }
 
   play(name: SoundName, gain = 1): void {

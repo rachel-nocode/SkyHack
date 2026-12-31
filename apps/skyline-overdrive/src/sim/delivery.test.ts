@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AREAS, deliveryThrough } from './areas'
+import { areaAfter, AREAS, deliveryThrough } from './areas'
 import { CHARGE_LOW, throb, type Area, type Delivery } from './delivery'
 import type { RaceEvent, RaceEventType } from './events'
 import { Race } from './race'
@@ -58,6 +58,35 @@ describe('waves', () => {
     race.player.s = second.at - 80
     expect(waves(hold(race, {}, 0.5))).toEqual([])
     expect(waves(hold(race, {}, 2))).toEqual([2])
+  })
+
+  it('wait for the end of a takedown', () => {
+    const { race } = enter()
+    const [, second] = GOLDEN.waves
+    hold(race, {}, 5)
+    const [last, ...others] = race.rivals
+    for (const rival of others) race.hurtRival(rival, Infinity, 'strike', 1)
+    race.takedown = null
+    race.hurtRival(last, Infinity, 'strike', 1)
+    race.player.s = second.from + 10
+    let watched = 0
+    let came: number[] = []
+    while (race.takedown) {
+      expect(came).toEqual([])
+      came = waves(hold(race, {}, FRAME / 2))
+      watched += FRAME
+    }
+    expect(watched).toBeGreaterThan(0.5)
+    expect([...came, ...waves(hold(race, {}, 1))]).toEqual([2])
+  })
+
+  it('leave the player a moment to breathe', () => {
+    const { race } = enter()
+    hold(race, {}, 5)
+    beatEveryone(race)
+    race.player.s = GOLDEN.waves[1].from + 10
+    expect(waves(hold(race, {}, 0.6))).toEqual([])
+    expect(waves(hold(race, {}, 0.6))).toEqual([2])
   })
 
   it('are only beaten when the ones who come late are down too', () => {
@@ -177,6 +206,73 @@ describe('the gate', () => {
     const { runaway } = getThrough()
     expect(runaway.state).toBe('ride')
     expect(runaway.mode).toBe('escape')
+  })
+
+  it('pays for a full battery, a clean ride and a gang that is all gone', () => {
+    const bonuses = (happened: (race: Race) => void) => {
+      const { race, goal } = enter()
+      happened(race)
+      goal.charge = 0.5
+      race.player.s = race.track.course.length - 0.1
+      return hold(race, {}, 0.2).flatMap((event) => (event.type === 'gateBonus' ? [[event.bonus, event.score]] : []))
+    }
+    const [half, ...rest] = bonuses((race) => { race.knockouts = deliveryOf(race).size })
+    expect(half[0]).toBe('charge')
+    expect(half[1]).toBeGreaterThan(2450)
+    expect(half[1]).toBeLessThanOrEqual(2500)
+    expect(rest).toEqual([['clean', 4000], ['everyone', 4000]])
+    expect(bonuses((race) => race.emit({ type: 'wreck', cause: 'traffic', side: 1 }))).toHaveLength(1)
+  })
+})
+
+describe('the road behind a gate', () => {
+  /** A few seconds behind the end of an area, with these buttons held down. */
+  function behind(area: Area, input: Parameters<typeof hold>[1]) {
+    const { race } = enter(area)
+    beatEveryone(race)
+    race.nitro = 1
+    Object.assign(race.player, { s: area.course.length - 1, x: 0 })
+    hold(race, input, 1.2)
+    return race
+  }
+
+  it.each(AREAS.slice(0, -1))('$name: goes on, and so does the player', (area) => {
+    const idle = behind(area, {})
+    const busy = behind(area, { steer: 1, nitro: true })
+    expect(idle.phase).toBe('finished')
+    expect(idle.riding).toBe(true)
+    expect(idle.player.v).toBeGreaterThan(45)
+    expect(busy.player.x).toBeGreaterThan(idle.player.x + 3)
+    expect(busy.player.v).toBeGreaterThan(idle.player.v + 5)
+  })
+
+  it('is out of the player’s hands at the last stop, where the bike rolls up to the doors', () => {
+    const race = behind(LAST_STOP, { steer: 1, nitro: true })
+    expect(race.riding).toBe(false)
+    expect(race.boosting).toBe(false)
+    expect(Math.abs(race.player.x)).toBeLessThan(0.5)
+  })
+
+  it('leads from every area to the next one, and no further than the hospital', () => {
+    const way = [GOLDEN]
+    for (let next = areaAfter(GOLDEN); next; next = areaAfter(next)) way.push(next)
+    expect(way).toEqual(AREAS)
+  })
+
+  it('is where riders arrive with everything they had, and never with less nitro than anyone else', () => {
+    const { race: before } = enter()
+    Object.assign(before.player, { weapon: 'chain', uses: 3, x: -4, v: 66 })
+    before.overdrive.meter = 0.6
+    const arrive = (nitro: number) => {
+      before.nitro = nitro
+      return new Race(8, deliveryThrough(AREAS[1], 0, before.kit))
+    }
+    const usual = new Race(8, deliveryThrough(AREAS[1])).nitro
+    const [full, empty] = [arrive(1), arrive(0)]
+    expect(full.kit).toEqual({ weapon: 'chain', uses: 3, x: -4, v: 66, meter: 0.6, nitro: 1 })
+    expect(empty.nitro).toBe(usual)
+    expect(full.flyingStart).toBe(true)
+    expect(full.phase).toBe('racing')
   })
 })
 

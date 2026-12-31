@@ -5,7 +5,7 @@ import type { KnockoutCause, Phase, PickupKind, RaceEvent } from './events'
 import type { Goal } from './goal'
 import { Hazards } from './hazards'
 import { clamp, clamp01, sideOf } from './math'
-import { KICK, WEAPONS, type Move } from './moves'
+import { KICK, WEAPONS, type Move, type WeaponId } from './moves'
 import type { Outing } from './outing'
 import { Overdrive, OVERDRIVE_BLAST, OVERDRIVE_POINTS, supercharged } from './overdrive'
 import { QUICK_RACE, type QuickRace } from './quick-race'
@@ -45,10 +45,24 @@ export interface Pickup {
 
 export type AnyGoal = QuickRace | Delivery | Outing
 
+/** What riders keep when one road leads straight on to the next. */
+export interface Kit {
+  weapon: WeaponId
+  uses: number
+  nitro: number
+  /** How full the overdrive meter is, from 0 to 1. */
+  meter: number
+  /** Where across the road they ride, and how fast. */
+  x: number
+  v: number
+}
+
 /** A road, and something to do on it. */
 export interface Ride {
   course: Course
   goal: () => AnyGoal
+  /** For riders who come straight from the road before. */
+  kit?: Kit
 }
 
 /** What gets counted on any ride. */
@@ -102,6 +116,11 @@ const TAKEDOWN = {
 } as const
 /** How long the player stays safe once the camera is back on the road. */
 const TAKEDOWN_GRACE = 0.7
+/** Slow motion at the finish: long enough to celebrate, or only for the blink of an eye when the road goes on. */
+const FINISH = {
+  over: { scale: 0.3, hold: 0.7, recover: 0.8 },
+  ridesOn: { scale: 0.35, hold: 0.3, recover: 0.5 },
+} as const
 /** Metres a second backwards for whoever runs into a closing gate. */
 const GATE_BOUNCE = 7
 /** With less open road than this, the bike changes lane by itself during a takedown. */
@@ -131,6 +150,8 @@ export interface Takedown {
 export class Race {
   readonly track: Track
   readonly goal: AnyGoal
+  /** True when the player comes straight from the road before, with everything they had there. */
+  readonly flyingStart: boolean
   readonly player: Rider = createRider(PLAYER_ID, PLAYER_HEALTH, 'pipe')
   /** Everyone who has turned up so far, in order of their ids. */
   readonly rivals: Rival[] = []
@@ -166,13 +187,34 @@ export class Race {
   private facing: Side = 1
   private wasEmpty = false
 
-  constructor(seed: number, { course, goal }: Ride = QUICK_RACE) {
+  constructor(seed: number, { course, goal, kit }: Ride = QUICK_RACE) {
     this.rng = new Rng(seed)
     this.track = trackFor(course)
     this.traffic = new Traffic(this.track, new Rng(seed ^ 0x9e3779b9))
     this.pickups = course.pickups.map(([kind, s, x], id) => ({ id, kind, s, x, taken: false }))
+    this.flyingStart = kit !== undefined
     this.goal = goal()
     this.goal.setUp(this)
+    if (kit) this.unpack(kit)
+  }
+
+  /** What the player takes along to the next road. */
+  get kit(): Kit {
+    const { player: { weapon, uses, x, v }, nitro, overdrive: { meter } } = this
+    return { weapon, uses, nitro, meter, x, v }
+  }
+
+  /** True while the player has the controls. That is behind the last gate too, if the road goes on there. */
+  get riding(): boolean {
+    const { ridesOn }: Goal = this.goal
+    return this.phase === 'racing' || (this.phase === 'finished' && ridesOn === true)
+  }
+
+  /** Nobody starts with less nitro than they would have without a kit. */
+  private unpack({ nitro, meter, ...rider }: Kit): void {
+    Object.assign(this.player, rider)
+    this.nitro = Math.max(this.nitro, nitro)
+    this.overdrive.meter = meter
   }
 
   /** Puts someone new on the road. They keep the same id, and place in `rivals`, for the whole ride. */
@@ -227,11 +269,12 @@ export class Race {
   finish(): RideStats {
     const { player, score } = this
     this.phase = 'finished'
-    this.boosting = false
+    this.boosting &&= this.riding
     this.takedown = null
     if (this.overdrive.stop()) this.endOverdrive()
     if (player.state === 'down') Object.assign(player, { state: 'ride', health: PLAYER_HEALTH })
-    this.slow.start(0.3, 0.7, 0.8)
+    const { scale, hold, recover } = FINISH[this.riding ? 'ridesOn' : 'over']
+    this.slow.start(scale, hold, recover)
     this.emit({ type: 'finish' })
     return {
       score: Math.round(score.total),
@@ -370,11 +413,11 @@ export class Race {
 
   private playerDrive(): Drive {
     const { player, input } = this
-    if (this.phase === 'finished') return { ...this.rollOut(), drift: clamp(-player.x, -3, 3), driftRate: 3 }
-    const { goal }: { goal: Goal } = this
+    if (!this.riding) return { ...this.rollOut(), drift: clamp(-player.x, -3, 3), driftRate: 3 }
+    const { cruise = CRUISE }: Goal = this.goal
     const focus = this.nearestRival(7, 5)
     const { on, quick } = this.overdrive
-    let speed = (goal.cruise ?? CRUISE) + this.draft * 6
+    let speed = cruise + this.draft * 6
     let speedRate = 1.7
     if (on && !focus) {
       speed = this.dashSpeed()
@@ -426,7 +469,7 @@ export class Race {
 
   private updateNitro(dt: number): void {
     const { player, input } = this
-    const wants = input.nitro && !input.brake && player.state === 'ride' && this.phase === 'racing'
+    const wants = input.nitro && !input.brake && player.state === 'ride' && this.riding
     const was = this.boosting
     this.boosting = wants && this.nitro > (was ? 0 : 0.06)
     if (this.boosting) {
@@ -590,8 +633,8 @@ export class Race {
     this.emit({ type: 'mineDropped', rider: rival.id })
   }
 
-  rollBarrel(rival: Rival): void {
-    this.hazards.rollBarrel(rival, this.player.x)
+  rollBarrels(rival: Rival, count: 1 | 2): void {
+    this.hazards.rollBarrels(rival, this.player.x, count)
     this.emit({ type: 'barrelRolled', rider: rival.id })
   }
 

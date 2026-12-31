@@ -20,13 +20,13 @@ export class Radio {
   private wait = 0
   private left = 0
 
-  /** Tunes in for a new ride. Without a chapter there is nobody on the air. */
-  tune(chapter: Chapter | null): void {
+  /** Tunes in for a new ride, with somebody already talking or not. Without a chapter there is nobody on the air. */
+  tune(chapter: Chapter | null, opening: Line | null = null): void {
     this.chapter = chapter
     this.said.clear()
     this.queue = []
     this.wait = 0
-    this.say(null)
+    this.say(opening)
   }
 
   hear(event: RaceEvent, race: Race): void {

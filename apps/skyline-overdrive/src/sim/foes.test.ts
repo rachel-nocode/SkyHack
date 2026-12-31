@@ -81,7 +81,7 @@ describe('the barrel truck', () => {
     const scene = meet(HAULER)
     const { race, rivals: [truck] } = scene
     Object.assign(truck, { s: race.player.s + metres, x: 0 })
-    race.rollBarrel(truck)
+    race.rollBarrels(truck, 1)
     return { ...scene, truck, barrel: race.hazards.barrels[0] }
   }
 
@@ -139,6 +139,24 @@ describe('the boss’s truck', () => {
     const last = burst()
     expect(find(last, 'tankBurst')).toMatchObject({ left: 0 })
     expect(find(last, 'knockout')).toMatchObject({ rider: rig.id })
+  })
+
+  it('rolls two barrels side by side once it is angry, and one swing sends both of them back', () => {
+    const { race, rivals: [rig] } = meet(TOLLKEEPER)
+    const { barrels } = race.hazards
+    /** Rolls the next lot, from just far enough ahead. */
+    const roll = () => {
+      barrels.length = 0
+      Object.assign(rig, { s: race.player.s + 24, x: 0, v: race.player.v, mineTimer: 0, state: 'ride' })
+      hold(race, {}, FRAME / 2)
+      return barrels.length
+    }
+    expect(roll()).toBe(1)
+    race.hurtRival(rig, Infinity, 'strike', 1)
+    race.hurtRival(rig, Infinity, 'strike', 1)
+    expect(roll()).toBe(2)
+    while (barrels[0].s - race.player.s > 5) hold(race, {}, FRAME / 2)
+    expect(tap(race, 'strike', 0.4).filter(({ type }) => type === 'batted')).toHaveLength(2)
   })
 
   it('calls for backup once, when two tanks are left', () => {

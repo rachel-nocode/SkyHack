@@ -1,4 +1,4 @@
-import { noise, type NoiseColor } from './noise'
+import { bakeSpace, noise, type NoiseColor } from './noise'
 import { Rng } from '../sim/rng'
 
 /** How loud a sound is over time: up to `gain`, held, then dying away. Seconds. */
@@ -46,10 +46,8 @@ export interface ModesSpec {
   gain: number
 }
 
-/** How struck things ring. A bar rings in these proportions, and a sheet of metal in these. */
-export const BAR = [1, 2.756, 5.404, 8.933, 13.34] as const
+/** How a big sheet of metal rings when it is struck. */
 export const SHEET = [1, 1.52, 2.24, 2.89, 3.76, 4.81] as const
-export const GLASS = [1, 1.83, 2.71, 3.91] as const
 
 const SILENT = 0.0001
 
@@ -68,9 +66,16 @@ export class Kit {
   /** The same kit, but everything it makes goes through these nodes first. */
   through(...chain: AudioNode[]): Kit {
     chain.reduce((from, to) => from.connect(to)).connect(this.out)
-    const inner = new Kit(this.ctx, chain[0], 1)
-    Object.assign(inner, { rng: this.rng })
-    return inner
+    return this.into(chain[0])
+  }
+
+  /** The same kit out on the road, where everything it makes also comes back off walls and rails. */
+  room(seconds: number, amount: number): Kit {
+    const inside = this.gain(1)
+    const walls = new ConvolverNode(this.ctx, { buffer: bakeSpace(this.ctx.sampleRate, seconds, 0.4, 1) })
+    inside.connect(this.out)
+    inside.connect(walls).connect(this.gain(amount)).connect(this.out)
+    return this.into(inside)
   }
 
   filter(type: BiquadFilterType, frequency: number, q = 0.7, gain = 0): BiquadFilterNode {
@@ -117,6 +122,12 @@ export class Kit {
       if (from > this.ctx.sampleRate * 0.42) return
       this.tone({ at, from, attack: 0.001, decay: ring / (1 + i * 0.7), gain: (gain * this.rng.range(0.7, 1)) / (1 + i * 0.55) })
     })
+  }
+
+  private into(out: AudioNode): Kit {
+    const inner = new Kit(this.ctx, out, 1)
+    Object.assign(inner, { rng: this.rng })
+    return inner
   }
 
   private shape({ at = 0, attack = 0.002, hold = 0, decay, gain }: Shape, sweep?: Sweep) {

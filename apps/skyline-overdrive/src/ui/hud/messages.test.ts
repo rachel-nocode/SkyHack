@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ARRIVED } from '../../play/story'
 import { AREAS, deliveryThrough } from '../../sim/areas'
 import type { RaceEvent } from '../../sim/events'
 import { quickRace } from '../../sim/quick-race'
@@ -47,14 +48,26 @@ describe('the words across the screen', () => {
     expect(headline({ type: 'waveCleared', number: GOLDEN.waves.length }, race)?.title).toBe('Road clear')
   })
 
-  it('end a lost ride with what went wrong, and a won one with what is behind you', () => {
+  const wonIn = (area = GOLDEN) => {
+    const race = inArea(area)
+    race.player.s = area.course.length
+    hold(race, {}, 0.2)
+    return race
+  }
+
+  it('end a lost ride with what went wrong', () => {
     const lost = inArea()
     hold(lost, {}, 90)
     expect(headline({ type: 'finish' }, lost)?.title).toBe('The battery is flat')
-    const won = inArea()
-    won.player.s = GOLDEN.course.length
-    hold(won, {}, 0.2)
-    expect(headline({ type: 'finish' }, won)).toMatchObject({ title: 'You made it', detail: 'The gate is shut behind you' })
+  })
+
+  it('stamp a won one when the gate comes down, and at the last stop say where you are', () => {
+    const won = wonIn()
+    expect(headline({ type: 'finish' }, won)).toBeNull()
+    expect(headline({ type: 'gateShut' }, won)).toMatchObject({ title: 'You made it', rank: won.goal.kind === 'delivery' && won.goal.stats?.rank })
+    const there = wonIn(LAST_STOP)
+    expect(headline({ type: 'finish' }, there)).toMatchObject({ title: 'You made it', detail: ARRIVED })
+    expect(headline({ type: 'gateShut' }, there)).toBeNull()
   })
 })
 
@@ -74,6 +87,10 @@ describe('the small rewards', () => {
     const rig = race.rivals.find(({ tanks }) => tanks.length > 0)
     expect(reward({ type: 'blocked', rider: 1, side: 1 }, race)?.title).toBe('Blocked. Kick to break it')
     expect(reward({ type: 'blocked', rider: rig?.id ?? 0, side: 1 }, race)?.title).toBe('Only the tanks break')
+  })
+
+  it('count up what there is at a gate', () => {
+    expect(reward({ type: 'gateBonus', bonus: 'charge', score: 2209 }, inArea())).toEqual({ title: 'Battery left', detail: '+2,209' })
   })
 
   it('call the ghost by its three letters', () => {

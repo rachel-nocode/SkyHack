@@ -84,6 +84,7 @@ void main() {
   // Below the horizon the cloud deck takes over. Reflections use this part.
   vec3 deck = mix(uCloudShade, uCloudLit, 0.6);
   c = mix(c, mix(deck, airAlong(dir), 0.35), smoothstep(0.0, -0.12, dir.y));
+  c = mix(c, airAlong(dir), uMist);
   c = mix(c, chill(c, SKY_AWAY), uDetail);
   // Alpha 0: the sky is too far away to streak.
   gl_FragColor = vec4(c, 0.0);

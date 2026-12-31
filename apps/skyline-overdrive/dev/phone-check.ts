@@ -33,10 +33,14 @@ interface Trip {
 
 /** With the champion's ghost along, the way anyone else rides it. */
 const RACE = quickRace(champion())
+/** Every area but the first is reached at full speed, out of the cloud behind the last gate. */
+const ARRIVING = { ...new Race(1).kit, v: 60 }
 const TRIPS: readonly Trip[] = [
   { name: 'Quick race, expert', seed: 44, skill: 0.95, ride: RACE },
   { name: 'Quick race, beginner', seed: 7, skill: 0.35, ride: RACE },
-  ...AREAS.map((area) => ({ name: area.name, seed: 7, skill: 0.85, ride: deliveryThrough(area), afterwards: area.arrival && 14 })),
+  ...AREAS.map((area, i) => ({
+    name: area.name, seed: 7, skill: 0.85, ride: deliveryThrough(area, 0, i > 0 ? ARRIVING : undefined), afterwards: area.arrival && 14,
+  })),
 ]
 const LAST_SCENE = TRIPS.length
 /** Metres to watch of the last scene. */

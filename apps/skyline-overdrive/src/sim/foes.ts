@@ -38,6 +38,6 @@ export const HAULER: Fighter = {
 }
 /** The gang's boss, in the truck he had built for tonight. */
 export const TOLLKEEPER: Fighter = {
-  name: 'The Tollkeeper', style: 'warlord', ride: 'rig', weapon: 'pipe', health: 600, weight: 1, guards: false,
-  tell: 1.15, rest: 2.4, damage: 34, bounty: 12000, colors: ['#5a1424', '#ffb02e', '#e9d6a8'],
+  name: 'The Tollkeeper', style: 'warlord', ride: 'rig', weapon: 'pipe', health: 660, weight: 1, guards: false,
+  tell: 0.95, rest: 1.8, damage: 34, bounty: 12000, colors: ['#5a1424', '#ffb02e', '#e9d6a8'],
 }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AREAS } from '../sim/areas'
 import type { DeliveryStats } from '../sim/delivery'
-import { afterLoss, afterWin, isLast, lossesIn, newJourney, reached, totalOf } from './journey'
+import { afterLoss, afterWin, isLast, lossesIn, newJourney, pointsBefore, reached, totalOf } from './journey'
 
 const LAST = AREAS.length - 1
 const ride = (score: number, over: Partial<DeliveryStats> = {}) =>
@@ -28,6 +28,11 @@ describe('a journey', () => {
     expect(lossesIn(journey, 1)).toBe(2)
     expect(lossesIn(journey, 0)).toBe(0)
     expect(afterWin(journey, 1, ride(100)).losses).toBe(0)
+  })
+
+  it('knows how many points came before an area', () => {
+    const journey = [100, 20, 3].reduce((way, score, area) => afterWin(way, area, ride(score)), newJourney())
+    expect([0, 1, 2, 3].map((area) => pointsBefore(journey, area))).toEqual([0, 100, 120, 123])
   })
 
   it('keeps the better of two rides through the same area', () => {

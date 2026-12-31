@@ -17,7 +17,7 @@ import type { Art } from './art'
 import { air, darkness } from './atmosphere'
 import { LAMP } from './bike-model'
 import { WREN_LOOK } from './cast'
-import { ChaseCamera, type Scene } from './chase-camera'
+import { ChaseCamera, type CameraMode, type Scene } from './chase-camera'
 import { Crew, type Scuff } from './crew'
 import { Debris } from './debris'
 import { Flames } from './flames'
@@ -25,6 +25,7 @@ import { Gates } from './gates'
 import { GhostLook } from './ghost-look'
 import { GlowRibbons } from './glow-ribbons'
 import { HeartBox } from './heart-box'
+import { mistAround } from './mist'
 import { OverdriveLook } from './overdrive-look'
 import { Particles } from './particles'
 import type { Passenger } from './passenger'
@@ -261,7 +262,7 @@ export class Show {
         this.slam(race.track.course.length)
         break
       case 'finish':
-        camera.switchTo(arrives(race.goal) ? 'arrive' : 'finish', false)
+        camera.switchTo(lastShot(race.goal), false)
         break
     }
   }
@@ -413,7 +414,7 @@ export class Show {
 
     this.moveCamera(race, dt)
     const { spot } = this.player
-    this.stage.world.update(roadPoint(spot.s + 7, 0, 0, this.focus), this.stage.camera.position, spot.s, raceDt)
+    this.stage.world.update(roadPoint(spot.s + 7, 0, 0, this.focus), this.stage.camera.position, spot.s, raceDt, mistAround(race))
     this.weather.update(spot.s, this.camera.travel, raceDt, this.ribbons)
     this.particles.update(raceDt, this.camera.travel)
     this.glow.end()
@@ -565,6 +566,9 @@ const POINT = new THREE.Vector3()
 
 /** True for a ride that was won, and ends somewhere worth looking at. */
 const arrives = ({ won, arrival }: Goal): boolean => won && arrival !== undefined
+
+/** What the camera does once the ride is over. As long as the player rides on, it stays right behind them. */
+const lastShot = (goal: Goal): CameraMode => (goal.ridesOn ? 'chase' : arrives(goal) ? 'arrive' : 'finish')
 
 function spotOf(rider: Rider, lift: number): RoadSpot {
   return { s: rider.s, x: rider.x, h: rider.h + lift }

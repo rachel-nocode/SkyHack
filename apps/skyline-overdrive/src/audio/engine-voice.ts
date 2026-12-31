@@ -4,12 +4,12 @@ import { glide, type Mixer } from './mixer'
 
 /** Metres a second where each gear runs out of revs. */
 const GEARS = [22, 36, 52, 68, 85, 106] as const
-const REDLINE = 11600
-const IDLE = 1900
+const REDLINE = 8800
+const IDLE = 1450
 
 /** Revs standing still, how many more for every metre a second, and how much louder than a bike. */
 const OTHERS: Record<EngineKind, { idle: number; climb: number; loud: number }> = {
-  four: { idle: 5200, climb: 52, loud: 1 },
+  four: { idle: 4100, climb: 40, loud: 1 },
   twin: { idle: 3100, climb: 24, loud: 1 },
   eight: { idle: 2100, climb: 36, loud: 1.5 },
   diesel: { idle: 1050, climb: 11, loud: 1.7 },
@@ -36,7 +36,7 @@ export class Gearbox {
 
   /** Twists the throttle in neutral, for showing off on the start line. */
   rev(amount: number, dt: number): void {
-    this.rpm = damp(this.rpm, IDLE + amount * 6400, amount > 0.2 ? 9 : 3.6, dt)
+    this.rpm = damp(this.rpm, IDLE + amount * 4900, amount > 0.2 ? 9 : 3.6, dt)
     this.load = damp(this.load, amount, 10, dt)
   }
 
@@ -95,7 +95,7 @@ export class PlayerEngine {
       glide(source.playbackRate, (rpm / made) * slowed, now, 0.018)
     })
     glide(this.tone.frequency, 520 + load * 5200 + (rpm / REDLINE) * 1900, now, 0.03)
-    glide(this.level.gain, volume * (0.42 + load * 0.58), now, 0.04)
+    glide(this.level.gain, volume * (0.48 + load * 0.64), now, 0.04)
   }
 }
 

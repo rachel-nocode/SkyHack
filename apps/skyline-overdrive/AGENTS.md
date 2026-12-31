@@ -27,6 +27,8 @@ After changing the picture or the sound, run `npm run dev` and open `/dev/phone-
 
 **Sound.** Devices play at different rates: test browsers at 44,100 samples a second, many phones and computers at 48,000. Echoes only work when they are made at `ctx.sampleRate`.
 
+Keep it serious. No bleeps, chimes or slide whistles: a clean note sounds like a toy. Build effects from the gestures in `src/audio/foley.ts`. A phone's speaker plays almost nothing below 380 Hz, so a blow needs a `whump` as well as a `thud`. `/dev/listen.html` turns any sound, or a whole ride, into a recording to measure.
+
 **Shaders.** Desktop graphics chips forgive these. iPhones draw black dots or bars.
 
 - Never raise a number that could be below zero to a power, or normalize a zero-length direction.

@@ -1,6 +1,6 @@
 import { clamp01, lerp } from '../sim/math'
-import { bakeSpace } from './bank'
 import { driveCurve } from './kit'
+import { bakeSpace } from './noise'
 
 export interface PlayOptions {
   gain?: number

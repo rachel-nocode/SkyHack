@@ -30,19 +30,18 @@ export const PITCH = 'Get this heart to the hospital before it stops.'
 
 /** One area of the story. */
 export interface Chapter {
-  /** The one sentence on the cover, while the road is being laid. */
+  /** The one sentence while the road is being laid: on the cover, or on the radio on the way through the mist. */
   cover: Line
   cues: Partial<Record<Cue, readonly Line[]>>
-  /** Where to go once the road is clear, and what is behind the rider when they get there. */
+  /** Where to go once the road is clear. */
   onwards: string
-  behind: string
-  /** Under the rank, once the gate is shut. */
-  won: string
   /** What Doc has to say to somebody who has to try again. */
   advice: string
 }
 
-const GATE = { onwards: 'Get to the gate', behind: 'The gate is shut behind you' }
+const ONWARDS = 'Get to the gate'
+/** Where the last road ends, and when. */
+export const ARRIVED = 'First Light hospital, 6:12 AM'
 
 /** Seconds it takes to notice a line and read it. */
 export const secondsToRead = ({ text }: Line): number => 1.3 + text.length * 0.05
@@ -56,8 +55,7 @@ export const STORY: Record<AreaId, Chapter> = {
       wave5: [{ who: 'toll', text: 'Nine is almost at the gate! Everybody, now!' }],
       cleared: [{ who: 'doc', text: 'That’s all of them. Get through the gate!' }],
     },
-    ...GATE,
-    won: 'They’ll have to go the long way round.',
+    onwards: ONWARDS,
     advice: 'Every rider you take down charges the heart.',
   },
   thunderhead: {
@@ -68,8 +66,7 @@ export const STORY: Record<AreaId, Chapter> = {
       wave4: [{ who: 'flare', text: 'You were always his favorite. Let’s see you burn.' }],
       cleared: [{ who: 'doc', text: 'The road is clear. Go, go!' }],
     },
-    ...GATE,
-    won: 'You jumped a broken bridge with a heart on the back.',
+    onwards: ONWARDS,
     advice: 'When a car’s lights flash, hit the brakes.',
   },
   rustworks: {
@@ -79,8 +76,7 @@ export const STORY: Record<AreaId, Chapter> = {
       wave4: [{ who: 'anvil', text: 'I built that bike, Nine. I know where it breaks.' }],
       cleared: [{ who: 'doc', text: 'You’re through! Keep going.' }],
     },
-    ...GATE,
-    won: 'You left the mill in worse shape than you found it.',
+    onwards: ONWARDS,
     advice: 'Those barrels roll both ways, so swing at them.',
   },
   neon: {
@@ -92,8 +88,7 @@ export const STORY: Record<AreaId, Chapter> = {
       furious: [{ who: 'vesper', text: 'You threw it all away for her?' }],
       cleared: [{ who: 'doc', text: 'One bridge left. They’re getting her ready.' }],
     },
-    ...GATE,
-    won: 'Vesper can keep your old place.',
+    onwards: ONWARDS,
     advice: 'When two cars lean in, brake and let them hit each other.',
   },
   dawn: {
@@ -104,8 +99,6 @@ export const STORY: Record<AreaId, Chapter> = {
       cleared: [{ who: 'wren', text: 'I see you! Come on!' }],
     },
     onwards: 'The hospital is just ahead',
-    behind: 'First Light hospital, 6:12 AM',
-    won: 'You made it.',
     advice: 'Go in, smash a tank, and get out again.',
   },
 }
