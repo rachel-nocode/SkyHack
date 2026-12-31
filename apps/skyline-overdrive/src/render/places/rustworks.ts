@@ -100,6 +100,7 @@ function furnish(site: Site): void {
 /** Area 3: the steel mill. Chimneys, pipes and fire, and a foundry the road runs straight through. */
 export const rustworks: Scenery = {
   moods: [{ s: 0, mood: 'forge' }],
+  next: 'neon',
   lights: {
     street: [0.62, 0.95, 1.1],
     bridge: [0.62, 0.95, 1.1],

@@ -7,6 +7,8 @@ export type KnockoutCause = 'strike' | 'kick' | 'barrier' | 'traffic' | 'mine' |
 export type PickupKind = 'hammer' | 'chain' | 'repair' | 'nitro' | 'cell'
 /** What put a charge in the box. */
 export type ChargeSource = 'knockout' | 'tank' | 'cell' | 'wave'
+/** What there are extra points for at a gate: the battery that is left, not a single wreck, and nobody who got away. */
+export type GateBonus = 'charge' | 'clean' | 'everyone'
 export type Phase = 'grid' | 'racing' | 'finished'
 
 /** Things that happened this step. Graphics, sound and the HUD all listen to this one list. */
@@ -53,6 +55,7 @@ export type RaceEvent =
   | { type: 'charge'; amount: number; from: ChargeSource }
   | { type: 'chargeLow' }
   | { type: 'beat' }
+  | { type: 'gateBonus'; bonus: GateBonus; score: number }
   | { type: 'gateShut' }
   | { type: 'finish' }
 

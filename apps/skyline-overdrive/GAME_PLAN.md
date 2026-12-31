@@ -15,7 +15,7 @@
 - **Ride** is the story, The Heart: five areas, about seven minutes from the first to the last.
 - **Quick race** is one road, eight riders and about 80 seconds, against the ghost of the best ride of the day. It is for a queue at an event.
 
-**One rule above all others: playing comes first.** One sentence on the start screen, one tap, and the bike is moving. The story is told on the road, in lines short enough to read at full speed.
+**One rule above all others: playing comes first.** One sentence on the start screen, one tap, and the bike is moving. From there to the hospital there is nothing else to press. The story is told on the road, in lines short enough to read at full speed.
 
 **Stack.** Browser (Three.js, React, TypeScript, Vite). Judges and booth staff open a link. No install, works on a phone, works offline once loaded.
 
@@ -29,6 +29,7 @@ You are Nine, the best rider of a gang called The Toll. Their boss, the Tollkeep
 2. Fight side by side: strike, kick, and hit them during their wind-up for a counter.
 3. Use the road: the barrier, the edge, the traffic, and each other.
 4. Every knockout charges the heart. Clear the road and get through the gate.
+5. The gate slams, a cloud rolls over you, and you come out on the next road. Your weapon, nitro, ring and points come along, and the heart is full again.
 
 **Win.** Reach the hospital with the heart still beating. **Lose.** The battery runs flat. That area starts again, a little kinder each time. The areas before it stay won.
 
@@ -71,7 +72,7 @@ You are Nine, the best rider of a gang called The Toll. Their boss, the Tollkeep
 | Razor | Blocks light swings | A kick, a counter or a heavy weapon |
 | Crusher (car) | Flashes its lights and swings across the road | Brake or boost, and it hits the wall or a friend |
 | Hauler (truck) | Rolls barrels off the back | Swing in time, and they roll back |
-| The Tollkeeper (rig) | Ploughs, rams, and gets angry at half his tanks | Go in, smash a tank, get out |
+| The Tollkeeper (rig) | Ploughs, rams, and rolls barrels. He gets angry at half his tanks, and then they come two at a time | Go in, smash a tank, get out. One good swing sends both barrels back |
 
 ## The quick race
 
@@ -146,6 +147,16 @@ Rachel's note after the first try: the intro must be way quicker, with far fewer
   - the first enemy is there within seconds, and each area opens with one sentence;
   - the ride starts before everything has loaded, and the rest arrives on the way.
 
+Rachel's notes after playing it on December 30: let the areas run into each other, make the last wave slightly harder, and look at the glitch when a wave starts.
+
+- **One long road.** ✓ *Done when*
+  - one tap at the start is enough to reach the hospital, and a lost area needs one more;
+  - the next road is there within three seconds of a gate, and the song changes on the beat;
+  - you can see the weather of the next area before you get to its gate;
+  - nobody can see one road being swapped for the other, on a phone or a computer.
+- **A harder last wave.** ✓ *Done when* the boss hits more often, robot riders of every skill win a little less often on their first try, and nearly all of them make it on their second.
+- **Waves that start cleanly.** ✓ *Done when* no wave turns up during a takedown, there is a moment to breathe before it, no name is on the screen twice, and no words run into each other on any phone, tablet or computer.
+
 ## The big three
 
 Rachel picked all three from a list on December 29. Each one is playable before the next one starts.
@@ -175,11 +186,11 @@ In the quick race, the best rider of the day rides along, made of light. After y
 
 ### 3. A new power at every gate
 
-When a gate slams shut behind you, three powers light up. Tap one, and you are already riding on.
+Not started. When a gate slams shut behind you, three powers light up. You no longer stop at a gate, so there is nothing to tap: ride through one of them, and it is yours.
 
 *Done when*
 
-- picking takes one tap, in place of the tap that was there before;
+- picking one takes no button and no stop;
 - you can feel each one in the very next fight, and it is explained in six words or fewer;
 - robot riders reach the hospital with any mix of them, and no single one makes the last area easy;
 - they stay with you when an area starts again, and they are gone when the story does.

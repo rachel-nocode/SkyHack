@@ -25,6 +25,8 @@ export interface Goal {
   readonly cruise?: number
   /** For a ride that ends somewhere worth looking at. */
   readonly arrival?: Arrival
+  /** True once the ride is over and the road is not. The player keeps the controls, and rides straight on. */
+  readonly ridesOn?: boolean
   /** Puts everyone in place before the ride starts. */
   setUp(race: Race): void
   /** The controls go to the player. */

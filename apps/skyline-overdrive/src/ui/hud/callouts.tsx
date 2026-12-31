@@ -3,6 +3,7 @@ import type { Game } from '../../play/game'
 import { ghostOf } from '../../sim/quick-race'
 import { clock } from '../format'
 import { useRaceEvent } from '../hooks'
+import { Stamp } from '../result-parts'
 import { headline, reward, type Message } from './messages'
 
 interface Shown extends Message {
@@ -50,10 +51,11 @@ export function Callouts({ game }: { game: Game }) {
   })
   return (
     <div className="callouts" role="status">
-      {messages.map(({ id, title, detail, tone = 'hot', caption }) => (
+      {messages.map(({ id, title, detail, tone = 'hot', caption, rank }) => (
         <p key={id} className={`callout ${tone}${caption ? ' caption' : ''}`}>
           <strong>{title}</strong>
           {detail && <span>{detail}</span>}
+          {rank && <Stamp rank={rank} />}
         </p>
       ))}
     </div>

@@ -16,6 +16,9 @@ import { Standing } from './standing'
 import { StoryPanel } from './story-panel'
 import { TouchControls } from './touch-controls'
 
+/** 'onwards' is the way from a gate to the next road: the ride goes on, but there is nobody to fight. */
+const phaseOf = ({ race, state }: Game) => (state.screen === 'passage' || (race.phase === 'finished' && race.riding) ? 'onwards' : race.phase)
+
 /** Everything on screen during a ride. */
 export function Hud({ game }: { game: Game }) {
   const { device, paused, area } = useGameState(game)
@@ -24,12 +27,13 @@ export function Hud({ game }: { game: Game }) {
   useFrame(game, () => {
     const { current } = root
     if (!current) return
-    if (current.dataset.phase !== game.race.phase) current.dataset.phase = game.race.phase
+    const phase = phaseOf(game)
+    if (current.dataset.phase !== phase) current.dataset.phase = phase
     current.toggleAttribute('data-watching', game.race.takedown !== null)
   })
   const story = area !== null
   return (
-    <div className={`hud hud-${device}${story ? ' hud-story' : ''}${paused ? ' away' : ''}`} data-phase={game.race.phase} ref={root}>
+    <div className={`hud hud-${device}${story ? ' hud-story' : ''}${paused ? ' away' : ''}`} data-phase={phaseOf(game)} ref={root}>
       <Plates game={game} />
       <EdgeWarning game={game} />
       <div className="hud-left">

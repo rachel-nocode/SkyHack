@@ -1,3 +1,4 @@
+import { areaAfter } from '../sim/areas'
 import { isHeavy, type RideId } from '../sim/bodies'
 import type { PickupKind, RaceEvent } from '../sim/events'
 import { clamp, clamp01, damp, lerp } from '../sim/math'
@@ -61,12 +62,13 @@ export class RaceAudio {
     this.mixer.play(this.bank[name], options)
   }
 
-  /** Clears whatever the last race left behind. */
-  reset(): void {
+  /** Clears whatever the last race left behind. An engine that never stopped keeps running. */
+  reset({ flyingStart }: Race): void {
     this.behind.clear()
+    this.bossMet = false
+    if (flyingStart) return
     this.gearbox.reset()
     this.lastSpeed = 0
-    this.bossMet = false
   }
 
   // --- Events -------------------------------------------------------------
@@ -79,8 +81,12 @@ export class RaceAudio {
         this.play('count', { rate: 1, space: 0.1 })
         break
       case 'go':
-        this.play('go', { space: 0.15 })
-        music.cut(race.track.stretchAt(race.player.s).id)
+        // Straight out of the mist, the band already knows what comes next.
+        if (race.flyingStart) this.play('rushBack')
+        else {
+          this.play('go', { space: 0.15 })
+          music.cut(race.track.stretchAt(race.player.s).id)
+        }
         break
       case 'stretch':
         if (race.time > 1) this.play('stretch', { gain: 0.8, space: 0.25 })
@@ -215,9 +221,16 @@ export class RaceAudio {
         } else {
           music.cut('finish')
           this.play('go', { rate: 1, space: 0.3 })
+          this.leadOn(race)
         }
         break
     }
+  }
+
+  /** Two bars to celebrate, and then the song of the next area. By that time the player is riding into it. */
+  private leadOn({ goal }: Race): void {
+    const next = goal.kind === 'delivery' ? areaAfter(goal.area) : undefined
+    if (next) this.music.cue(next.course.stretches[0].id)
   }
 
   /** The heart in the box. Easy to forget while the battery is full, and hard to ignore when it is not. */

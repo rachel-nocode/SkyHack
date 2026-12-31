@@ -115,6 +115,8 @@ export const air = {
   uNight: { value: 0 },
   uWet: { value: 0 },
   uVeil: { value: 0 },
+  /** 1 in the middle of a cloud, where the sky is as grey as everything else. */
+  uMist: { value: 0 },
   uFlash: { value: 0 },
   /** Which way the last bolt of lightning struck. */
   uStrike: { value: new THREE.Vector3(0, 0, -1) },
@@ -167,6 +169,7 @@ uniform float uStorm;
 uniform float uNight;
 uniform float uWet;
 uniform float uVeil;
+uniform float uMist;
 uniform float uFlash;
 uniform vec3 uStrike;
 uniform float uRush;

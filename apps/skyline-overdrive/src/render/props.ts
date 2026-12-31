@@ -136,7 +136,7 @@ void main() { gl_FragColor = vec4(uTone, pow(clamp(1.0 - vUp, 0.0, 1.0), 2.2) * 
 /** Seen well before they can be reached, so there is time to steer for them. */
 const SIGHT = 330
 const MINES = 8
-const BARRELS = 8
+const BARRELS = 14
 /** Half the height of a barrel that lies on its side. */
 const BARREL_RADIUS = 0.42
 

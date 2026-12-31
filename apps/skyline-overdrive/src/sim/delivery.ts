@@ -1,5 +1,5 @@
 import { isHeavy } from './bodies'
-import type { ChargeSource, RaceEvent } from './events'
+import type { ChargeSource, GateBonus, RaceEvent } from './events'
 import type { Arrival, Goal } from './goal'
 import { clamp01, lerp, sideOf } from './math'
 import type { Race, RideStats } from './race'
@@ -84,8 +84,10 @@ const PULSE = { full: 72, empty: 150 } as const
 const GATE_SECONDS = 0.5
 /** Anyone this far ahead at the gate has already gone. */
 const GONE = 12
+/** Real seconds between the end of one wave and the start of the next, so that nobody misses either of them. */
+const BREATHER = 0.9
 const RANKS: ReadonlyArray<readonly [least: number, rank: Rank]> = [[92, 'S+'], [80, 'S'], [62, 'A'], [42, 'B'], [0, 'C']]
-const POINTS_LEFT = { charge: 5000, clean: 4000, everyone: 4000 } as const
+const BONUS: Record<GateBonus, number> = { charge: 5000, clean: 4000, everyone: 4000 }
 
 /** How tight the heart is squeezed at this point of a beat, from 0 to 1: a hard thump, and a softer one right after it. */
 export function throb(pulse: number): number {
@@ -116,6 +118,8 @@ export class Delivery implements Goal {
   private readonly mercy: number
   private readonly due: { entrance: Entrance; wait: number }[] = []
   private cleared = 0
+  /** Real seconds until the next wave may come. */
+  private breather = 0
   private low = false
   private backupSent = false
 
@@ -128,6 +132,11 @@ export class Delivery implements Goal {
 
   get lost(): boolean {
     return this.stats !== null && !this.won
+  }
+
+  /** The last road ends at a door, and every other one leads on to the next. */
+  get ridesOn(): boolean {
+    return this.won && !this.arrival
   }
 
   /** The wave on the road now, or the first one before it arrives. */
@@ -162,7 +171,7 @@ export class Delivery implements Goal {
       this.end(race, false)
       return
     }
-    this.checkWave(race)
+    this.checkWave(race, dt)
     this.admit(race, dt)
     if (player.s >= track.course.length) this.end(race, true)
   }
@@ -221,15 +230,18 @@ export class Delivery implements Goal {
     race.emit({ type: 'charge', amount, from })
   }
 
-  private checkWave(race: Race): void {
+  private checkWave(race: Race, dt: number): void {
     const { waves } = this.area
     const clear = this.left(race).length === 0
+    this.breather -= dt / race.pace
     if (clear && this.wave > this.cleared) {
       this.cleared = this.wave
+      this.breather = BREATHER
       race.emit({ type: 'waveCleared', number: this.wave })
       this.recharge(race, WAVE_BONUS, 'wave')
     }
-    if (this.wave >= waves.length) return
+    // A takedown has the stage to itself. Whoever comes next has to wait for the end of it.
+    if (this.wave >= waves.length || race.takedown || this.breather > 0) return
     const next = waves[this.wave]
     const { s } = race.player
     if (s < next.from || (s < next.at && !clear)) return
@@ -263,17 +275,22 @@ export class Delivery implements Goal {
   }
 
   private end(race: Race, won: boolean): void {
-    const { score, knockouts } = race
-    const everyone = knockouts >= this.size
+    const { knockouts } = race
     this.won = won
     if (won) {
-      score.steady(this.charge * POINTS_LEFT.charge)
-      if (this.wrecks === 0) score.steady(POINTS_LEFT.clean)
-      if (everyone) score.steady(POINTS_LEFT.everyone)
+      this.reward(race, 'charge', this.charge)
+      if (this.wrecks === 0) this.reward(race, 'clean')
+      if (knockouts >= this.size) this.reward(race, 'everyone')
     }
     const merit = (knockouts / this.size) * 55 + this.charge * 20 + Math.max(0, 25 - this.wrecks * 12)
     const [, rank] = RANKS.find(([least]) => merit >= least) ?? RANKS[RANKS.length - 1]
     this.stats = { ...race.finish(), rank: won ? rank : 'C', foes: this.size, wrecks: this.wrecks, charge: this.charge }
+  }
+
+  private reward(race: Race, bonus: GateBonus, share = 1): void {
+    const score = Math.round(BONUS[bonus] * share)
+    race.score.steady(score)
+    race.emit({ type: 'gateBonus', bonus, score })
   }
 }
 

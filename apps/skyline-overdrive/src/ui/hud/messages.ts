@@ -1,10 +1,10 @@
-import { STORY } from '../../play/story'
+import { ARRIVED, STORY } from '../../play/story'
 import { isHeavy } from '../../sim/bodies'
-import type { KnockoutCause, PickupKind, RaceEvent } from '../../sim/events'
+import type { GateBonus, KnockoutCause, PickupKind, RaceEvent } from '../../sim/events'
 import { ghostOf } from '../../sim/quick-race'
 import { PLAYER_ID, type Race } from '../../sim/race'
 import { isBoss } from '../../sim/roster'
-import { POINTS } from '../../sim/score'
+import { POINTS, type Rank } from '../../sim/score'
 import type { StretchId } from '../../sim/track'
 import { points } from '../format'
 
@@ -16,12 +16,15 @@ export interface Message {
   caption?: boolean
   /** Milliseconds to hold back, while something else has the middle of the screen. */
   wait?: number
+  /** Stamped under the words. */
+  rank?: Rank
 }
 
 const HOW: Record<KnockoutCause, string> = {
   strike: 'Clean hit', kick: 'Kicked off the bike', barrier: 'Into the barrier', traffic: 'Into traffic', mine: 'By their own mine',
   barrel: 'By their own barrel', crash: 'Hit by their own', fall: 'Missed the jump', gate: 'Under the gate',
 }
+const EARNED: Record<GateBonus, string> = { charge: 'Battery left', clean: 'No wrecks', everyone: 'Everyone beaten' }
 const FOUND: Record<PickupKind, string> = { hammer: 'Sledge', chain: 'Chain', repair: 'Armour repaired', nitro: 'Nitro', cell: 'Power cell' }
 /** Who waits where in the quick race. */
 const AHEAD: Partial<Record<StretchId, string>> = {
@@ -69,8 +72,11 @@ export function headline(event: RaceEvent, race: Race): Message | null {
       return { title: `${nameOf(race, event.rider)} is getting away`, tone: 'cool' }
     case 'finish':
       if (goal.kind === 'race') return { title: goal.place === 1 ? 'You own the skyline' : 'Finish', tone: 'calm' }
-      if (goal.kind !== 'delivery') return null
-      return goal.won ? { title: 'You made it', detail: STORY[goal.area.id].behind, tone: 'calm' } : { title: 'The battery is flat', tone: 'boss' }
+      if (goal.lost) return { title: 'The battery is flat', tone: 'boss' }
+      // On every road but the last, the gate has the last word.
+      return goal.kind === 'delivery' && goal.arrival ? { title: 'You made it', detail: ARRIVED, tone: 'calm' } : null
+    case 'gateShut':
+      return goal.kind === 'delivery' && goal.ridesOn ? { title: 'You made it', tone: 'calm', rank: goal.stats?.rank } : null
     default:
       return null
   }
@@ -97,6 +103,8 @@ export function reward(event: RaceEvent, race: Race): Message | null {
       return { title: `${nameOf(race, event.rider)} hit ${nameOf(race, event.other)}`, tone: 'cool' }
     case 'waveCleared':
       return { title: 'Wave beaten' }
+    case 'gateBonus':
+      return { title: EARNED[event.bonus], detail: `+${points(event.score)}` }
     case 'weaponBroke':
       return { title: 'Weapon broke' }
     case 'pickup':

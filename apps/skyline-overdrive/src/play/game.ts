@@ -1,11 +1,12 @@
 import type { Sound } from '../audio/sound'
 import { bringFor, type Art } from '../render/art'
+import { swallowed } from '../render/mist'
 import type { Photo } from '../render/photo'
 import type { Quality } from '../render/quality'
 import { Show } from '../render/show'
 import { Stage } from '../render/stage'
 import { AREAS, deliveryThrough } from '../sim/areas'
-import type { Delivery, DeliveryStats } from '../sim/delivery'
+import type { DeliveryStats } from '../sim/delivery'
 import type { RaceEvent } from '../sim/events'
 import { clamp01 } from '../sim/math'
 import { ghostOf, quickRace, type RaceStats } from '../sim/quick-race'
@@ -17,20 +18,14 @@ import { DARE, firstRoad } from './dare'
 import { Epilogue } from './epilogue'
 import type { Film } from './film'
 import { FramePacer } from './frame-pacer'
-import { afterLoss, afterWin, isLast, loadJourney, lossesIn, saveJourney, type Journey } from './journey'
+import { afterLoss, afterWin, isLast, loadJourney, lossesIn, pointsBefore, saveJourney, type Journey } from './journey'
 import { Radio } from './radio'
 import { addScore, champion, loadPreferences, savePreferences } from './scores'
 import { Signal } from './signal'
 import { STORY } from './story'
 
-/** 'cover' hides a road that is still being laid, and 'report' is how the ride through an area went. */
-export type Screen = 'title' | 'cover' | 'race' | 'results' | 'report' | 'ending'
-
-/** The end of a ride through one area. */
-export interface Report {
-  won: boolean
-  stats: DeliveryStats
-}
+/** 'cover' hides a road that is still being laid, 'passage' is the mist between two areas, and 'report' is how a lost ride went. */
+export type Screen = 'title' | 'cover' | 'race' | 'passage' | 'results' | 'report' | 'ending'
 
 export interface GameState {
   screen: Screen
@@ -48,15 +43,17 @@ export interface GameState {
   area: number | null
   /** True when a road could not be laid, because part of it never arrived. */
   stuck: boolean
-  report: Report | null
+  report: DeliveryStats | null
 }
 
 /** A slow frame never lets the race jump further than this. */
 const LONGEST_STEP = 1 / 18
 /** Seconds from the finish to the menus. */
 const RESULTS_AFTER = { race: 3.6, delivery: 2.8, outing: Infinity } as const
-/** How long a cover stays up, even if the road is ready sooner, so that its one sentence can be read. */
-const COVER_SECONDS = 1.7
+/** How long these stay up, even if the road is ready sooner: a cover until its one sentence has been read, and the mist until the band is about to break into the next song. */
+const STAYS = { cover: 1.7, passage: 1.3 } as const
+/** How long the mist takes to close. After that nobody can see one road being swapped for another. */
+const MIST_CLOSES = 0.5
 /** How long the winner has the screen before the reel takes over behind the results. */
 const REEL_AFTER = 13
 /** Seconds without a touch before a screen gives way to the next person, and once there is a poster to share. */
@@ -68,7 +65,7 @@ const STANDING = 2
 /** How far the picture slides over to make room for the menus: sideways on wide screens, up on tall ones. */
 const MENU_ROOM = { right: 0.17, up: 0.075 }
 /** How loud the world is behind each screen. */
-const VOLUME: Partial<Record<Screen, number>> = { race: 1, results: 0.3, report: 0.3 }
+const VOLUME: Partial<Record<Screen, number>> = { race: 1, passage: 0.4, results: 0.3, report: 0.3 }
 
 /** Nothing left over from the ride before. */
 const FRESH = { paused: false, report: null, stats: null, photo: null } satisfies Partial<GameState>
@@ -102,6 +99,8 @@ export class Game {
   /** What plays behind the menus, whenever nobody is riding. */
   private film: Film = this.reel
   private live = false
+  /** True once the mist between two areas hides everything. */
+  private closed = false
   private request = 0
   private last = 0
   private sinceFinish = 0
@@ -182,6 +181,12 @@ export class Game {
     await laid
   }
 
+  /** Points of the whole way so far. On the way to the hospital, the areas before this one count too. */
+  get points(): number {
+    const { state: { area, journey }, race: { score } } = this
+    return score.total + (area === null ? 0 : pointsBefore(journey, area))
+  }
+
   /** True once the ride has ended and the bike stands still. */
   get parked(): boolean {
     const { phase, player } = this.race
@@ -230,15 +235,30 @@ export class Game {
 
   /** True when there is a road, and nothing in front of it. */
   private get visible(): boolean {
-    return this.state.ready && this.state.screen !== 'cover'
+    const { ready, screen } = this.state
+    return ready && screen !== 'cover' && !(screen === 'passage' && this.closed)
+  }
+
+  /** How loud the world is. It fades down under the results, so that the music has the room. */
+  private get volume(): number {
+    return this.live ? VOLUME[this.state.screen] ?? 0 : 0
+  }
+
+  /** Seconds since this screen came up. */
+  private get open(): number {
+    return (performance.now() - this.openedAt) / 1000
   }
 
   /** Moves everything on without drawing. */
   step(dt: number): void {
     const input = this.controls.read(dt)
     this.idle += dt
-    if (this.state.paused || !this.visible) this.sound.update(this.race, input, 0, dt)
-    else {
+    if (this.state.paused) this.sound.update(this.race, input, 0, dt)
+    else if (!this.visible) {
+      // In the middle of the mist, the engine and the radio are all there is.
+      this.sound.update(this.race, input, this.volume, dt)
+      if (this.live) this.radio.update(dt)
+    } else {
       if (this.live) this.stepRace(input, dt)
       else this.stepFilm(dt)
       this.frames.emit(dt)
@@ -264,8 +284,7 @@ export class Game {
     // Nobody talks over a takedown.
     if (!race.takedown) radio.update(dt)
     show.update(race, input, dt)
-    // The world fades down under the results, so the music has the room.
-    sound.update(race, input, VOLUME[this.state.screen] ?? 0, dt)
+    sound.update(race, input, this.volume, dt)
     this.sinceBooth += dt
     if (this.sinceBooth > BOOTH_EVERY) this.tellBooth()
   }
@@ -335,20 +354,25 @@ export class Game {
   }
 
   private setOff(area: number | null): void {
-    const { show, sound } = this
+    const { race, show, sound, radio } = this
     this.live = true
     this.sinceFinish = 0
-    show.camera.switchTo(area === null ? 'grid' : 'gate', true)
-    sound.reset()
-    sound.music('grid')
-    this.radio.tune(area === null ? null : STORY[AREAS[area].id])
+    show.camera.switchTo(race.flyingStart ? 'chase' : area === null ? 'grid' : 'gate', true)
+    sound.reset(race)
+    if (!race.flyingStart) {
+      sound.music('grid')
+      radio.tune(area === null ? null : STORY[AREAS[area].id])
+    }
     this.change({ ...FRESH, screen: 'race', area })
   }
 
   private wrapUp(): void {
-    const { goal } = this.race
+    const { race: { goal }, state: { area, journey } } = this
     if (goal.kind === 'race') this.toResults(goal.stats)
-    else if (goal.kind === 'delivery') this.toReport(goal)
+    else if (goal.kind === 'delivery' && goal.stats && area !== null) {
+      if (goal.won) this.goOn(afterWin(journey, area, goal.stats), area)
+      else this.toReport(goal.stats, afterLoss(journey, area))
+    }
   }
 
   private toResults(stats: RaceStats | null): void {
@@ -359,23 +383,50 @@ export class Game {
     this.change({ screen: 'results', stats })
   }
 
-  private toReport({ won, stats }: Delivery): void {
-    const { area, journey: before } = this.state
-    if (area === null || !stats) return
-    const journey = won ? afterWin(before, area, stats) : afterLoss(before, area)
+  private toReport(report: DeliveryStats, journey: Journey): void {
     saveJourney(journey)
     this.radio.tune(null)
-    if (won) this.sound.music(isLast(area) ? 'home' : 'results')
-    this.change({ screen: won && isLast(area) ? 'ending' : 'report', report: { won, stats }, journey })
+    this.change({ screen: 'report', report, journey })
+  }
+
+  /** From the last area to the doors of the hospital, and from any other one straight into the mist that hides the next. */
+  private goOn(journey: Journey, from: number): void {
+    const { sound, radio } = this
+    saveJourney(journey)
+    if (isLast(from)) {
+      radio.tune(null)
+      sound.music('home')
+      this.change({ screen: 'ending', journey })
+      return
+    }
+    const chapter = STORY[AREAS[journey.area].id]
+    sound.play('mist')
+    radio.tune(chapter, chapter.cover)
+    this.closed = false
+    this.change({ screen: 'passage', journey })
+  }
+
+  /** Swaps the road for the next one as soon as nobody can see it, and lets the ride go on once that is there. */
+  private passThrough({ ready, area, journey }: GameState): void {
+    if (this.closed) {
+      if (ready && this.open > STAYS.passage) this.setOff(area)
+      return
+    }
+    if (this.open < MIST_CLOSES) return
+    this.closed = true
+    const next = newRace(deliveryThrough(AREAS[journey.area], 0, this.race.kit))
+    this.change({ area: journey.area, ready: false })
+    void this.lay(next)
   }
 
   /** Changes screen when it is time to, without anyone pressing anything. */
   private moveOn(dt: number): void {
     const { race, state } = this
-    if (state.screen === 'cover' && state.ready && performance.now() - this.openedAt > COVER_SECONDS * 1000) this.setOff(state.area)
+    if (state.screen === 'cover' && state.ready && this.open > STAYS.cover) this.setOff(state.area)
+    if (state.screen === 'passage') this.passThrough(state)
     if (this.live && race.phase === 'finished') {
       this.sinceFinish += dt
-      if (state.screen === 'race' && this.sinceFinish > RESULTS_AFTER[race.goal.kind]) this.wrapUp()
+      if (state.screen === 'race' && (swallowed(race) || this.sinceFinish > RESULTS_AFTER[race.goal.kind])) this.wrapUp()
       if (state.screen === 'results' && this.sinceFinish > REEL_AFTER) void this.play(this.reel)
     }
     // Nobody is here any more, so get ready for the next person.
@@ -411,15 +462,15 @@ export class Game {
   private tellBooth(): void {
     this.sinceBooth = 0
     const { race, state } = this
-    const { player, goal, score, knockouts, overdrive, track: { course } } = race
+    const { player, goal, knockouts, overdrive, track: { course } } = race
     const share = (s: number) => clamp01(s / course.length)
     const { id, name } = race.track.stretchAt(player.s)
     const ghost = ghostOf(race)
     this.booth.send({
       type: 'ride',
       ride: {
-        riding: this.live && state.screen === 'race',
-        score: Math.round(score.total), mph: Math.round(player.v * MPH), knockouts,
+        riding: this.live && (state.screen === 'race' || state.screen === 'passage'),
+        score: Math.round(this.points), mph: Math.round(player.v * MPH), knockouts,
         ...(goal.kind === 'race' && { place: goal.place }), ...(goal.kind === 'delivery' && { charge: goal.charge }),
         ...(ghost && { ghost: { tag: ghost.ride.tag, lead: ghost.timeAt(player.s) - race.time, progress: share(ghost.rider.s) } }),
         overdrive: { meter: overdrive.meter, state: overdrive.state },

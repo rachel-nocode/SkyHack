@@ -259,6 +259,15 @@ const RECIPES = {
       kit.tone({ from: 44, to: 112, glide: 0.44, attack: 0.38, decay: 0.24, gain: 0.55 })
     },
   },
+  /** A cloud closing around the rider: a rush of air that swallows the road, and stays for as long as nobody can see it. */
+  mist: {
+    seconds: 2.4, peak: 0.5,
+    build(kit) {
+      kit.noise({ color: 'pink', attack: 0.42, hold: 0.7, decay: 1.2, gain: 0.9, filter: { type: 'bandpass', from: 1500, via: 420, to: 260, q: 0.8 } })
+      kit.noise({ color: 'brown', attack: 0.5, hold: 0.8, decay: 1, gain: 0.7, filter: { type: 'lowpass', from: 420, to: 120 } })
+      kit.noise({ attack: 0.4, decay: 1.4, gain: 0.05, filter: { type: 'highpass', from: 5200 } })
+    },
+  },
   respawn: {
     seconds: 1, peak: 0.42,
     build(kit) {

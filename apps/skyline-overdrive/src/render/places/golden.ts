@@ -8,6 +8,7 @@ import { areaGates } from './toll-gates'
 /** Area 1: the rich end of the road at sunset, with the tallest towers and a hall of shops. */
 export const golden: Scenery = {
   moods: [{ s: 0, mood: 'golden' }],
+  next: 'storm',
   lights: {
     street: [1, 0.68, 0.36],
     bridge: [1, 0.72, 0.4],

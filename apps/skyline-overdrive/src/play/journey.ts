@@ -39,6 +39,9 @@ export function afterLoss(journey: Journey, area: number): Journey {
 /** Every loss in a row makes the next try at that area a little kinder. */
 export const lossesIn = (journey: Journey, area: number): number => (journey.area === area ? journey.losses : 0)
 
+/** Points from all the areas before this one. */
+export const pointsBefore = (journey: Journey, area: number): number => totalOf({ ...journey, cleared: journey.cleared.slice(0, area) }).score
+
 /** The whole way added up. */
 export function totalOf({ cleared }: Journey): Omit<Cleared, 'rank'> {
   const sum = (of: (ride: Cleared) => number) => cleared.reduce((total, ride) => total + of(ride), 0)

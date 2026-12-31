@@ -59,13 +59,13 @@ export function crush(rival: Rival, race: Race): Drive {
 export function haul(rival: Rival, race: Race, dt: number): Drive {
   if (rival.attack) return swipe(rival, race)
   const { player } = race
-  const { aheadBy, every, top } = HAUL[rival.profile.style === 'warlord' ? 'warlord' : 'hauler'][rival.enraged ? 'angry' : 'calm']
+  const { aheadBy, every, barrels, top } = HAUL[rival.profile.style === 'warlord' ? 'warlord' : 'hauler'][rival.enraged ? 'angry' : 'calm']
   const ahead = rival.s - player.s
   if (linedUp(rival, race) && race.mayAttack(rival)) race.rivalAttacks(rival, 'ram')
   rival.mineTimer -= dt
   if (rival.mineTimer <= 0 && ahead > rival.body.halfLength + 7 && ahead < 60) {
     rival.mineTimer = every
-    race.rollBarrel(rival)
+    race.rollBarrels(rival, barrels)
   }
   const room = rival.body.edge - 0.3
   const lane = clamp(player.x * 0.75 + Math.sin(rival.modeTime * 0.7) * 2.2, -room, room)
@@ -82,6 +82,6 @@ export function haul(rival: Rival, race: Race, dt: number): Drive {
 }
 
 const HAUL = {
-  hauler: { calm: { aheadBy: 23, every: 1.9, top: 60 }, angry: { aheadBy: 21, every: 1.3, top: 61 } },
-  warlord: { calm: { aheadBy: 26, every: 1.8, top: 59 }, angry: { aheadBy: 23, every: 1.15, top: 61 } },
+  hauler: { calm: { aheadBy: 23, every: 1.9, barrels: 1, top: 60 }, angry: { aheadBy: 21, every: 1.3, barrels: 1, top: 61 } },
+  warlord: { calm: { aheadBy: 26, every: 1.6, barrels: 1, top: 59 }, angry: { aheadBy: 23, every: 1.15, barrels: 2, top: 61 } },
 } as const

@@ -13,11 +13,14 @@ import type { Disposable } from './places/site'
 import { createSurfaces, type Surfaces } from './places/surfaces'
 import type { Mirror } from './mirror'
 import type { Quality } from './quality'
+import { CLEAR, type Mist } from './mist'
 import { layRoad, roadPoint } from './ribbon'
 import { Sky } from './sky'
 
 /** Metres around the action that get shadows. */
 const SHADOW_REACH = 30
+/** How thick the haze is in the middle of a cloud. The bike can still be seen, and hardly anything else. */
+const CLOUD_FOG = 0.12
 const UP = new THREE.Vector3(0, 1, 0)
 const ACROSS = new THREE.Vector3()
 const ABOVE = new THREE.Vector3()
@@ -113,14 +116,18 @@ export class World {
   }
 
   /** `focus` is where the action is, `s` is how far along the road that is. */
-  update(focus: THREE.Vector3, camera: THREE.Vector3, s: number, dt: number): void {
+  update(focus: THREE.Vector3, camera: THREE.Vector3, s: number, dt: number, mist: Mist = CLEAR): void {
     const { place } = this
     if (!place) return
     this.at = s
     air.uTime.value += dt
-    const blend = moodAt(place.scenery.moods, s)
+    const { moods, next } = place.scenery
+    const blend = moodAt(moods, s)
     const { from, to, t } = blend
-    this.light = setMood(MOODS[from], MOODS[to], t)
+    // The light of the next area meets the player at its gate. Its clouds stay behind the mist until they are here.
+    this.light = next && mist.turn > 0 ? setMood(MOODS[to], MOODS[next], mist.turn) : setMood(MOODS[from], MOODS[to], t)
+    air.uMist.value = mist.depth
+    air.uFog.value = lerp(air.uFog.value, CLOUD_FOG, mist.depth)
     this.sky.show(blend)
     air.uInside.value = place.scenery.interior ? presence(place.site.track.course.halls, s, 5) : 0
     this.useReflections(t < 0.5 ? from : to, t)

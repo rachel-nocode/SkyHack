@@ -31,6 +31,8 @@ const BARREL_RADIUS = 0.6
 /** Barrels roll slower than anyone rides, so they come towards the player. */
 const BARREL_LAG = 19
 const BATTED_SPEED = 46
+/** Two barrels side by side are this far apart: too close for a bike to slip through, and near enough for one swing to reach both. */
+const PAIR_GAP = 2
 /** How far a swing reaches to send a barrel back. */
 const BAT = { ahead: 7.5, behind: 1, across: 2.5 }
 
@@ -44,13 +46,16 @@ export class Hazards {
     this.mines.push({ id: this.takeId(), s: rival.s - 1.6, x: rival.x, age: 0 })
   }
 
-  rollBarrel(rival: Rival, playerX: number): void {
-    const x = clamp(rival.x, -BIKE.edge, BIKE.edge)
+  /** Rolls one barrel off the back of a truck, or two side by side. */
+  rollBarrels(rival: Rival, playerX: number, count: 1 | 2): void {
     // Aimed a little at the player, so standing still is never the answer.
-    const vx = clamp((playerX - x) * 0.7, -2.4, 2.4)
-    this.barrels.push({
-      id: this.takeId(), owner: rival.id, s: rival.s - rival.body.halfLength - 0.8, x, v: rival.v - BARREL_LAG, vx, age: 0, batted: false,
-    })
+    const vx = clamp((playerX - rival.x) * 0.7, -2.4, 2.4)
+    for (let i = 0; i < count; i += 1) {
+      const x = clamp(rival.x + (i - (count - 1) / 2) * PAIR_GAP, -BIKE.edge, BIKE.edge)
+      this.barrels.push({
+        id: this.takeId(), owner: rival.id, s: rival.s - rival.body.halfLength - 0.8, x, v: rival.v - BARREL_LAG, vx, age: 0, batted: false,
+      })
+    }
   }
 
   step(race: Race, dt: number): void {

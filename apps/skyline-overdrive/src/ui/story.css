@@ -40,6 +40,91 @@
   }
 }
 
+/* The cloud between two areas closes over the road, and opens again somewhere else. */
+.mist {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(62vmax 40vmax at 50% 46%, var(--light), transparent), linear-gradient(var(--high), var(--far) 46%, var(--low));
+  animation: mist-closes 0.45s ease-in both;
+}
+
+.mist.opens {
+  animation: mist-opens 0.55s ease-out both;
+}
+
+/* Everywhere it takes the colours of the air on the road that is coming. */
+.mist[data-area='thunderhead'] {
+  --high: #223248;
+  --far: #5d7577;
+  --low: #3d4a50;
+  --light: rgb(196 226 220 / 0.3);
+}
+
+.mist[data-area='rustworks'] {
+  --high: #a8522a;
+  --far: #e68b3d;
+  --low: #8a4a30;
+  --light: rgb(255 214 150 / 0.42);
+}
+
+.mist[data-area='neon'] {
+  --high: #3a1446;
+  --far: #7d4075;
+  --low: #43203f;
+  --light: rgb(255 150 214 / 0.3);
+}
+
+.mist[data-area='dawn'] {
+  --high: #4b3f75;
+  --far: #a07076;
+  --low: #463a58;
+  --light: rgb(255 202 164 / 0.4);
+}
+
+@keyframes mist-closes {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes mist-opens {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Out of the point where the road would be, slowly at first and then past the ears. */
+.mist i {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  rotate: var(--way);
+}
+
+.mist img {
+  position: absolute;
+  width: 40vmax;
+  margin: -20vmax;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: tuft 1.15s calc(var(--at) * -1.15s) cubic-bezier(0.5, 0, 0.9, 0.6) infinite;
+}
+
+@keyframes tuft {
+  from {
+    opacity: 0;
+    transform: translateY(-3vmax) scale(0.28);
+  }
+  40% {
+    opacity: 0.42;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-74vmax) scale(calc(var(--size) * 2.9));
+  }
+}
+
 /* The way to the hospital, on one line */
 .stops {
   isolation: isolate;

@@ -8,6 +8,7 @@ import { CoverScreen } from './cover-screen'
 import { EndingScreen } from './ending-screen'
 import { useGameState } from './hooks'
 import { Hud } from './hud/hud'
+import { Mist } from './mist'
 import { PauseScreen } from './pause-screen'
 import { ReportScreen } from './report-screen'
 import { ResultsScreen } from './results-screen'
@@ -55,6 +56,7 @@ export function App() {
   return (
     <>
       <Curtain game={game} />
+      <Mist game={game} />
       <CurrentScreen game={game} title={<TitleScreen game={game} share={share} starting={starting} onRide={ride} />} />
     </>
   )
@@ -64,7 +66,7 @@ export function App() {
 function Curtain({ game }: { game: Game | null }) {
   const [first] = useState(firstRoad)
   const { ready, screen, area } = useGameState(game) ?? { ready: false, screen: 'title', area: first }
-  const drawn = !ready || screen === 'cover'
+  const drawn = screen === 'cover' || (!ready && screen !== 'passage')
   return (
     <div className={drawn ? 'curtain drawn' : 'curtain'}>
       <img src={area === null ? BACKDROPS.thunderhead : BACKDROPS[AREAS[area].id]} alt="" />
@@ -74,6 +76,8 @@ function Curtain({ game }: { game: Game | null }) {
 
 const SCREENS: Record<Exclude<Screen, 'title'>, ComponentType<{ game: Game }>> = {
   cover: CoverScreen, race: RaceScreen, results: ResultsScreen, report: ReportScreen, ending: EndingScreen,
+  // The same one again, so that a thumb that is still on the glass keeps steering on the next road.
+  passage: RaceScreen,
 }
 
 function CurrentScreen({ game, title }: { game: Game | null; title: ReactNode }) {

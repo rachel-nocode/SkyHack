@@ -15,6 +15,7 @@ const BRIDGES: ReadonlyArray<readonly [s: number, low: number, hue: NeonHue]> = 
 /** Area 4: narrow streets at midnight, signs on every wall, and a wet road that shows all of it twice. */
 export const neon: Scenery = {
   moods: [{ s: 0, mood: 'neon' }],
+  next: 'early',
   lights: {
     street: [1, 0.42, 0.72],
     bridge: [0.42, 0.82, 1],

@@ -55,7 +55,7 @@ const CLIPS: Record<AreaId | 'race', readonly Clip[]> = {
   dawn: [
     { seed: 172, from: 110, seconds: 8, shots: CHASE },
     { seed: 37, from: 276, seconds: 7, shots: CHASE },
-    { seed: 126, from: 3775, seconds: 9, shots: CHASE },
+    { seed: 114, from: 3830, seconds: 8, shots: CHASE },
   ],
 }
 const SKILL = 0.88

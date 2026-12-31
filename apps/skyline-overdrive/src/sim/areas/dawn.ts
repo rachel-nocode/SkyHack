@@ -45,9 +45,9 @@ export const DAWN: Area = {
       foes: [{ foe: RAZOR, from: 'behind', x: 1.8 }, { foe: MAUL, from: 'ahead' }, { foe: BRUISER, from: 'behind', x: -5.4, after: 4 }],
     },
     {
-      from: 640, at: 1200, title: 'The Tollkeeper', note: 'Smash the four glowing tanks', attackers: 1, crowd: 0,
+      from: 640, at: 1200, title: 'The Tollkeeper', note: 'Smash the four glowing tanks', attackers: 2, crowd: 0,
       foes: [{ foe: TOLLKEEPER, from: 'behind', x: 4.6 }],
-      backup: [{ foe: BRUISER, from: 'behind', after: 2 }, { foe: BRUISER, from: 'behind', after: 6 }],
+      backup: [{ foe: BRUISER, from: 'behind', after: 2 }, { foe: RAZOR, from: 'behind', after: 5 }],
     },
   ],
 }

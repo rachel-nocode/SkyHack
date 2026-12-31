@@ -51,6 +51,12 @@ describe('the radio', () => {
     expect(listen(10)).toEqual(ALWAYS.low?.map(({ text }) => text))
   })
 
+  it('can already be talking when the next road begins', () => {
+    const { radio } = tuned()
+    radio.tune(STORY.thunderhead, STORY.thunderhead.cover)
+    expect(radio.line).toBe(STORY.thunderhead.cover)
+  })
+
   it('is quiet in the quick race', () => {
     const { radio, listen } = tuned()
     radio.tune(null)

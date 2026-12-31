@@ -7,6 +7,7 @@ import { areaGates } from './toll-gates'
 /** Area 2: down inside the storm, where the towers are only shapes and the bridge is out. */
 export const thunderhead: Scenery = {
   moods: [{ s: 0, mood: 'storm' }],
+  next: 'forge',
   lights: {
     street: [1, 0.68, 0.36],
     bridge: [0.42, 0.82, 1],

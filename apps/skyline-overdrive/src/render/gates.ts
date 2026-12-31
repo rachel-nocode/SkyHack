@@ -55,16 +55,16 @@ export class Gates {
     return mesh
   }
 
-  /** Only the story has gates. */
-  lay({ goal }: Race): void {
+  /** Only the story has gates. The first one has already shut behind anyone who comes straight from the road before. */
+  lay({ goal, flyingStart }: Race): void {
     this.group.visible = goal.kind === 'delivery'
-    this.slammed = false
+    this.slammed = flyingStart
   }
 
   update({ goal, player, track }: Race): void {
     if (goal.kind !== 'delivery') return
     this.paint.paint.uShine.value = 0.6 + darkness() * 0.7
-    const fallen = clamp01((player.s - ENTRY - LETS_GO) / FALLS_FOR)
+    const fallen = this.slammed ? 1 : clamp01((player.s - ENTRY - LETS_GO) / FALLS_FOR)
     hang(this.entry, ENTRY, fallen)
     hang(this.exit, track.course.length, goal.shut)
     if (fallen < 1 || this.slammed) return

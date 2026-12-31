@@ -5,6 +5,7 @@
 
 /* The heart in the box, as full as its battery */
 .charge {
+  position: relative;
   display: flex;
   align-items: center;
   font: italic 800 clamp(48px, 11.5vmin, 116px) / 0.8 var(--font);
@@ -109,6 +110,11 @@
   opacity: 1;
 }
 
+/* Lets the headline with the same name go first. */
+.boss-bar.on > * {
+  animation: hud-in 0.4s 1.9s both;
+}
+
 .boss-bar strong {
   font: 800 clamp(19px, 2.9vmin, 32px) / 1 var(--font);
 }
@@ -161,15 +167,46 @@
   max-width: 44vw;
 }
 
+/* On a phone on its side, the boss's name goes beside the bar instead of above it. */
+@media (max-height: 600px) and (min-aspect-ratio: 23 / 20) {
+  .boss-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: -3px;
+  }
+
+  .boss-bar > div {
+    flex: 1;
+    margin-top: 0;
+  }
+}
+
 @media (max-aspect-ratio: 23 / 20) {
+  /* The road is right next to the number, so what goes into the battery shows on the heart. */
+  .charge em {
+    position: absolute;
+    left: 0;
+    align-self: center;
+    width: 2.3em;
+    margin: 0 0 0.9em;
+    color: var(--paper);
+    text-align: center;
+    text-shadow: 0 0 3px var(--ink), 0 0 6px var(--ink), 0 0 6px var(--ink);
+  }
+
   .radio,
   .hud-touch .radio {
     max-width: 88vw;
   }
 
-  /* Below the corners there is room for a wide one. */
+  /* Below the corners there is room for a wide one, with two small rewards above it. */
   .boss-bar {
     width: 60vw;
-    margin: 104px 0 0 -13vw;
+    margin: calc(var(--corners) - var(--top) - 29px) 0 0 -13vw;
+  }
+
+  .hud:has(.boss-bar.on) .feed li:nth-last-child(n + 3) {
+    display: none;
   }
 }

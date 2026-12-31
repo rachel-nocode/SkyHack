@@ -9,9 +9,9 @@ export function Score({ game }: { game: Game }) {
   const times = useRef<HTMLElement>(null)
   const shown = useRef(0)
   useFrame(game, (dt) => {
-    const { score } = game.race
+    const { points: goal, race: { score } } = game
     // Counts up quickly instead of jumping, so points feel earned.
-    shown.current = score.total < shown.current ? score.total : Math.min(score.total, shown.current + Math.max(60, (score.total - shown.current) * 9) * dt)
+    shown.current = goal < shown.current ? goal : Math.min(goal, shown.current + Math.max(60, (goal - shown.current) * 9) * dt)
     write(total.current, points(shown.current))
     write(times.current, `×${score.multiplier}`)
     fill(chain.current, score.heat)

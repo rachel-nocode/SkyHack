@@ -8,6 +8,8 @@ import { FoeIcon, HEART } from '../icons'
 
 /** Most of the gang that one wave can hold, backup included. */
 const FOES = 6
+/** How much of the battery fills up in a second, so that every charge can be seen going in. */
+const FILLING = 1.1
 
 /** The heart in the box with its battery, and who is still in the way. */
 export function StoryPanel({ game }: { game: Game }) {
@@ -17,13 +19,15 @@ export function StoryPanel({ game }: { game: Game }) {
   const gain = useRef<HTMLElement>(null)
   const wave = useRef<HTMLElement>(null)
   const foes = useRef<Array<HTMLElement | null>>([])
-  useFrame(game, () => {
+  const shown = useRef(1)
+  useFrame(game, (dt) => {
     const { goal } = game.race
     if (goal.kind !== 'delivery') return
     const { charge, pulse } = goal
-    fill(root.current, charge)
-    root.current?.classList.toggle('low', charge < CHARGE_LOW)
-    write(percent.current, String(Math.ceil(charge * 100)))
+    shown.current = Math.min(charge, shown.current + FILLING * dt)
+    fill(root.current, shown.current)
+    root.current?.classList.toggle('low', shown.current < CHARGE_LOW)
+    write(percent.current, String(Math.ceil(shown.current * 100)))
     if (heart.current) heart.current.style.transform = `scale(${(1 + (charge > 0 ? throb(pulse) * 0.17 : 0)).toFixed(3)})`
     write(wave.current, waveOf(goal))
     showFoes(foes.current, goal.left(game.race))

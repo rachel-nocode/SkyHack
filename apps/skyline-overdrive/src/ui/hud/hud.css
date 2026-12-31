@@ -30,6 +30,16 @@
   transition: opacity 0.25s, visibility 0s 0.25s;
 }
 
+/* From a gate to the next road there is only the heart, the score, and what people say. */
+.hud[data-phase='onwards'] :is(.armour, .dash, .coach, .route, .wave) {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.hud[data-phase='onwards'] > .touch {
+  opacity: 0.35;
+}
+
 /* A takedown gets the screen to itself. The thumb buttons stay in sight, because they still work. */
 .hud[data-watching] > :not(.callouts) {
   opacity: 0;
@@ -614,6 +624,18 @@
   align-self: flex-end;
 }
 
+/* The rank comes down next to the words, where it leaves the rider alone. */
+.callout:has(.stamp) {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 3vmin, 34px);
+}
+
+.callout .stamp {
+  font-size: clamp(38px, 9vmin, 94px);
+  animation-delay: 0.1s;
+}
+
 .callout.hot strong {
   color: var(--sun);
 }
@@ -956,7 +978,39 @@
   bottom: var(--bottom);
 }
 
+/* A phone on its side has little sky, so the words go right under the clock, above everybody's name. */
+@media (max-height: 600px) and (min-aspect-ratio: 23 / 20) {
+  .callouts {
+    top: calc(var(--top) + 44px);
+  }
+
+  /* Or one row further down, below the boss's bar or the distance to the ghost. */
+  .hud:has(.boss-bar.on, .track .ghost) .callouts {
+    top: calc(var(--top) + 74px);
+  }
+}
+
+/* With the browser's own bars on screen even less is left, and the small rewards would end up behind the nitro button. */
+@media (max-height: 400px) and (min-aspect-ratio: 23 / 20) {
+  .hud-touch .feed {
+    position: fixed;
+    top: calc(var(--top) + 134px);
+    left: var(--left);
+    align-items: flex-start;
+  }
+}
+
 @media (max-aspect-ratio: 23 / 20) {
+  /* How far down the corners reach. On a tall screen the sky below them is empty, so that is where the words go. */
+  .hud {
+    --corners: calc(var(--top) + 46px + 13vw);
+  }
+
+  /* With thumbs on the glass, there is more in the corners. */
+  .hud-touch {
+    --corners: calc(var(--top) + 86px + 13vw);
+  }
+
   .hud-touch .steer-zone {
     height: 46%;
   }
@@ -974,14 +1028,30 @@
     top: 20%;
   }
 
+  /* Below the small rewards, and below the boss's bar or the distance to the ghost if there is one. */
   .callouts {
-    top: 25%;
+    top: max(25%, calc(var(--corners) + 40px));
   }
 
-  /* On a tall screen the bottom belongs to the thumbs, and the sky is empty. */
+  .hud:has(.boss-bar.on, .track .ghost) .callouts {
+    top: max(25%, calc(var(--corners) + 46px + 5vw));
+  }
+
+  .hud:has(.track .ghost) .feed {
+    margin-top: 30px;
+  }
+
+  /* A knockout is announced right below the corners, and whatever else is there lets it go first. */
+  .hud:has(.callout.caption) .callouts {
+    top: var(--corners);
+  }
+
   .callout.caption {
     align-self: flex-start;
-    margin-top: -13vh;
+  }
+
+  .hud:has(.callout.caption) :is(.feed, .boss-bar) {
+    opacity: 0;
   }
 
   .hud-talk {
