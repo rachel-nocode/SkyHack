@@ -69,7 +69,7 @@ function Backdrop({ stretch = 'golden' }: { stretch?: StretchId }) {
   return <div className="backdrop">{views.map((view) => <img key={view} src={BACKDROPS[view]} alt="" />)}</div>
 }
 
-const CHANT: Record<OverdriveState, string> = { filling: 'Make some noise!', ready: 'You filled it!', on: 'Overdrive!', ending: 'Overdrive!' }
+const CHANT: Record<OverdriveState, string> = { filling: 'Make some noise!', saved: 'Make some noise!', ready: 'You filled it!', on: 'Overdrive!', ending: 'Overdrive!' }
 
 /** The crowd's share in the ride. The words jump with the noise, and the noise fills the bar. */
 function Noise({ overdrive: { meter, state }, ref }: { overdrive: LiveRide['overdrive']; ref: RefObject<HTMLElement | null> }) {

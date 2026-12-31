@@ -262,14 +262,14 @@ describe('the road behind a gate', () => {
   it('is where riders arrive with everything they had, and never with less nitro than anyone else', () => {
     const { race: before } = enter()
     Object.assign(before.player, { weapon: 'chain', uses: 3, x: -4, v: 66 })
-    before.overdrive.meter = 0.6
+    Object.assign(before.overdrive, { meter: 0.6, rest: true })
     const arrive = (nitro: number) => {
       before.nitro = nitro
       return new Race(8, deliveryThrough(AREAS[1], 0, before.kit))
     }
     const usual = new Race(8, deliveryThrough(AREAS[1])).nitro
     const [full, empty] = [arrive(1), arrive(0)]
-    expect(full.kit).toEqual({ weapon: 'chain', uses: 3, x: -4, v: 66, meter: 0.6, nitro: 1 })
+    expect(full.kit).toEqual({ weapon: 'chain', uses: 3, x: -4, v: 66, meter: 0.6, rest: true, nitro: 1 })
     expect(empty.nitro).toBe(usual)
     expect(full.flyingStart).toBe(true)
     expect(full.phase).toBe('racing')

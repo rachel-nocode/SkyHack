@@ -30,7 +30,10 @@ export type RaceEvent =
   | { type: 'land'; rider: number; force: number; airTime: number }
   | { type: 'leap' }
   | { type: 'overdriveReady' }
-  | { type: 'overdrive'; on: boolean }
+  /** Only a new one starts with a blast. One that was saved is lit without it. */
+  | { type: 'overdrive'; on: true; blast: boolean }
+  /** `left` is how much of it was saved, from 0 to 1. */
+  | { type: 'overdrive'; on: false; left: number }
   | { type: 'smashed'; s: number; x: number; side: Side }
   | { type: 'pad' }
   | { type: 'boost' }

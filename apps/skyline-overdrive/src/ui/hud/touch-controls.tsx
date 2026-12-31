@@ -61,7 +61,6 @@ export function TouchControls({ game }: { game: Game }) {
         <Icon name="nitro" />Nitro
       </button>
       <button type="button" className="overdrive pad ring pad-overdrive" aria-label="Overdrive" ref={overdrive} onPointerDown={() => controls.press('overdrive')}><Icon name="flame" /></button>
-      <button type="button" className="pad-pause" aria-label="Pause" onClick={() => game.pause(true)}><Icon name="pause" /></button>
     </div>
   )
 }

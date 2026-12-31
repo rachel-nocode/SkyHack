@@ -90,7 +90,7 @@
   transition: transform 0.25s linear;
 }
 
-.noise:not([data-state='filling']) .bar {
+.noise:is([data-state='ready'], [data-state='on'], [data-state='ending']) .bar {
   box-shadow: 0 0 5vh rgb(255 107 61 / 0.9);
 }
 

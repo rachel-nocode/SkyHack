@@ -42,7 +42,7 @@ export function hold(race: Race, input: Partial<RaceInput>, seconds: number): Ra
 }
 
 /** Taps a button once, and then lets go of everything. */
-export function tap(race: Race, button: 'strike' | 'kick', seconds: number): RaceEvent[] {
+export function tap(race: Race, button: 'strike' | 'kick' | 'overdrive', seconds: number): RaceEvent[] {
   return [...hold(race, { [button]: true }, FRAME / 2), ...hold(race, {}, seconds)]
 }
 

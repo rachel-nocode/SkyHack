@@ -50,6 +50,7 @@ You are Nine, the best rider of a gang called The Toll. Their boss, the Tollkeep
 | Nitro | W, Up or Shift | Right trigger | Nitro button |
 | Overdrive | Q or F | Either bumper | Flame button |
 | Brake | S or Down | Left trigger | Drag left thumb down |
+| Pause | Esc or P | Start | The button at the top. It works with every finger on the glass, at any moment of a ride |
 
 ## The five areas
 
@@ -165,12 +166,16 @@ Rachel picked all three from a list on December 29. Each one is playable before 
 
 Fight with style, or get the crowd to cheer, and a ring fills up. Press it, and for four bars of music the world slows down while you don't. Every hit is huge, it lands on both sides, and cars fly out of your way.
 
+Press it again and the fire goes out. What is left waits for the next fight, even behind the next gate. Lighting it again costs one beat of music, or switching it on and off all the time would win every race.
+
 *Done when*
 
 - you can tell that it is ready, on, or nearly over with the sound off, and also with the picture off;
 - one key, one button or one thumb sets it off, and a new player is shown how in a few words;
 - the road, the traffic and every wind-up can still be read while it is on;
 - robot riders use it, and every area is still as hard as it was;
+- it can be put out and lit again at any time, and nothing of it is lost at a gate, in a knockout scene or during a pause;
+- robot riders who save it do about as well as those who don't, and those who only play with the button win nothing by it;
 - cheering at the crowd screen fills the ring, and nothing the microphone hears is kept or sent anywhere.
 
 ### 2. The champion's ghost ✓

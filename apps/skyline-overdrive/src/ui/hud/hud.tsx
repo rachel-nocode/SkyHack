@@ -8,6 +8,7 @@ import { Coach } from './coach'
 import { EdgeWarning } from './edges'
 import { Lead } from './lead'
 import { OverdriveDial } from './overdrive-dial'
+import { PauseButton } from './pause-button'
 import { Plates } from './plates'
 import { RadioLine } from './radio-line'
 import { Route } from './route'
@@ -62,6 +63,7 @@ export function Hud({ game }: { game: Game }) {
         {story && <RadioLine game={game} />}
       </div>
       {device === 'touch' && <TouchControls game={game} />}
+      <PauseButton game={game} device={device} />
     </div>
   )
 }

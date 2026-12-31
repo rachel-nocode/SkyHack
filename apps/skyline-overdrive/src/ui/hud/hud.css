@@ -5,6 +5,12 @@
   pointer-events: none;
   text-shadow: var(--shade);
   animation: hud-in 0.5s ease-out 0.4s both;
+  /* How big the pause button is. Others make room for it. */
+  --pause: clamp(38px, 5.6vmin, 58px);
+}
+
+.hud-touch {
+  --pause: clamp(44px, 11vmin, 58px);
 }
 
 .hud.away {
@@ -24,7 +30,7 @@
 }
 
 /* Past the finish line there is nothing left to steer, so the winner gets the space. */
-.hud[data-phase='finished'] :is(.armour, .dash, .touch, .coach) {
+.hud[data-phase='finished'] :is(.armour, .dash, .touch, .pause-button, .coach) {
   visibility: hidden;
   opacity: 0;
   transition: opacity 0.25s, visibility 0s 0.25s;
@@ -36,16 +42,16 @@
   transition: opacity 0.25s;
 }
 
-.hud[data-phase='onwards'] > .touch {
+.hud[data-phase='onwards'] > :is(.touch, .pause-button) {
   opacity: 0.35;
 }
 
-/* A takedown gets the screen to itself. The thumb buttons stay in sight, because they still work. */
+/* A takedown gets the screen to itself. The buttons stay in sight, because they still work. */
 .hud[data-watching] > :not(.callouts) {
   opacity: 0;
 }
 
-.hud[data-watching] > .touch {
+.hud[data-watching] > :is(.touch, .pause-button) {
   opacity: 0.35;
 }
 
@@ -293,17 +299,17 @@
 }
 
 .dial .keys,
-.dial[data-state='ready'] .icon {
+.dial:is([data-state='ready'], [data-state='saved']) .icon {
   display: none;
 }
 
-.dial[data-state='ready'] .keys {
+.dial:is([data-state='ready'], [data-state='saved']) .keys {
   display: block;
   font-size: clamp(26px, 5vmin, 50px);
   font-weight: 800;
 }
 
-/* Stylish riding fills it. Full, it catches fire, and while it is on it burns away. */
+/* Stylish riding fills it. Full, it catches fire, and while it is on it burns away. Put out half way, it stays warm. */
 .overdrive {
   --ring: var(--sun);
   isolation: isolate;
@@ -322,6 +328,14 @@
 .overdrive:is([data-state='ready'], [data-state='on'], [data-state='ending']) {
   background: var(--coral);
   color: var(--ink);
+}
+
+.overdrive[data-state='saved'] {
+  color: var(--sun);
+}
+
+.overdrive[data-state='saved']::after {
+  opacity: 0.35;
 }
 
 /* In time with the music: a beat up, and a beat down. */
@@ -934,16 +948,26 @@
   height: 54%;
 }
 
-/* Beside the clock */
-.pad-pause {
-  top: calc(var(--top) + 6px);
-  left: calc(50% + 24px);
-  width: 48px;
-  height: 48px;
-  padding: 0;
+/* Where the road on the map ends. A finger can miss it by a little and still hit it. */
+.pause-button {
+  --size: var(--pause);
+  position: absolute;
+  top: calc(var(--top) - 8px);
+  left: calc(50% + min(20vw, 280px) + 0.8em);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
   border: 0;
   background: none;
-  font-size: 20px;
+  font-size: clamp(18px, 2.7vmin, 25px);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.pause-button .icon {
+  width: 54%;
+  height: 54%;
 }
 
 /* With thumbs on the glass, the corners below belong to the controls. */
@@ -1027,6 +1051,22 @@
     width: 34vw;
   }
 
+  /* There is no room next to the map, so it goes below, side by side with the clock. */
+  .pause-button {
+    top: calc(var(--top) + 14px);
+    left: calc(50% - 4px);
+  }
+
+  .route > span {
+    margin-top: calc(var(--pause) / 2 - 0.5em + 1px);
+    font-size: min(1em, 4.8vw);
+    translate: calc(-50% - 4px);
+  }
+
+  .knockouts svg {
+    width: min(clamp(20px, 3.5vmin, 34px), 7vw - 5px);
+  }
+
   .route .lead {
     display: none;
   }
@@ -1037,7 +1077,7 @@
   }
 
   .countdown p {
-    top: 20%;
+    top: max(20%, calc(var(--top) + 100px));
   }
 
   /* Below the small rewards, and below the boss's bar or the distance to the ghost if there is one. */

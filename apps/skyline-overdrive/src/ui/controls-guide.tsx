@@ -1,11 +1,11 @@
 import type { Device } from '../play/controls'
 
-export type Action = 'steer' | 'strike' | 'kick' | 'nitro' | 'brake' | 'overdrive'
+export type Action = 'steer' | 'strike' | 'kick' | 'nitro' | 'brake' | 'overdrive' | 'pause'
 
 /** What each button is called on whatever the player is holding. */
 const BUTTONS: Record<Exclude<Device, 'touch'>, Record<Action, readonly string[]>> = {
-  keys: { steer: ['A', 'D'], strike: ['Space'], kick: ['K'], nitro: ['W'], brake: ['S'], overdrive: ['Q'] },
-  pad: { steer: ['Stick'], strike: ['X'], kick: ['A'], nitro: ['RT'], brake: ['LT'], overdrive: ['LB'] },
+  keys: { steer: ['A', 'D'], strike: ['Space'], kick: ['K'], nitro: ['W'], brake: ['S'], overdrive: ['Q'], pause: ['Esc'] },
+  pad: { steer: ['Stick'], strike: ['X'], kick: ['A'], nitro: ['RT'], brake: ['LT'], overdrive: ['LB'], pause: ['Start'] },
 }
 
 export function Keys({ device, action }: { device: Device; action: Action }) {

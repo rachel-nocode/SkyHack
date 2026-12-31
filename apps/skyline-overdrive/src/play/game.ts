@@ -165,8 +165,11 @@ export class Game {
     if (this.state.screen === 'cover') this.openedAt = -Infinity
   }
 
+  /** Works for as long as there is a way ahead, and in the cloud between two areas too. */
   pause(paused: boolean): void {
-    if (this.state.screen !== 'race' || this.race.phase === 'finished' || paused === this.state.paused) return
+    const { race, state } = this
+    const over = race.phase === 'finished' && !race.riding
+    if (!this.underway || over || paused === state.paused) return
     this.sound.play(paused ? 'uiBack' : 'uiConfirm')
     this.change({ paused })
   }
@@ -179,6 +182,12 @@ export class Game {
     const laid = this.play(this.reel)
     this.tellBooth()
     await laid
+  }
+
+  /** True from the start of a ride until the menus come back. */
+  private get underway(): boolean {
+    const { live, state: { screen } } = this
+    return live && (screen === 'race' || screen === 'passage')
   }
 
   /** Points of the whole way so far. On the way to the hospital, the areas before this one count too. */
@@ -440,7 +449,8 @@ export class Game {
     else if (event.type === 'wreck') controls.rumble(1, 500)
     else if (event.type === 'crunch' || event.type === 'tankBurst') controls.rumble(0.8, 220)
     else if (event.type === 'gateShut') controls.rumble(1, 380)
-    else if (event.type === 'overdrive' && event.on) controls.rumble(1, 450)
+    else if (event.type === 'overdrive' && event.on) controls.rumble(event.blast ? 1 : 0.7, event.blast ? 450 : 200)
+    else if (event.type === 'overdrive' && event.left > 0) controls.rumble(0.4, 90)
     else if (event.type === 'smashed') controls.rumble(0.8, 160)
     else if (event.type === 'blast' && event.hitPlayer) controls.rumble(1, 320)
     else if (event.type === 'land' && event.rider === PLAYER_ID && event.force > 5) controls.rumble(Math.min(1, event.force / 14), 120)
@@ -448,9 +458,9 @@ export class Game {
   }
 
   private pressed(key: MenuKey | SystemKey): void {
-    const { screen, paused } = this.state
+    const { paused } = this.state
     const system = key === 'escape' || key === 'start'
-    if (screen === 'race' && !paused) {
+    if (this.underway && !paused) {
       if (system) this.pause(true)
       return
     }
@@ -461,7 +471,7 @@ export class Game {
 
   private tellBooth(): void {
     this.sinceBooth = 0
-    const { race, state } = this
+    const { race } = this
     const { player, goal, knockouts, overdrive, track: { course } } = race
     const share = (s: number) => clamp01(s / course.length)
     const { id, name } = race.track.stretchAt(player.s)
@@ -469,7 +479,7 @@ export class Game {
     this.booth.send({
       type: 'ride',
       ride: {
-        riding: this.live && (state.screen === 'race' || state.screen === 'passage'),
+        riding: this.underway,
         score: Math.round(this.points), mph: Math.round(player.v * MPH), knockouts,
         ...(goal.kind === 'race' && { place: goal.place }), ...(goal.kind === 'delivery' && { charge: goal.charge }),
         ...(ghost && { ghost: { tag: ghost.ride.tag, lead: ghost.timeAt(player.s) - race.time, progress: share(ghost.rider.s) } }),

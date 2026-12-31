@@ -197,22 +197,33 @@ const RECIPES = {
       body.noise({ attack: 0.003, decay: 0.9, gain: 0.8, filter: { type: 'lowpass', from: 9000, to: 110 } })
       crack(kit, 0, 2600, 1, 0.04)
       steel(kit, 0, 190, 0.5, 0.12)
-      // Every other engine on the road losing its breath.
-      for (const from of [98, 101.5, 147]) body.tone({ type: 'sawtooth', from, to: from * 0.3, glide: 1.3, attack: 0.01, decay: 1.5, gain: 0.28, filter: { type: 'lowpass', from: 1500, to: 120 } })
+      loseBreath(body, 0.3, 1.5)
       swell(kit, [NOTE.e2, NOTE.b2, NOTE.e3, NOTE.g3, NOTE.b3], 0.05, 2.2, 3200, 0.7)
       kit.noise({ at: 0.05, color: 'crackle', attack: 0.05, decay: 1.6, gain: 1, filter: { type: 'highpass', from: 1400 } })
     },
   },
   /** And getting going again. */
-  overdriveOff: {
-    seconds: 1.4, peak: 0.56,
+  overdriveOff: { seconds: 1.4, peak: 0.56, build: getGoing },
+  /** The same, after the furnace door has fallen shut with the fire still behind it. */
+  overdriveSaved: {
+    seconds: 1.4, peak: 0.76,
     build(kit) {
-      const body = kit.through(kit.drive(2.6))
-      body.noise({ color: 'pink', attack: 0.2, decay: 0.3, gain: 0.9, filter: { type: 'bandpass', from: 240, to: 2600, q: 0.8 } })
-      for (const from of [55, 56.4, 82]) body.tone({ type: 'sawtooth', from, to: from * 1.5, glide: 0.3, attack: 0.19, decay: 0.5, gain: 0.3, filter: { type: 'lowpass', from: 260, to: 1300 } })
-      thud(body, 0.2, 110, 40, 0.6, 0.9)
-      whump(body, 0.2, 320, 0.2, 1)
-      crack(kit, 0.2, 1900, 0.6, 0.04)
+      latch(kit, 0, 2, 1.3)
+      hiss(kit, 0.07, 0.4, 0.3)
+      getGoing(kit)
+    },
+  },
+  /** The door is kicked open once more, and the fire behind it catches at once. */
+  overdriveAgain: {
+    seconds: 1.9, peak: 0.6,
+    build(kit) {
+      const body = kit.through(kit.drive(3.4))
+      latch(kit, 0, 2, 0.6)
+      thud(body, 0.05, 132, 30, 0.9, 0.9)
+      whump(body, 0.05, 340, 0.32, 1.1)
+      body.noise({ at: 0.05, attack: 0.004, decay: 0.6, gain: 0.6, filter: { type: 'lowpass', from: 6500, to: 140 } })
+      loseBreath(body, 0.4, 1)
+      kit.noise({ at: 0.06, color: 'crackle', attack: 0.05, decay: 1.2, gain: 1, filter: { type: 'highpass', from: 1400 } })
     },
   },
   /** Somebody else's car leaving the road, very fast. */
@@ -750,6 +761,26 @@ function rumble(kit: Kit, at: number, length: number, tone: number): void {
       filter: { type: 'lowpass', from: tone * kit.rng.range(0.7, 1.4), to: tone * 0.4 },
     })
   }
+}
+
+/** Every other engine on the road sinking to a part of its pitch. */
+function loseBreath(kit: Kit, part: number, seconds: number): void {
+  for (const from of [98, 101.5, 147]) {
+    kit.tone({
+      type: 'sawtooth', from, to: from * part, glide: seconds * 0.87, attack: 0.01, decay: seconds, gain: 0.28,
+      filter: { type: 'lowpass', from: 1500, to: 120 },
+    })
+  }
+}
+
+/** The world getting its speed back. */
+function getGoing(kit: Kit): void {
+  const body = kit.through(kit.drive(2.6))
+  body.noise({ color: 'pink', attack: 0.2, decay: 0.3, gain: 0.9, filter: { type: 'bandpass', from: 240, to: 2600, q: 0.8 } })
+  for (const from of [55, 56.4, 82]) body.tone({ type: 'sawtooth', from, to: from * 1.5, glide: 0.3, attack: 0.19, decay: 0.5, gain: 0.3, filter: { type: 'lowpass', from: 260, to: 1300 } })
+  thud(body, 0.2, 110, 40, 0.6, 0.9)
+  whump(body, 0.2, 320, 0.2, 1)
+  crack(kit, 0.2, 1900, 0.6, 0.04)
 }
 
 export type EffectName = keyof typeof RECIPES

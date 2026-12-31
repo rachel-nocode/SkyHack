@@ -101,10 +101,19 @@ describe('the small rewards', () => {
 })
 
 describe('overdrive', () => {
-  it('is named when it starts, and ends without a word', () => {
+  it('is named when a new one starts, and ends without a word', () => {
     const race = inArea()
-    expect(headline({ type: 'overdrive', on: true }, race)?.title).toBe('Overdrive')
-    expect(headline({ type: 'overdrive', on: false }, race)).toBeNull()
+    expect(headline({ type: 'overdrive', on: true, blast: true }, race)?.title).toBe('Overdrive')
+    expect(headline({ type: 'overdrive', on: true, blast: false }, race)).toBeNull()
+    for (const say of [headline, reward]) expect(say({ type: 'overdrive', on: false, left: 0 }, race)).toBeNull()
+  })
+
+  it('says when a part of it was saved, but not over what a gate has to say', () => {
+    const race = inArea()
+    const saved = { type: 'overdrive', on: false, left: 0.4 } as const
+    expect(reward(saved, race)?.title).toBe('Fire saved')
+    race.phase = 'finished'
+    expect(reward(saved, race)).toBeNull()
   })
 
   it('says what a car was worth', () => {

@@ -50,6 +50,13 @@ On December 30, Rachel played the live game and sent four short messages. This i
 
 Rachel's MacBook was not connected that evening, so all four were made in Claude's own workspace and not in WebStorm.
 
+## One sentence, two surprises
+
+On December 31, Rachel wrote from a phone: "We need a way to pause and I want to turn off the fire if I need to save it."
+
+- **There already was a pause button.** It only worked with no other finger on the glass, because a phone makes no click while a second finger is down. In this game a second finger is nearly always down. Every test had tapped with one. Now a test steers with the left thumb, holds nitro with the right one, and pauses with a third finger. It does so in every moment of a ride, up to the cloud between two areas.
+- **Saving the fire sounded easy.** One tap puts it out, and the next one lights what is left. Then robot riders switched it on and off as fast as they could, and won 69 of 100 races instead of 39. So lighting it again now costs one beat of music. With that price, the trick wins 40 races in 100, and riding normally wins 45.
+
 ## Six bugs worth telling
 
 ### The black lines only a phone could see

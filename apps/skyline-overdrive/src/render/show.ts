@@ -253,7 +253,7 @@ export class Show {
         camera.punch(4)
         break
       case 'overdrive':
-        this.showOverdrive(event.on, race)
+        this.showOverdrive(event, race)
         break
       case 'smashed':
         this.showSmash(race.traffic.flung.at(-1)!, race)
@@ -277,14 +277,16 @@ export class Show {
     return this.crew.player.actor
   }
 
-  private showOverdrive(on: boolean, { player }: Race): void {
+  /** Lighting a rest again is a smaller moment than setting off a new one. */
+  private showOverdrive(event: Extract<RaceEvent, { type: 'overdrive' }>, { player }: Race): void {
     const { overdrive, sparks, camera } = this
-    overdrive.turn(on)
-    this.whiteout = on ? 0.45 : 0.25
-    camera.shake(on ? 0.5 : 0.3)
-    if (!on) return
+    const blast = event.on && event.blast
+    overdrive.turn(event.on, blast)
+    this.whiteout = blast ? 0.45 : 0.25
+    camera.shake(blast ? 0.5 : 0.3)
+    if (!event.on) return
     sparks.ignite(player)
-    camera.punch(17)
+    camera.punch(blast ? 17 : 8)
     this.rush = 1
   }
 

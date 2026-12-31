@@ -32,7 +32,7 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 | Nitro | W, Up or Shift | Right trigger | Nitro button |
 | Overdrive | Q or F | Either bumper | The flame |
 | Brake | S or Down | Left trigger | Left thumb, down |
-| Pause | Esc or P | Start | Pause button |
+| Pause | Esc or P | Start | The button at the top |
 
 ## How to win
 
@@ -40,6 +40,7 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 - **Let the road do the work.** Kick a rider into the barrier, over the edge or into traffic. A crash hurts them far more than a hit.
 - **Strike while they wind up.** That is a counter, and it does double damage.
 - **Fill the ring, then let go.** Fighting with style fills it. When the flame lights up, press Q. For four bars of music the world slows down and you don't, every hit is huge, and cars fly out of your way.
+- **Save your fire.** Nobody left to hit? Press Q again. The fire goes out, and what is left waits for the next fight, even in the next area.
 - **Let cars hurt themselves.** When a car's lights flash, brake or boost. It swings past you, into the barrier or into one of its own.
 - **Send barrels back.** Swing at them as they roll towards you. One swing is enough for two.
 - **Grab better weapons.** Ride through the sledges and chains on the road.

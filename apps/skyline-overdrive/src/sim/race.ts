@@ -50,8 +50,9 @@ export interface Kit {
   weapon: WeaponId
   uses: number
   nitro: number
-  /** How full the overdrive meter is, from 0 to 1. */
+  /** How full the overdrive meter is, from 0 to 1, and whether that is the rest of one that was saved. */
   meter: number
+  rest: boolean
   /** Where across the road they ride, and how fast. */
   x: number
   v: number
@@ -200,8 +201,8 @@ export class Race {
 
   /** What the player takes along to the next road. */
   get kit(): Kit {
-    const { player: { weapon, uses, x, v }, nitro, overdrive: { meter } } = this
-    return { weapon, uses, nitro, meter, x, v }
+    const { player: { weapon, uses, x, v }, nitro, overdrive: { meter, rest } } = this
+    return { weapon, uses, nitro, meter, rest, x, v }
   }
 
   /** True while the player has the controls. That is behind the last gate too, if the road goes on there. */
@@ -211,10 +212,10 @@ export class Race {
   }
 
   /** Nobody starts with less nitro than they would have without a kit. */
-  private unpack({ nitro, meter, ...rider }: Kit): void {
+  private unpack({ nitro, meter, rest, ...rider }: Kit): void {
     Object.assign(this.player, rider)
+    Object.assign(this.overdrive, { meter, rest })
     this.nitro = Math.max(this.nitro, nitro)
-    this.overdrive.meter = meter
   }
 
   /** Puts someone new on the road. They keep the same id, and place in `rivals`, for the whole ride. */
@@ -271,7 +272,7 @@ export class Race {
     this.phase = 'finished'
     this.boosting &&= this.riding
     this.takedown = null
-    if (this.overdrive.stop()) this.endOverdrive()
+    if (this.overdrive.save()) this.endOverdrive()
     if (player.state === 'down') Object.assign(player, { state: 'ride', health: PLAYER_HEALTH })
     const { scale, hold, recover } = FINISH[this.riding ? 'ridesOn' : 'over']
     this.slow.start(scale, hold, recover)
@@ -332,30 +333,38 @@ export class Race {
     const { overdrive, input } = this
     if (this.phase === 'racing') {
       if (overdrive.cheer(input.cheer, realDt)) this.emit({ type: 'overdriveReady' })
-      if (input.overdrive && this.player.state !== 'down' && overdrive.start()) this.startOverdrive()
+      const blast = !overdrive.rest
+      if (input.overdrive && this.player.state !== 'down' && overdrive.tap()) {
+        if (overdrive.on) this.startOverdrive(blast)
+        else this.endOverdrive()
+      }
     }
     if (overdrive.tick(realDt)) this.endOverdrive()
   }
 
-  /** Everything slows down but the player, and whoever is near loses their balance. */
-  private startOverdrive(): void {
-    const { player, slow, score } = this
+  /** Everything slows down but the player. */
+  private startOverdrive(blast: boolean): void {
     this.takedown = null
-    score.boost = OVERDRIVE_POINTS
-    slow.stop()
-    slow.start(0.1, 0.12, 0.2)
+    this.score.boost = OVERDRIVE_POINTS
+    this.slow.stop()
+    if (blast) this.blast()
+    this.emit({ type: 'overdrive', on: true, blast })
+  }
+
+  /** Whoever is near loses their balance. */
+  private blast(): void {
+    this.slow.start(0.1, 0.12, 0.2)
     for (const rival of this.rivals) {
       if (rival.state === 'down' || Math.abs(this.stepsTo(rival)) > OVERDRIVE_BLAST) continue
       this.daze(rival, BLAST.dazed)
-      if (!isHeavy(rival.body)) rival.vx = sideOf(rival.x - player.x) * BLAST.shove
+      if (!isHeavy(rival.body)) rival.vx = sideOf(rival.x - this.player.x) * BLAST.shove
     }
-    this.emit({ type: 'overdrive', on: true })
   }
 
   private endOverdrive(): void {
     this.score.boost = 1
     this.player.safe = Math.max(this.player.safe, TAKEDOWN_GRACE)
-    this.emit({ type: 'overdrive', on: false })
+    this.emit({ type: 'overdrive', on: false, left: this.overdrive.meter })
   }
 
   /** Points for doing something with style. They fill up the next overdrive too. */
@@ -827,7 +836,7 @@ export class Race {
       this.slow.start(0.06, 0.1, 0.14)
       return
     }
-    if (this.overdrive.stop()) this.endOverdrive()
+    if (this.overdrive.save()) this.endOverdrive()
     const { scale, hold, recover } = TAKEDOWN[isBoss(rival.profile) ? 'last' : rival.profile.minor ? 'minor' : overEdge ? 'edge' : 'usual']
     this.slow.start(scale, hold, recover)
     this.takedown = { rival, side, overEdge, age: 0, left: hold + recover }

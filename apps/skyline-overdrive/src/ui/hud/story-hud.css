@@ -183,6 +183,15 @@
 }
 
 @media (max-aspect-ratio: 23 / 20) {
+  /* Leaves room for the clock and the pause button on the smallest phones, even with everyone still on the road. */
+  .wave small {
+    font-size: min(clamp(17px, 2.7vmin, 28px), 4.5vw);
+  }
+
+  .foe svg {
+    height: min(clamp(17px, 2.9vmin, 30px), 4.4vw);
+  }
+
   /* The road is right next to the number, so what goes into the battery shows on the heart. */
   .charge em {
     position: absolute;
@@ -203,6 +212,6 @@
   /* Below the corners there is room for a wide one. */
   .boss-bar {
     width: 60vw;
-    margin: calc(var(--corners) - var(--top) - 29px) 0 0 -13vw;
+    margin: calc(var(--corners) - var(--top) - var(--pause) / 2 - 21px) 0 0 -13vw;
   }
 }

@@ -67,7 +67,7 @@ export function headline(event: RaceEvent, race: Race): Message | null {
     case 'leap':
       return { title: 'Hold on', tone: 'cool' }
     case 'overdrive':
-      return event.on ? { title: 'Overdrive' } : null
+      return event.on && event.blast ? { title: 'Overdrive' } : null
     case 'escaped':
       return { title: `${nameOf(race, event.rider)} is getting away`, tone: 'cool' }
     case 'finish':
@@ -95,6 +95,8 @@ export function reward(event: RaceEvent, race: Race): Message | null {
       return { title: 'Near miss', detail: `+${event.score}` }
     case 'smashed':
       return { title: 'Smashed', detail: `+${POINTS.smash}` }
+    case 'overdrive':
+      return !event.on && event.left > 0 && race.phase === 'racing' ? { title: 'Fire saved' } : null
     case 'blocked':
       return { title: rivalOf(race, event.rider).tanks.length > 0 ? 'Only the tanks break' : 'Blocked. Kick to break it', tone: 'cool' }
     case 'ramMissed':
