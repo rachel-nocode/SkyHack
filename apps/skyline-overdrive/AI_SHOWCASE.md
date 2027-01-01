@@ -180,6 +180,10 @@ One ride does no harm, and no test would ever notice. A day at a booth would lea
 
 Rachel picked the three biggest changes to how the game plays from a list on December 29. Two of them were built inside WebStorm: Overdrive and the champion's ghost. The third, a new power at every gate, was written in Claude's own workspace, and so was the new look. WebStorm's green Run button then put both through every check.
 
+![WebStorm with the rules of the race open. The word Move is marked in red. Below, a table of robot riders, and 15 passed tests](docs/webstorm-finds-a-mistake.jpg)
+
+*Overdrive's first evening. Nobody had told this file what a `Move` is, so WebStorm marks it in red. Below are the race tests its Run button had run just before, with robot riders of three skills.*
+
 | | |
 |---|---|
 | Tool | WebStorm 2026.3.2 on Rachel's two Macs. On the MacBook its built-in MCP server was switched on, which lets Claude work inside the editor |
@@ -193,7 +197,15 @@ Rachel picked the three biggest changes to how the game plays from a list on Dec
 | Who holds the keys | WebStorm asks a person before an AI may start a program. We left that switched on |
 | What happened outside it | The numbers were found first, in a throwaway copy: Overdrive's with about 1,500 robot rides, and how small and how exact a ghost can be. Pictures, sound levels, phone checks and the reading of codes happened on a second computer |
 
+![A box from WebStorm: an AI wants to run Play. The buttons say Deny and Allow](docs/webstorm-asks-first.jpg)
+
+*An AI wants to start the game, and WebStorm asks a person first. The box that would stop the questions stayed empty.*
+
 ### How the ghost went through it
+
+![WebStorm with the tests for the square codes open. On the right, a list of nine test runs from one evening and the next morning, all passed](docs/webstorm-runs-the-tests.jpg)
+
+*The tests for the square codes. On the right are the runs that passed, from one evening to the next morning.*
 
 | December 30, New York time | What happened |
 |---|---|

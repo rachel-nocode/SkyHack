@@ -85,6 +85,7 @@ React draws the menus. Three.js draws the world. Everything else is written for 
 | `src/ui` | Menus, the race display, touch controls, the poster |
 | `art` | Python scripts that sculpt every bike, vehicle and person with Blender, work out the light in the hospital, paint the skies and the mist, and make the paper of the menus |
 | `dev` | Pages for looking at any spot on the road, hearing any sound, and checking for glitches on phones. Never part of the built game |
+| `docs` | Pictures of WebStorm at work, for the story of how this was made |
 
 Every bike, truck, rider, building, sound and song is original. No stock models, pictures or samples.
 
