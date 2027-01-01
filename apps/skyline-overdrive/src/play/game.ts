@@ -65,6 +65,10 @@ const TAP_LANDS = 0.4
 /** Seconds without a touch before a screen gives way to the next person, and once there is a poster to share. */
 const PATIENCE: Partial<Record<Screen, number>> = { results: 45, report: 120, ending: 150 }
 const SHARING_LIMIT = 150
+/** At home a pause may last all night. With a crowd's screen next to it, this is a booth, and the next person is waiting. */
+const PAUSE_LIMIT = 90
+/** The crowd's screen says every second that it is there. Without a word for this many seconds, it is not. */
+const CROWD_GONE = 5
 const BOOTH_EVERY = 0.2
 /** Slower than this, a bike has as good as stopped. */
 const STANDING = 2
@@ -115,6 +119,8 @@ export class Game {
   private idle = 0
   private patience = Infinity
   private sinceBooth = 0
+  /** Seconds since the crowd's screen last said that it is there. */
+  private sinceCrowd = Infinity
   /** When this screen came up, on the page's own clock. */
   private openedAt = 0
   /** Roads are laid one at a time. Only the last one asked for gets used. */
@@ -135,7 +141,10 @@ export class Game {
     this.show.weather.onStrike = (distance) => this.live && sound.thunder(distance)
     this.show.onFirework = (distance) => this.live && sound.play('firework', Math.min(1, 34 / distance))
     this.radio.changes.listen((line) => this.live && sound.play(line ? 'radioOn' : 'radioOff'))
-    this.booth.listen((message) => message.type === 'cheer' && this.controls.hear(message.loudness))
+    this.booth.listen((message) => {
+      if (message.type === 'cheer') this.controls.hear(message.loudness)
+      if (message.type === 'watching') this.sinceCrowd = 0
+    })
     this.controls.onDevice = (device) => this.change({ device })
     this.controls.onMenu = (key) => this.pressed(key)
     this.controls.onTouch = () => {
@@ -183,6 +192,7 @@ export class Game {
     const over = race.phase === 'finished' && !race.riding
     if (!this.underway || over || paused === state.paused) return
     this.sound.play(paused ? 'uiBack' : 'uiConfirm')
+    this.idle = 0
     this.change({ paused })
   }
 
@@ -283,9 +293,11 @@ export class Game {
   step(dt: number): void {
     const input = this.controls.read(dt)
     this.idle += dt
+    this.sinceCrowd += dt
     if (this.state.paused) {
       this.show.hold(this.race, dt)
       this.sound.update(this.race, input, 0, dt)
+      if (this.idle > PAUSE_LIMIT && this.sinceCrowd < CROWD_GONE) void this.toTitle()
     } else if (!this.visible) {
       // In the middle of the mist, the engine and the radio are all there is.
       this.sound.update(this.race, input, this.volume, dt)

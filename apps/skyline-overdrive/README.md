@@ -22,6 +22,8 @@ npm run dev
 
 Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or newer.
 
+In WebStorm, open the main folder of this repo. **Install**, **Play**, **Test the rules** and **Check everything** are ready next to the green Run button.
+
 ## Controls
 
 | | Keyboard | Gamepad | Touch |
@@ -60,12 +62,12 @@ If the battery runs out, only that area starts again, and a little kinder each t
 
 - **Quick race** is the one for a queue. Everyone gets a full ride: a crash costs time and places, never the ride.
 - **Somebody to beat.** The best ride of the day comes back as a ghost made of light, exactly where that rider was at that moment. Until somebody beats it, that is ACE, who ships with the game.
-- **Crowd screen.** Press **Crowd screen** on the start page, or add `#crowd` to the address. Put that window on a second monitor. It shows who is riding and today's best scores. The view behind them follows the ride.
+- **Crowd screen.** Press **Crowd screen** on the start page, or add `#crowd` to the address. Put that window on a second monitor. It shows who is riding and today's best scores. The view behind them follows the ride. While it is open, the computer's screens stay on.
 - **The crowd can help.** Press Shift+O on the crowd screen, then **Listen to the crowd**. Now cheering fills the rider's Overdrive. Only how loud it is gets used. No sound is kept or sent anywhere.
 - **Something to take home.** Every quick race makes a poster with the rider's photo, tag, place and time, and a square code. Whoever scans the code races that very ride on their own phone. The crowd screen shows the champion's code, so the whole room can try.
 - **No internet needed.** Scores and the crowd screen live on that one computer. Only the phones that scan a code need to be online.
 - **One file.** `npm run build:single` folds the whole game into `dist-single/index.html`. Copy it to a USB stick and double-click it.
-- **Runs itself.** With nobody there, it plays a reel of its best moments. The results make way for the next rider by themselves.
+- **Runs itself, all day.** With nobody there, it plays a reel of its best moments. The results make way for the next rider by themselves. While the crowd screen is open, so does a ride that somebody left on pause. Ride after ride, nothing piles up in the memory. If you leave out the crowd screen, switch off sleep and the screen saver.
 - **Staff panel.** The same Shift+O also downloads the scores or clears the day.
 
 If a machine struggles, add `?quality=low` to the address. The game also lowers its own picture quality when it has to.
@@ -111,7 +113,7 @@ Phones draw black dots and white glare where a computer hides the same mistake. 
 
 1. Run `npm run dev`.
 2. Open `/dev/phone-check.html` on the address it prints. A computer works, because the page makes it as strict as an iPhone. A real phone on the same Wi-Fi is better still.
-3. Wait while it rides every road and the last scene. It counts broken pixels, shows where they are, times the pictures and tries the sound. In a hurry, add `?rides=2,5` to the address to pick a few.
+3. Wait while it rides every road and the last scene. It counts broken pixels, shows where they are, times the pictures and tries the sound. At the end it makes sure that rides leave nothing behind in the memory. In a hurry, add `?rides=2,5` to the address to pick a few.
 
 One more page, `/dev/flash-check.html`, looks for lights and patterns that flash more than three times in a second. That can harm people with epilepsy, and a game for a big screen in a hall has to be safe for everyone. One of its riders presses every button as fast as it can, like an excited child at a booth. While you play, the picture also counts its own flashes, and dims a little before there are too many.
 

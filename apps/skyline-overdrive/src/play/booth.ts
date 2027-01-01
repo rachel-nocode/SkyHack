@@ -29,6 +29,8 @@ export type BoothMessage =
   | { type: 'scores'; entries: ScoreEntry[]; newest?: string }
   /** From the crowd's window to the player's: how loud it is over there, from 0 to 1. */
   | { type: 'cheer'; loudness: number }
+  /** From the crowd's window, every second, for as long as it is open. */
+  | { type: 'watching' }
 
 /**
  * Links the player's window to the crowd's window on the same machine.

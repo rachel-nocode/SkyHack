@@ -15,8 +15,9 @@ import { TRIPS, type Trip } from './trips'
 /**
  * Developer-only page that goes on every ride there is and counts broken pixels: the black dots and white glare
  * that iPhones draw when a shader gets a sum wrong. Devices that forgive those sums are made strict first.
- * It also times the pictures and tries the sound. Open /dev/phone-check.html on a computer, or on a phone on the
- * same Wi-Fi. Add ?quality=high to pick a quality, and ?rides=0,3 to go on only some of the rides.
+ * It also times the pictures, tries the sound, and makes sure that rides leave nothing behind in the memory. Open
+ * /dev/phone-check.html on a computer, or on a phone on the same Wi-Fi. Add ?quality=high to pick a quality, and
+ * ?rides=0,3 to go on only some of the rides.
  */
 
 const LAST_SCENE = TRIPS.length
@@ -28,6 +29,8 @@ const EVERY = 50
 const MOMENTS: ReadonlySet<RaceEventType> = new Set(['knockout', 'wreck', 'blast', 'leap', 'land', 'finish', 'power', 'arc', 'rammed', 'spared'])
 const CLOSE_UPS = 4
 const BETWEEN_CLOSE_UPS = 0.25
+/** After this many seconds the first of the gang have been on the screen. */
+const UNDERWAY = 12
 /** A screen that shows 60 pictures a second needs each one within this many milliseconds. */
 const SMOOTH = 1000 / 60
 
@@ -148,6 +151,29 @@ async function lastScene(): Promise<void> {
   }
 }
 
+/**
+ * How many pictures and shapes stay in the graphics card's memory every time two rides have come and gone.
+ * At a booth they come and go all day long, so it has to be none.
+ */
+async function leftovers(): Promise<number> {
+  const comeAndGo = async () => {
+    for (const trip of [TRIPS[0], TRIPS[2]]) {
+      const playback = new Playback(show, trip)
+      for (let time = 0; time < UNDERWAY; time += STEP) playback.skip()
+      playback.step()
+      stage.render()
+      await nextFrame()
+    }
+    const { textures, geometries } = renderer.info.memory
+    return textures + geometries
+  }
+  note.textContent = 'Looking for anything that rides leave behind.'
+  // The first time round makes a few things that are meant to stay.
+  await comeAndGo()
+  const before = await comeAndGo()
+  return await comeAndGo() - before
+}
+
 /** Speakers and headphones run at different rates, and part of the sound has to match exactly. */
 function sound(): string {
   try {
@@ -165,12 +191,13 @@ function graphics(): string {
   return String(gl.getParameter(naming ? naming.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
 }
 
-function report(): void {
+function report(left: number): void {
   const { width, height } = stage.post.scene
   const sorted = times.toSorted((a, b) => a - b)
   const usual = sorted[Math.floor(sorted.length / 2)]
   const slow = sorted[Math.floor(sorted.length * 0.95)]
-  title.textContent = troubles.length === 0 ? 'No broken pixels' : `Broken pixels in ${troubles.length} pictures`
+  const verdict = troubles.length === 0 ? 'No broken pixels' : `Broken pixels in ${troubles.length} pictures`
+  title.textContent = left === 0 ? verdict : `${verdict}, and rides leave things behind`
   note.textContent = `Looked at ${times.length} pictures from ${chosen.length} whole ${chosen.length === 1 ? 'ride' : 'rides'}.`
   const rows = {
     'Usual picture': `${usual.toFixed(1)} ms`,
@@ -179,6 +206,7 @@ function report(): void {
     'Picture size': `${width} × ${height}, ${quality.id} quality`,
     'Graphics': graphics(),
     'Sound': sound(),
+    'Left behind': left === 0 ? 'nothing' : `${left} more things in the memory every time`,
     'Maths': honest ? 'this device’s own' : 'made as strict as an iPhone’s, which is slower',
   }
   facts.replaceChildren(...Object.entries(rows).flatMap((row) => row.map((text, i) => {
@@ -199,7 +227,7 @@ function report(): void {
 title.textContent = 'Checking'
 if (honest || seesTrouble()) {
   for (const number of chosen) await (number === LAST_SCENE ? lastScene() : travel(TRIPS[number]))
-  report()
+  report(await leftovers())
 } else {
   title.textContent = 'This device can’t be checked'
   note.textContent = 'It hides broken numbers, or won’t let the page read the picture back.'

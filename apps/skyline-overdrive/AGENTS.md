@@ -25,7 +25,7 @@ Read [README.md](README.md) for the layout and [GAME_PLAN.md](GAME_PLAN.md) for 
 
 ## What test computers hide
 
-After changing the picture or the sound, run `npm run dev` and open `/dev/phone-check.html`. It must say "No broken pixels", and that the sound works. It rides every road: a new place or scene belongs in its list.
+After changing the picture or the sound, run `npm run dev` and open `/dev/phone-check.html`. It must say "No broken pixels", that the sound works, and that nothing is left behind: a booth runs all day, so whatever is made for a ride has to be thrown away after it, a rider's skeleton too. It rides every road: a new place or scene belongs in its list.
 
 **Sound.** Devices play at different rates: test browsers at 44,100 samples a second, many phones and computers at 48,000. Echoes only work when they are made at `ctx.sampleRate`.
 

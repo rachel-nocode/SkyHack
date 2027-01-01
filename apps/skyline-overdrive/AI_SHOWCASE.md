@@ -83,7 +83,7 @@ Nine powers are easy to think up and hard to keep fair. So every one has a test,
 - **The gang answers.** With every power you pick, the gang takes 9% more hits and the heart runs down 7% faster. Without that, the last area was a walk in the park.
 - **No best one.** If the robots win much more often with one power than with the others, it is too strong, and gets weaker until they don't.
 
-## Ten bugs worth telling
+## Eleven bugs worth telling
 
 ### The black lines only a phone could see
 
@@ -160,6 +160,12 @@ The rider who presses everything found one more thing. In some pictures of the l
 So Claude asked that question on sixty rides, sixty times a second: is there anything big between the camera and the rider? In the last fight there was, for up to eight seconds. The boss's truck could also stick to the back wheel for 26 seconds and push the player along.
 
 The boss measured from the middle of his truck to the middle of the bike, and his truck is almost fifteen metres long. He also had a favourite side, even with a wall there. Now he measures from his nose, pulls out to the side with room, and the camera stays on the rider's side of the truck. Nobody is hidden for longer than a blink any more, and the fight is as hard as before: the same robots win it as often.
+
+### The riders who never went home
+
+A booth runs all day. So Claude let robots ride again and again in one open page, and counted what was still there after each ride. Every ride left ten tiny pictures in the graphics card's memory: the bones of everybody who had ridden along. The films behind the start screen did the same, every few seconds.
+
+One ride does no harm, and no test would ever notice. A day at a booth would leave tens of thousands. Now riders take everything with them when they leave, and the phone check looks for anything that stays behind.
 
 ## What we'd tell the next team
 

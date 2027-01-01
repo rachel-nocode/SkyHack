@@ -6,6 +6,7 @@ import type { OverdriveState } from '../sim/overdrive'
 import type { StretchId } from '../sim/track'
 import { BACKDROPS } from './backdrops'
 import { gap, ordinal, points } from './format'
+import { useScreenOn } from './hooks'
 import { Slip } from './paper/slip'
 import { RideCode } from './ride-code'
 import { ScoreTable } from './score-table'
@@ -25,6 +26,7 @@ export function Board() {
   const [ride, setRide] = useState<LiveRide | null>(null)
   const heardAt = useRef(0)
   const { ear, toggle, jumper } = useCrowd()
+  useScreenOn()
   useEffect(() => {
     const link = new BoothLink()
     const stop = link.listen((message) => {
@@ -37,6 +39,7 @@ export function Board() {
       }
     })
     const check = window.setInterval(() => {
+      link.send({ type: 'watching' })
       if (Date.now() - heardAt.current > STALE) setRide(null)
     }, 1000)
     return () => {

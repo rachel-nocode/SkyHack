@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BODIES } from '../sim/bodies'
 import * as foes from '../sim/foes'
 import { ROSTER } from '../sim/roster'
@@ -10,6 +10,7 @@ import { ROAD_HALF_WIDTH } from '../sim/track'
 import { VEHICLE_SHAPES } from '../sim/traffic'
 import { EXHAUSTS, FRONT_AXLE, REAR_AXLE } from './bike-model'
 import { lookOf, PLAYER_LOOK } from './cast'
+import { Figure } from './figure'
 import { ELBOW, NECK, SHIFT, TALL } from './places/night-shift'
 import { RiderPose } from './pose'
 import { MACHINES, unpackHall, unpackMachine, unpackPieces, unpackRider, type MachineId, type Sculpture } from './sculptures'
@@ -108,6 +109,17 @@ describe('the sculpted rider', () => {
       const moved = still.multiplyMatrices(bone.matrixWorld, boneInverses[i]).elements
       new THREE.Matrix4().elements.forEach((value, k) => expect(moved[k], BONES[i]).toBeCloseTo(value, 5))
     })
+  })
+
+  // New riders come with every ride, all day long at an event. What one of them leaves behind piles up.
+  it('leaves nothing on the graphics card when somebody goes home', () => {
+    const figure = new Figure(PLAYER_LOOK, rider, new THREE.Texture(), 0)
+    // The renderer keeps the bones in a picture. It makes it when it first draws them.
+    const { boneTexture } = figure.meshes[0].skeleton.computeBoneTexture()
+    const gone = vi.fn()
+    for (const thing of [boneTexture!, figure.paint]) thing.addEventListener('dispose', gone)
+    figure.dispose()
+    expect(gone).toHaveBeenCalledTimes(2)
   })
 
   it('hangs every corner on real bones', () => {
