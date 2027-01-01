@@ -39,7 +39,7 @@ const MARKS: Record<string, Marks> = {
   Vesper: { number: '1', pattern: 'bolt', ink: '#ffd3e6', sponsor: '99.9 STATIC', shape: { crest: 'horns', bulk: 1.04 }, streamers: 2 },
   Runner: { number: '6', pattern: 'slash', ink: '#f6e6c4', sponsor: 'BIG SLEDGE', shape: { crest: 'none', bulk: 0.98 } },
   Bruiser: { number: '31', pattern: 'split', ink: '#1c1512', sponsor: 'BIG SLEDGE', shape: { crest: 'spikes', bulk: 1.22 } },
-  Fuse: { number: '3', pattern: 'hazard', ink: '#fff6cf', sponsor: 'LONG NOODLE', shape: { crest: 'fins', bulk: 0.98 } },
+  Bomber: { number: '3', pattern: 'hazard', ink: '#fff6cf', sponsor: 'LONG NOODLE', shape: { crest: 'fins', bulk: 0.98 } },
   Link: { number: '17', pattern: 'web', ink: '#f1f4f6', sponsor: '99.9 STATIC', shape: { crest: 'tail', bulk: 1.06 } },
   Maul: { number: '40', pattern: 'flame', ink: '#2b1608', sponsor: 'BIG SLEDGE', shape: { crest: 'block', bulk: 1.32 } },
   Razor: { number: '0', pattern: 'bolt', ink: '#d8fffa', sponsor: '99.9 STATIC', shape: { crest: 'horns', bulk: 1 } },

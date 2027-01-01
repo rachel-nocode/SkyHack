@@ -9,10 +9,10 @@ export function Stops({ journey, at, onPick }: { journey: Journey; at: number; o
       {AREAS.map(({ id, name }, i) => {
         const rank = journey.cleared[i]?.rank
         const kind = `${rank ? 'done' : i > open ? 'shut' : ''}${i === at ? ' here' : ''}`
-        const mark = <b>{rank ?? i + 1}</b>
+        const stop = <><b>{rank ?? i + 1}</b><small>{name}</small></>
         return (
           <li key={id} className={kind} aria-current={i === at ? 'step' : undefined}>
-            {onPick ? <button type="button" disabled={i > open} onClick={() => onPick(i)}>{mark}{name}</button> : <span>{mark}{name}</span>}
+            {onPick ? <button type="button" disabled={i > open} onClick={() => onPick(i)}>{stop}</button> : <span>{stop}</span>}
           </li>
         )
       })}

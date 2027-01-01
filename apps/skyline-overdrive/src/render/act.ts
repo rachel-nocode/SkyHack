@@ -95,7 +95,8 @@ export class BikeAct implements Act {
   private burnNitro(flames: Flames, time: number): void {
     const { boost, blaze, actor: { matrix, weaponTip } } = this
     if (boost < 0.04) return
-    const pulse = 0.86 + 0.14 * Math.sin(time * 71)
+    // The fire points right at the camera. In slow motion, one that grew and shrank a lot would flash five times a second.
+    const pulse = 0.9 + 0.04 * Math.sin(time * 71)
     for (const nozzle of EXHAUSTS) flames.add(matrix, nozzle, (0.35 + boost * 1.15 + blaze * 0.6) * pulse, 0.26 + boost * 0.12 + blaze * 0.12, this.jet)
     if (blaze < 0.04) return
     // The tyre burns too, and so does whatever they are swinging.

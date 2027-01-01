@@ -4,6 +4,7 @@ import { AREAS, deliveryThrough } from '../../sim/areas'
 import type { RaceEvent } from '../../sim/events'
 import { quickRace } from '../../sim/quick-race'
 import { Race } from '../../sim/race'
+import { POINTS } from '../../sim/score'
 import { hold, madeUp } from '../../sim/test-rides'
 import { headline, reward } from './messages'
 
@@ -48,6 +49,16 @@ describe('the words across the screen', () => {
     expect(headline({ type: 'waveCleared', number: GOLDEN.waves.length }, race)?.title).toBe('Road clear')
   })
 
+  it('leave the middle of the screen alone once the signs of a gate are lit', () => {
+    const race = inArea()
+    if (race.goal.kind === 'delivery') race.goal.offering = true
+    expect(headline({ type: 'waveCleared', number: GOLDEN.waves.length }, race)).toBeNull()
+  })
+
+  it('say when a crash was forgiven', () => {
+    expect(headline({ type: 'spared', side: 1 }, inArea())).toEqual({ title: 'Second chance', detail: 'That one did not count', tone: 'cool' })
+  })
+
   const wonIn = (area = GOLDEN) => {
     const race = inArea(area)
     race.player.s = area.course.length
@@ -89,6 +100,12 @@ describe('the small rewards', () => {
     expect(reward({ type: 'blocked', rider: rig?.id ?? 0, side: 1 }, race)?.title).toBe('Only the tanks break')
   })
 
+  it('say what the bike itself did to somebody', () => {
+    const rammed = { type: 'rammed', rider: 1, side: 1 } as const
+    expect(reward({ ...rammed, hard: true }, inArea())).toEqual({ title: 'Rammed', detail: `+${POINTS.heavy}` })
+    expect(reward({ ...rammed, hard: false }, inArea())?.title).toBe('Spiked')
+  })
+
   it('count up what there is at a gate', () => {
     expect(reward({ type: 'gateBonus', bonus: 'charge', score: 2209 }, inArea())).toEqual({ title: 'Battery left', detail: '+2,209' })
   })
@@ -101,10 +118,19 @@ describe('the small rewards', () => {
 })
 
 describe('overdrive', () => {
-  it('is named when it starts, and ends without a word', () => {
+  it('is named when a new one starts, and ends without a word', () => {
     const race = inArea()
-    expect(headline({ type: 'overdrive', on: true }, race)?.title).toBe('Overdrive')
-    expect(headline({ type: 'overdrive', on: false }, race)).toBeNull()
+    expect(headline({ type: 'overdrive', on: true, blast: true }, race)?.title).toBe('Overdrive')
+    expect(headline({ type: 'overdrive', on: true, blast: false }, race)).toBeNull()
+    for (const say of [headline, reward]) expect(say({ type: 'overdrive', on: false, left: 0 }, race)).toBeNull()
+  })
+
+  it('says when a part of it was saved, but not over what a gate has to say', () => {
+    const race = inArea()
+    const saved = { type: 'overdrive', on: false, left: 0.4 } as const
+    expect(reward(saved, race)?.title).toBe('Fire saved')
+    race.phase = 'finished'
+    expect(reward(saved, race)).toBeNull()
   })
 
   it('says what a car was worth', () => {

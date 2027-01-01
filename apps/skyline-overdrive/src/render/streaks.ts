@@ -30,7 +30,7 @@ void main() {
   vUv = position.xy * 2.0;
   float edge = 1.0 - smoothstep(0.34, 0.5, max(abs(near.x / uBox.x), abs(near.z / uBox.z)));
   vFade = uPower * edge * smoothstep(uNear * 0.3, uNear, dist) * (uThick / width);
-  gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+  gl_Position = projectionMatrix * (viewMatrix * vec4(world, 1.0));
 }
 `
 

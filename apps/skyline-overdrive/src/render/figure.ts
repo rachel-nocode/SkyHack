@@ -17,16 +17,17 @@ export class Figure {
   /** The body, and whatever is bolted to the helmet. */
   readonly meshes: readonly THREE.SkinnedMesh[]
   private readonly levels: ReadonlyArray<readonly THREE.BufferGeometry[]>
+  private readonly skeleton: THREE.Skeleton
   private readonly bones: readonly THREE.Matrix4[]
 
   /** `level` is how simple the model is: 0 is for close-ups. */
   constructor({ livery, shape }: Look, { pieces, pose }: Art['rider'], suit: THREE.Texture, level: number) {
     this.paint = createPaintMaterial(suitColors(livery.paint, livery.accent, livery.suit), { grime: 0.6, motion: 0, decal: 'suit', fill: FILL, glossy: true, sculpted: true })
     this.paint.paint.uDecal.value = suit
-    const skeleton = createSkeleton(pose, shape.bulk)
-    this.bones = skeleton.bones.map((bone) => bone.matrixWorld)
+    this.skeleton = createSkeleton(pose, shape.bulk)
+    this.bones = this.skeleton.bones.map((bone) => bone.matrixWorld)
     this.levels = [pieces.body, pieces[`crest.${shape.crest}`]]
-    this.meshes = this.levels.map((levels) => skinned(levels[level], this.paint, skeleton))
+    this.meshes = this.levels.map((levels) => skinned(levels[level], this.paint, this.skeleton))
   }
 
   setLevel(level: number): void {
@@ -45,6 +46,7 @@ export class Figure {
 
   dispose(): void {
     this.paint.dispose()
+    this.skeleton.dispose()
   }
 }
 

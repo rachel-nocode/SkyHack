@@ -2,6 +2,7 @@ import { Autopilot } from './autopilot'
 import type { RaceEvent, RaceEventType } from './events'
 import { ACROSS, ALONG, notesIn, type GhostRide } from './ghost'
 import { NEUTRAL_INPUT, Race, type RaceInput, type Ride } from './race'
+import { VEHICLE_SHAPES, type Vehicle } from './traffic'
 
 /** For the tests only: rides that go by as fast as the computer can count. */
 
@@ -42,7 +43,7 @@ export function hold(race: Race, input: Partial<RaceInput>, seconds: number): Ra
 }
 
 /** Taps a button once, and then lets go of everything. */
-export function tap(race: Race, button: 'strike' | 'kick', seconds: number): RaceEvent[] {
+export function tap(race: Race, button: 'strike' | 'kick' | 'overdrive', seconds: number): RaceEvent[] {
   return [...hold(race, { [button]: true }, FRAME / 2), ...hold(race, {}, seconds)]
 }
 
@@ -50,4 +51,12 @@ export function tap(race: Race, button: 'strike' | 'kick', seconds: number): Rac
 export function emptyRoad({ traffic }: Race): void {
   traffic.vehicles.length = 0
   traffic.step = () => {}
+}
+
+/** Puts a slow van in the player's way, this many metres ahead. */
+export function park({ player, traffic }: Race, ahead: number): Vehicle {
+  const { halfLength, halfWidth, height } = VEHICLE_SHAPES.van
+  const vehicle: Vehicle = { id: 99, kind: 'van', s: player.s + ahead, x: player.x, v: 20, halfLength, halfWidth, height, passed: false, paint: 0 }
+  traffic.vehicles.push(vehicle)
+  return vehicle
 }

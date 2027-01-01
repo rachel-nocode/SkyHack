@@ -8,7 +8,7 @@ const BORDER = 4
 export function RideCode({ link, children }: { link: string; children: ReactNode }) {
   const { path, size } = useMemo(() => outline(qrCode(link)), [link])
   return (
-    <figure className="ride-code">
+    <figure className="ride-code paper">
       <svg viewBox={`0 0 ${size} ${size}`} style={{ '--squares': size } as CSSProperties} shapeRendering="crispEdges" aria-hidden="true">
         <path d={path} />
       </svg>

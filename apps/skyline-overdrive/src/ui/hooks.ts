@@ -48,6 +48,23 @@ export function useMenu(game: Game | null, handle: (key: MenuKey) => void): void
   }, [game])
 }
 
+/** Keeps the computer's screens on while this one shows. For a screen that nobody touches, because a computer that feels alone goes dark. */
+export function useScreenOn(): void {
+  useEffect(() => {
+    let held: Promise<WakeLockSentinel | undefined> | undefined
+    // The browser lets go when the page is hidden, so this has to ask again when it comes back. Some devices always say no.
+    const hold = () => {
+      if (!document.hidden) held = navigator.wakeLock?.request('screen').catch(() => undefined)
+    }
+    hold()
+    document.addEventListener('visibilitychange', hold)
+    return () => {
+      document.removeEventListener('visibilitychange', hold)
+      void held?.then((lock) => lock?.release())
+    }
+  }, [])
+}
+
 /** Writes text only when it changed, because touching the page costs time. */
 export function write(element: Element | null, text: string): void {
   if (element && element.textContent !== text) element.textContent = text

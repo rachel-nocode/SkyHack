@@ -2,8 +2,10 @@ import { isHeavy } from './bodies'
 import type { ChargeSource, GateBonus, RaceEvent } from './events'
 import type { Arrival, Goal } from './goal'
 import { clamp01, lerp, sideOf } from './math'
-import type { Race, RideStats } from './race'
+import { offerFor, wayAt, type PowerId } from './powers'
+import { PLAYER_ID, type Race, type RideStats } from './race'
 import { setMode, type Rival } from './rival'
+import { Rng } from './rng'
 import type { Fighter } from './roster'
 import type { Rank } from './score'
 import { LANES, TRACK_START, type Course } from './track'
@@ -63,6 +65,8 @@ export interface DeliveryStats extends RideStats {
 
 /** What a knockout puts back in the battery. */
 const GAIN = { minor: 0.1, usual: 0.17, heavy: 0.26, tank: 0.2 } as const
+/** And a hit, for whoever has a dynamo. */
+const HIT = 0.012
 const CELL = 0.14
 const WAVE_BONUS = 0.05
 const WRECK_COST = 0.17
@@ -70,7 +74,13 @@ const WRECK_COST = 0.17
 export const CHARGE_LOW = 0.3
 /** Every time an area is lost, the next try is a little kinder. */
 const MERCY = [1, 0.78, 0.6]
+/** The gang hears about it: for every power somebody brings, they are this much tougher, and the battery runs down this much faster. */
+const ANSWER = { health: 0.09, drain: 0.07 } as const
 const START_SPEED = 50
+/** This many metres before a gate its signs light up: time to read them, and to get over to the right one. */
+const SIGNS_ON = 320
+/** Keeps what waits in the gate apart from everything else that is left to chance. */
+const OFFERS = 0x51ab7e
 /** How many metres away the gang turns up, and how far on they meet the player. The first of them are close from the start. */
 const APPEAR = {
   start: { ahead: 26, behind: 16, above: 24, meet: 120 },
@@ -79,7 +89,7 @@ const APPEAR = {
 const START_SECONDS = 0.5
 const DROP_HEIGHT = 11
 /** Heartbeats a minute, with the battery full and with it empty. */
-const PULSE = { full: 72, empty: 150 } as const
+export const PULSE = { full: 72, empty: 150 } as const
 /** Seconds the gate takes to come down once the player is through. */
 const GATE_SECONDS = 0.5
 /** Anyone this far ahead at the gate has already gone. */
@@ -114,6 +124,12 @@ export class Delivery implements Goal {
   wave = 0
   wrecks = 0
   won = false
+  /** The powers that wait in the gate, from left to right. The last road has none, because it ends at a door. */
+  offer: readonly PowerId[] = []
+  /** True from the moment the signs light up. */
+  offering = false
+  /** The one the player rode through. */
+  picked: PowerId | null = null
   stats: DeliveryStats | null = null
   private readonly mercy: number
   private readonly due: { entrance: Entrance; wait: number }[] = []
@@ -155,9 +171,10 @@ export class Delivery implements Goal {
   }
 
   setUp(race: Race): void {
+    if (!this.arrival) this.offer = offerFor(race.powers, new Rng(race.seed ^ OFFERS))
     race.traffic.crowd = this.current.crowd
     Object.assign(race.player, { s: TRACK_START + 15, x: LANES[1], v: START_SPEED })
-    race.begin()
+    if (!race.waits) race.begin()
   }
 
   attackers(): number {
@@ -166,14 +183,19 @@ export class Delivery implements Goal {
 
   step(race: Race, dt: number): void {
     const { player, track } = race
-    if (!race.takedown) this.drain(race, this.area.drain * dt)
+    if (!race.takedown) this.drain(race, this.area.drain * answer(race, ANSWER.drain) * dt)
     if (this.charge <= 0) {
       this.end(race, false)
       return
     }
     this.checkWave(race, dt)
     this.admit(race, dt)
-    if (player.s >= track.course.length) this.end(race, true)
+    const ahead = track.course.length - player.s
+    if (ahead < SIGNS_ON && !this.offering && this.offer.length > 0) {
+      this.offering = true
+      race.emit({ type: 'offer' })
+    }
+    if (ahead <= 0) this.end(race, true)
   }
 
   tick(race: Race, dt: number): void {
@@ -209,7 +231,8 @@ export class Delivery implements Goal {
     else if (event.type === 'wreck') {
       this.wrecks += 1
       this.drain(race, WRECK_COST)
-    } else if (event.type === 'tankBurst') {
+    } else if (event.type === 'hit' && event.attacker === PLAYER_ID && race.powers.has('dynamo')) this.recharge(race, HIT, 'dynamo')
+    else if (event.type === 'tankBurst') {
       this.recharge(race, GAIN.tank, 'tank')
       if (event.left <= 2) this.sendBackup()
     }
@@ -281,10 +304,17 @@ export class Delivery implements Goal {
       this.reward(race, 'charge', this.charge)
       if (this.wrecks === 0) this.reward(race, 'clean')
       if (knockouts >= this.size) this.reward(race, 'everyone')
+      this.pick(race)
     }
     const merit = (knockouts / this.size) * 55 + this.charge * 20 + Math.max(0, 25 - this.wrecks * 12)
     const [, rank] = RANKS.find(([least]) => merit >= least) ?? RANKS[RANKS.length - 1]
     this.stats = { ...race.finish(), rank: won ? rank : 'C', foes: this.size, wrecks: this.wrecks, charge: this.charge }
+  }
+
+  private pick(race: Race): void {
+    if (this.offer.length === 0) return
+    this.picked = this.offer[wayAt(race.player.x)]
+    race.emit({ type: 'power', id: this.picked })
   }
 
   private reward(race: Race, bonus: GateBonus, share = 1): void {
@@ -293,6 +323,9 @@ export class Delivery implements Goal {
     race.emit({ type: 'gateBonus', bonus, score })
   }
 }
+
+/** How many times over something is what it would be for somebody without any powers. */
+const answer = ({ powers: { owned } }: Race, each: number): number => 1 + each * owned.length
 
 function gainFor({ profile, body }: Rival): number {
   return isHeavy(body) ? GAIN.heavy : profile.minor ? GAIN.minor : GAIN.usual
@@ -303,7 +336,7 @@ function enter(race: Race, { foe, from, x }: Entrance, tempo: number): void {
   const { player, track } = race
   const starting = race.time < START_SECONDS
   const appear = APPEAR[starting ? 'start' : 'later']
-  const rival = race.addRival({ ...foe, tell: foe.tell * tempo, rest: foe.rest * tempo }, { meetAt: player.s + appear.meet, leaveAt: Infinity, spacing: 4, hunts: true })
+  const rival = race.addRival({ ...foe, health: foe.health * answer(race, ANSWER.health), tell: foe.tell * tempo, rest: foe.rest * tempo }, { meetAt: player.s + appear.meet, leaveAt: Infinity, spacing: 4, hunts: true })
   const spread = race.rivals.filter((other) => other.state !== 'down').length * 7
   const behind = from === 'behind'
   rival.s = behind ? player.s - appear.behind - spread : Math.min(player.s + appear[from] + spread, track.end - 200)

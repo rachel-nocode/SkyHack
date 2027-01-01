@@ -30,7 +30,7 @@ export function FinalScore({ game, score }: { game: Game; score: number }) {
 }
 
 export function Stamp({ rank }: { rank: Rank }) {
-  return <b className="stamp" role="img" aria-label={`Rank ${rank}`}>{rank}</b>
+  return <b className="rank worn" role="img" aria-label={`Rank ${rank}`}>{rank}</b>
 }
 
 export function Facts({ facts }: { facts: ReadonlyArray<readonly [label: string, value: string]> }) {

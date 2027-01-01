@@ -12,7 +12,7 @@ void main() {
   vEdge = aEdge;
   // A ribbon running past the lens would fill the screen, so it fades out first.
   vGlow.a *= smoothstep(1.2, 5.0, length(cameraPosition - position));
-  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * (viewMatrix * vec4(position, 1.0));
 }
 `
 
@@ -20,11 +20,12 @@ const FRAGMENT = /* glsl */ `
 varying vec4 vGlow;
 varying float vEdge;
 void main() {
+  vec4 glow = clamp(vGlow, 0.0, 32.0);
   float across = max(0.0, 1.0 - abs(vEdge));
   float core = pow(across, 5.0);
-  vec3 color = vGlow.rgb * (across * across * 0.5 + core * 1.6) + vec3(core * 0.35 * max(vGlow.r, max(vGlow.g, vGlow.b)));
-  if (across * vGlow.a < 0.01) discard;
-  gl_FragColor = vec4(color * vGlow.a, min(vGlow.a * (across * across + core * 2.0), 1.0));
+  vec3 color = glow.rgb * (across * across * 0.5 + core * 1.6) + vec3(core * 0.35 * max(glow.r, max(glow.g, glow.b)));
+  if (across * glow.a < 0.01) discard;
+  gl_FragColor = vec4(color * glow.a, min(glow.a * (across * across + core * 2.0), 1.0));
 }
 `
 

@@ -11,7 +11,7 @@ const deliveryOf = (race: Race) => race.goal as Delivery
 
 /** The first moment in an area, with nobody else on the road but the gang. */
 function enter(area: Area = GOLDEN, losses = 0) {
-  const race = new Race(7, deliveryThrough(area, losses))
+  const race = new Race(7, deliveryThrough(area, { losses }))
   emptyRoad(race)
   return { race, goal: deliveryOf(race), events: hold(race, {}, FRAME / 2) }
 }
@@ -34,6 +34,28 @@ describe('the way into an area', () => {
     expect(waves(events)).toEqual([1])
     expect(race.rivals.length).toBeGreaterThan(0)
     for (const { s } of race.rivals) expect(Math.abs(s - race.player.s)).toBeLessThan(60)
+  })
+})
+
+describe('a ride that waits', () => {
+  const waiting = () => new Race(7, { ...deliveryThrough(GOLDEN), waits: true })
+
+  it('holds the whole world still, whatever the player does, until somebody says go', () => {
+    const race = waiting()
+    const { s, x, v } = race.player
+    expect(hold(race, { steer: 1, nitro: true, strike: true }, 5)).toHaveLength(0)
+    expect(race).toMatchObject({ still: true, time: 0, rivals: [], player: { s, x, v } })
+  })
+
+  it('starts slowly on the word go, and has time back at full speed within a second', () => {
+    const race = waiting()
+    race.begin()
+    hold(race, {}, FRAME)
+    expect(race.still).toBe(false)
+    expect(race.pace).toBeLessThan(0.1)
+    hold(race, {}, 1)
+    expect(race.pace).toBe(1)
+    expect(race.rivals.length).toBeGreaterThan(0)
   })
 })
 
@@ -262,14 +284,14 @@ describe('the road behind a gate', () => {
   it('is where riders arrive with everything they had, and never with less nitro than anyone else', () => {
     const { race: before } = enter()
     Object.assign(before.player, { weapon: 'chain', uses: 3, x: -4, v: 66 })
-    before.overdrive.meter = 0.6
+    Object.assign(before.overdrive, { meter: 0.6, rest: true })
     const arrive = (nitro: number) => {
       before.nitro = nitro
-      return new Race(8, deliveryThrough(AREAS[1], 0, before.kit))
+      return new Race(8, deliveryThrough(AREAS[1], { kit: before.kit }))
     }
     const usual = new Race(8, deliveryThrough(AREAS[1])).nitro
     const [full, empty] = [arrive(1), arrive(0)]
-    expect(full.kit).toEqual({ weapon: 'chain', uses: 3, x: -4, v: 66, meter: 0.6, nitro: 1 })
+    expect(full.kit).toEqual({ weapon: 'chain', uses: 3, x: -4, v: 66, meter: 0.6, rest: true, nitro: 1 })
     expect(empty.nitro).toBe(usual)
     expect(full.flyingStart).toBe(true)
     expect(full.phase).toBe('racing')
@@ -298,7 +320,7 @@ describe('the hospital', () => {
 describe('whole areas', () => {
   const seeds = Array.from({ length: 8 }, (_, i) => i * 17 + 5)
   const wins = (area: Area, skill: number, losses = 0) =>
-    seeds.filter((seed) => deliveryOf(rideOut(seed, skill, deliveryThrough(area, losses)).race).won).length
+    seeds.filter((seed) => deliveryOf(rideOut(seed, skill, deliveryThrough(area, { losses })).race).won).length
 
   it.each(AREAS)('$name can be won by somebody who knows the game', (area) => {
     expect(wins(area, 1)).toBeGreaterThanOrEqual(seeds.length - 1)

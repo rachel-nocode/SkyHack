@@ -3,7 +3,7 @@ import { AREAS, deliveryThrough } from './areas'
 import type { RaceEvent, RaceEventType } from './events'
 import { BRUISER, CRUSHER, HAULER, RUNNER, TOLLKEEPER } from './foes'
 import { Race } from './race'
-import { extraWidth } from './rider'
+import { extraLength, extraWidth } from './rider'
 import { setMode, type Rival } from './rival'
 import type { Fighter } from './roster'
 import { emptyRoad, FRAME, hold, tap } from './test-rides'
@@ -176,6 +176,41 @@ describe('the boss’s truck', () => {
     // Real time runs slowly after a tank bursts, so this is longer than the wait.
     const events = hold(race, {}, 12)
     expect(events.filter(({ type }) => type === 'joined')).toHaveLength(last.waves[1].backup?.length ?? 0)
+  })
+})
+
+describe('a truck that has to get by', () => {
+  /** How far its nose is behind the back wheel. Below zero they are side by side. */
+  const room = ({ player }: Race, truck: Rival) => player.s - truck.s - extraLength(truck, player)
+  const inTheWay = ({ player }: Race, truck: Rival) => Math.abs(truck.x - player.x) < extraWidth(truck, player) + 0.9
+
+  it.each([-7, -3, 0, 5, 7.8])('goes round the player instead of pushing them along, %d metres off the middle of the road', (x) => {
+    for (const foe of [HAULER, TOLLKEEPER]) {
+      for (const side of [-1, 1] as const) {
+        const { race, rivals: [truck] } = meet(foe)
+        race.player.x = x
+        setMode(truck, 'chase')
+        Object.assign(truck, { side, x, s: race.player.s - extraLength(truck, race.player) - 12 })
+        let seconds = 0
+        for (; room(race, truck) > 0 && seconds < 20; seconds += FRAME) {
+          hold(race, {}, FRAME / 2)
+          if (inTheWay(race, truck)) expect(room(race, truck)).toBeGreaterThan(1)
+        }
+        expect(seconds).toBeLessThan(5)
+      }
+    }
+  })
+
+  it('makes room for a player who is squeezed against the barrier', () => {
+    for (const side of [-1, 1]) {
+      const { race, rivals: [truck] } = meet(TOLLKEEPER)
+      const { player } = race
+      player.x = side * player.body.edge
+      Object.assign(truck, { s: player.s, x: side * (player.body.edge - 1), v: player.v })
+      hold(race, {}, FRAME / 2)
+      expect(Math.abs(player.x - truck.x)).toBeGreaterThan(player.body.halfWidth + truck.body.halfWidth - 0.01)
+      expect(Math.abs(player.x)).toBeLessThanOrEqual(player.body.edge)
+    }
   })
 })
 

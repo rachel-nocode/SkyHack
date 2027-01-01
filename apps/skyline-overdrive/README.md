@@ -4,11 +4,11 @@
 
 Motorcycle combat on a highway above the clouds. You carry a heart in a glowing box, and it has to reach the hospital before the battery runs out. The gang wants it back.
 
-![A truck with longhorns and a plough chases the rider over a bridge at sunrise](public/preview.jpg)
+![A rider from behind, with a glowing heart in the box on the bike. A paper ticket hangs from it](public/preview.jpg)
 
 There are two ways to play:
 
-- **Ride** is the story, in five areas. Each has its own place, its own enemies and a gate that slams shut behind you. Then a cloud rolls over, and you are on the next road. The whole way takes about seven minutes, and one tap.
+- **Ride** is the story, in five areas. Each has its own place and its own enemies, and ends at a gate with a new power for you. Then a cloud rolls over, and you are on the next road. The whole way takes about seven minutes, and one tap.
 - **Quick race** is eight riders and one road, over in about 80 seconds. The best rider of the day rides along, made of light. Afterwards you get a code to scan, and a friend can race you on their own phone.
 
 Made for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 3: Event Mini Game. It runs in a web browser, on computers and phones, with nothing to install.
@@ -22,6 +22,8 @@ npm run dev
 
 Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or newer.
 
+In WebStorm, open the main folder of this repo. **Install**, **Play**, **Test the rules** and **Check everything** are ready next to the green Run button.
+
 ## Controls
 
 | | Keyboard | Gamepad | Touch |
@@ -32,7 +34,7 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 | Nitro | W, Up or Shift | Right trigger | Nitro button |
 | Overdrive | Q or F | Either bumper | The flame |
 | Brake | S or Down | Left trigger | Left thumb, down |
-| Pause | Esc or P | Start | Pause button |
+| Pause | Esc or P | Start | The button at the top |
 
 ## How to win
 
@@ -40,9 +42,11 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 - **Let the road do the work.** Kick a rider into the barrier, over the edge or into traffic. A crash hurts them far more than a hit.
 - **Strike while they wind up.** That is a counter, and it does double damage.
 - **Fill the ring, then let go.** Fighting with style fills it. When the flame lights up, press Q. For four bars of music the world slows down and you don't, every hit is huge, and cars fly out of your way.
+- **Save your fire.** Nobody left to hit? Press Q again. The fire goes out, and what is left waits for the next fight, even in the next area.
 - **Let cars hurt themselves.** When a car's lights flash, brake or boost. It swings past you, into the barrier or into one of its own.
 - **Send barrels back.** Swing at them as they roll towards you. One swing is enough for two.
 - **Grab better weapons.** Ride through the sledges and chains on the road.
+- **Pick a power at every gate.** Three signs light up over the road. Ride under the one you want: left hits harder, the middle rides harder, and the right keeps the heart alive.
 
 If the battery runs out, only that area starts again, and a little kinder each time.
 
@@ -58,12 +62,12 @@ If the battery runs out, only that area starts again, and a little kinder each t
 
 - **Quick race** is the one for a queue. Everyone gets a full ride: a crash costs time and places, never the ride.
 - **Somebody to beat.** The best ride of the day comes back as a ghost made of light, exactly where that rider was at that moment. Until somebody beats it, that is ACE, who ships with the game.
-- **Crowd screen.** Press **Crowd screen** on the start page, or add `#crowd` to the address. Put that window on a second monitor. It shows who is riding and today's best scores. The view behind them follows the ride.
+- **Crowd screen.** Press **Crowd screen** on the start page, or add `#crowd` to the address. Put that window on a second monitor. It shows who is riding and today's best scores. The view behind them follows the ride. While it is open, the computer's screens stay on.
 - **The crowd can help.** Press Shift+O on the crowd screen, then **Listen to the crowd**. Now cheering fills the rider's Overdrive. Only how loud it is gets used. No sound is kept or sent anywhere.
 - **Something to take home.** Every quick race makes a poster with the rider's photo, tag, place and time, and a square code. Whoever scans the code races that very ride on their own phone. The crowd screen shows the champion's code, so the whole room can try.
 - **No internet needed.** Scores and the crowd screen live on that one computer. Only the phones that scan a code need to be online.
 - **One file.** `npm run build:single` folds the whole game into `dist-single/index.html`. Copy it to a USB stick and double-click it.
-- **Runs itself.** With nobody there, it plays a reel of its best moments. The results make way for the next rider by themselves.
+- **Runs itself, all day.** With nobody there, it plays a reel of its best moments. The results make way for the next rider by themselves. While the crowd screen is open, so does a ride that somebody left on pause. Ride after ride, nothing piles up in the memory. If you leave out the crowd screen, switch off sleep and the screen saver.
 - **Staff panel.** The same Shift+O also downloads the scores or clears the day.
 
 If a machine struggles, add `?quality=low` to the address. The game also lowers its own picture quality when it has to.
@@ -79,7 +83,7 @@ React draws the menus. Three.js draws the world. Everything else is written for 
 | `src/audio` | The sound: engines, impacts and music, all made from scratch in the browser |
 | `src/play` | One arcade machine: controls, sessions, the story, scores, rides that fit into a link, the crowd screen's connection |
 | `src/ui` | Menus, the race display, touch controls, the poster |
-| `art` | Python scripts that sculpt every bike, vehicle and person with Blender, work out the light in the hospital, and paint the skies and the mist |
+| `art` | Python scripts that sculpt every bike, vehicle and person with Blender, work out the light in the hospital, paint the skies and the mist, and make the paper of the menus |
 | `dev` | Pages for looking at any spot on the road, hearing any sound, and checking for glitches on phones. Never part of the built game |
 
 Every bike, truck, rider, building, sound and song is original. No stock models, pictures or samples.
@@ -109,7 +113,9 @@ Phones draw black dots and white glare where a computer hides the same mistake. 
 
 1. Run `npm run dev`.
 2. Open `/dev/phone-check.html` on the address it prints. A computer works, because the page makes it as strict as an iPhone. A real phone on the same Wi-Fi is better still.
-3. Wait while it rides every road and the last scene. It counts broken pixels, shows where they are, times the pictures and tries the sound. In a hurry, add `?rides=2,5` to the address to pick a few.
+3. Wait while it rides every road and the last scene. It counts broken pixels, shows where they are, times the pictures and tries the sound. At the end it makes sure that rides leave nothing behind in the memory. In a hurry, add `?rides=2,5` to the address to pick a few.
+
+One more page, `/dev/flash-check.html`, looks for lights and patterns that flash more than three times in a second. That can harm people with epilepsy, and a game for a big screen in a hall has to be safe for everyone. One of its riders presses every button as fast as it can, like an excited child at a booth. While you play, the picture also counts its own flashes, and dims a little before there are too many.
 
 ## Changing the models, the hospital and the skies
 
@@ -124,10 +130,11 @@ python halls.py hospital bake 96                         # work out its light, i
 python sky.py golden --draft     # paint a quick small sky
 python sky.py golden             # paint it at full size, in a few minutes
 python mist.py                   # paint a tuft of the cloud between two areas
+python paper.py                  # make the paper of the menus, and the wear in its ink
 ```
 
 The sky painter follows sunlight through every cloud, one dot at a time. In the hospital, Blender follows it from the window over the floor to the ceiling. That is far too slow for a phone, so the game loads the finished pictures and lights them with its own colours.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The typeface is [Barlow Condensed](https://github.com/jpt/barlow), under the SIL Open Font License.
+MIT. See [LICENSE](LICENSE). The typefaces have their own licences. Signs, bikes and suits are lettered in [Barlow Condensed](https://github.com/jpt/barlow), under the SIL Open Font License. The two on paper, Archivo and Special Elite, are [listed here](src/ui/fonts/README.md).

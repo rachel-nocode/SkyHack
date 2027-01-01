@@ -4,6 +4,7 @@ import { canShare, download, handOver } from '../play/share'
 import type { Photo } from '../render/photo'
 import { useGameState } from './hooks'
 import type { Choice } from './menu-list'
+import { loadTextures } from './paper/print'
 import { drawPoster, posterName, type Run } from './poster'
 
 export interface Poster {
@@ -18,11 +19,11 @@ function usePicture(photo: Photo | null, run: Run | null): Poster | null {
     if (!photo || !run) return
     let url = ''
     let unwanted = false
-    drawPoster(photo, run).toBlob((picture) => {
+    void loadTextures().then((textures) => drawPoster(photo, run, textures).toBlob((picture) => {
       if (!picture || unwanted) return
       url = URL.createObjectURL(picture)
       setPoster({ url, file: new File([picture], posterName(run), { type: picture.type }) })
-    }, 'image/jpeg', 0.92)
+    }, 'image/jpeg', 0.92))
     return () => {
       unwanted = true
       URL.revokeObjectURL(url)

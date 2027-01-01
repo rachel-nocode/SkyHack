@@ -2,7 +2,7 @@ import { areaAfter } from '../sim/areas'
 import { isHeavy, type RideId } from '../sim/bodies'
 import type { PickupKind, RaceEvent } from '../sim/events'
 import { clamp, clamp01, damp, lerp } from '../sim/math'
-import { OVERDRIVE_SECONDS } from '../sim/overdrive'
+import { isPulled } from '../sim/powers'
 import { PLAYER_ID, type Race, type RaceInput } from '../sim/race'
 import { extraLength, isWindingUp, type Rider } from '../sim/rider'
 import type { Rival } from '../sim/rival'
@@ -13,7 +13,7 @@ import type { Bank, SoundName } from './bank'
 import type { EngineKind, EngineSet } from './engine-loops'
 import { Gearbox, PlayerEngine, RivalEngine } from './engine-voice'
 import { Mixer, type PlayOptions } from './mixer'
-import type { SectionId } from './song'
+import { SONG, type SectionId } from './song'
 import { BAR_SECONDS, Soundtrack } from './soundtrack'
 
 const PICKUP_SOUND: Record<PickupKind, SoundName> = {
@@ -24,6 +24,7 @@ const EARS = 3
 const LOW_HEALTH = 30
 /** Seconds before the end of a takedown that the camera starts to race back. */
 const RUSH_BACK = 0.5
+const OVERDRIVE_BARS = SONG.overdrive.chords.length
 
 /** Listens to a race and plays what it hears. Like the picture, it never changes the race. */
 export class RaceAudio {
@@ -36,6 +37,8 @@ export class RaceAudio {
   private readonly ambience: Ambience
   private readonly lastPlayed = new Map<SoundName, number>()
   private readonly behind = new Set<number>()
+  /** What a magnet has already got hold of. */
+  private readonly pulled = new Set<number>()
   private storm = 0
   private boost = 0
   private airborne = 0
@@ -48,6 +51,8 @@ export class RaceAudio {
   private nextHeartbeat = 0
   private bossMet = false
   private rushing = false
+  /** False before a race, after it, and during a pause. */
+  private racing = false
 
   constructor(ctx: BaseAudioContext, bank: Bank, engines: EngineSet) {
     this.bank = bank
@@ -65,6 +70,7 @@ export class RaceAudio {
   /** Clears whatever the last race left behind. An engine that never stopped keeps running. */
   reset({ flyingStart }: Race): void {
     this.behind.clear()
+    this.pulled.clear()
     this.bossMet = false
     if (flyingStart) return
     this.gearbox.reset()
@@ -168,7 +174,7 @@ export class RaceAudio {
         this.play('overdriveReady', { space: 0.2 })
         break
       case 'overdrive':
-        this.turnOverdrive(event.on, race)
+        this.turnOverdrive(event, race)
         break
       case 'smashed':
         this.play('smash', { pan: event.side * 0.3, rate: vary(0.08), space: 0.25 })
@@ -197,7 +203,26 @@ export class RaceAudio {
         break
       case 'charge':
         // Cells have a sound of their own, and a wreck needs a moment to itself first.
-        if (event.from !== 'cell') this.play('charge', { delay: 0.35 })
+        if (event.from === 'dynamo') this.spaced('dynamo', 0.25, { delay: 0.3, rate: vary(0.05) })
+        else if (event.from !== 'cell') this.play('charge', { delay: 0.35 })
+        break
+      case 'offer':
+        this.play('signsOn', { space: 0.3 })
+        break
+      case 'power':
+        this.play('powerOn', { space: 0.25 })
+        mixer.duck(0.7, 0.5)
+        break
+      case 'arc':
+        this.play('arc', { ...this.from(race, event.to), delay: 0.03, rate: vary(0.08), space: 0.15 })
+        break
+      case 'rammed':
+        this.play(event.hard ? 'ram' : 'spikes', { ...this.from(race, event.rider), rate: vary(0.06), space: 0.15 })
+        mixer.duck(event.hard ? 0.6 : 0.3, 0.2)
+        break
+      case 'spared':
+        this.play('spared', { space: 0.25 })
+        mixer.duck(0.9, 0.8)
         break
       case 'chargeLow':
         this.play('chargeLow')
@@ -221,7 +246,8 @@ export class RaceAudio {
           this.play('powerDown', { space: 0.2 })
         } else {
           music.cut('finish')
-          this.play('go', { rate: 1, space: 0.3 })
+          // With a new power, the gate has already had its say.
+          if (!hasPicked(race)) this.play('go', { rate: 1, space: 0.3 })
           this.leadOn(race)
         }
         break
@@ -239,31 +265,40 @@ export class RaceAudio {
     if (goal.kind === 'delivery') this.play('heartbeat', { gain: lerp(1.1, 0.22, goal.charge) * this.world })
   }
 
-  /** Overdrive has four bars of the song to itself. */
-  private turnOverdrive(on: boolean, race: Race): void {
+  private turnOverdrive(event: Extract<RaceEvent, { type: 'overdrive' }>, race: Race): void {
     const { music } = this
-    if (on) {
-      this.play('overdriveOn', { space: 0.25 })
-      music.cut('overdrive')
+    if (event.on) {
+      this.play(event.blast ? 'overdriveOn' : 'overdriveAgain', { space: 0.25 })
+      this.burn(race, true)
     } else if (race.phase === 'racing') {
-      this.play('overdriveOff', { space: 0.2 })
+      this.play(event.left > 0 ? 'overdriveSaved' : 'overdriveOff', { space: 0.2 })
       // The band has already moved on by itself, unless it was cut short.
       if (music.playing === 'overdrive') music.cut(this.part(race))
     }
   }
 
+  /** Overdrive has a few bars of the song to itself. Whatever is left of it gets the last ones, so that both end together. */
+  private burn({ overdrive: { meter } }: Race, hard: boolean): void {
+    this.music.cut('overdrive', hard, (1 - meter) * OVERDRIVE_BARS)
+  }
+
   private swing(event: Extract<RaceEvent, { type: 'swing' }>, race: Race): void {
     const { rider, kind, weapon, side } = event
+    const own = rider === PLAYER_ID
     const name: SoundName = kind === 'kick' ? 'swingKick' : weapon === 'chain' ? 'swingChain' : weapon === 'hammer' || kind === 'ram' ? 'swingHeavy' : 'swingLight'
-    const place = rider === PLAYER_ID ? { pan: side * 0.25 } : this.from(race, rider)
+    const place = own ? { pan: side * 0.25 } : this.from(race, rider)
+    if (own && race.powers.has('arm')) this.play('swingReach', { ...place, rate: vary(0.08) })
     this.play(name, { ...place, gain: this.near(race, rider) * 0.9, rate: vary(0.1) })
   }
 
   private hit({ attacker, victim, kind, heavy, counter }: Extract<RaceEvent, { type: 'hit' }>, race: Race): void {
-    const other = attacker === PLAYER_ID ? victim : attacker
-    const name: SoundName = kind === 'kick' ? 'hitKick' : counter ? 'hitCounter' : heavy ? 'hitHeavy' : 'hitLight'
+    const { powers, overdrive } = race
+    const own = attacker === PLAYER_ID
+    const other = own ? victim : attacker
+    const name: SoundName = kind === 'kick' ? (own && powers.has('boots') ? 'hitBoots' : 'hitKick') : counter ? 'hitCounter' : heavy ? 'hitHeavy' : 'hitLight'
     this.play(name, { ...this.from(race, other), gain: 1, rate: vary(0.07), space: heavy || counter ? 0.12 : 0.04 })
     if (victim === PLAYER_ID) this.play('hitKick', { gain: 0.6, rate: 0.7 })
+    if (own && powers.has('fuse') && !overdrive.on) this.spaced('fuse', 0.3, { delay: 0.05, rate: vary(0.08) })
     if (heavy || counter) this.mixer.duck(0.5, 0.14)
   }
 
@@ -298,7 +333,13 @@ export class RaceAudio {
     this.hearRivals(race)
     this.hearRoad(race, dt)
     const racing = volume > 0.5 && race.phase === 'racing'
-    if (racing) this.warn(race)
+    if (racing) {
+      this.warn(race)
+      this.hearMagnet(race)
+    }
+    // The band plays on during a pause, but the fire waits.
+    if (racing && !this.racing && race.overdrive.on) this.burn(race, false)
+    this.racing = racing
     const rushing = race.takedown !== null && race.takedown.left < RUSH_BACK
     if (racing && rushing && !this.rushing) this.play('rushBack')
     this.rushing = rushing
@@ -391,6 +432,16 @@ export class RaceAudio {
     }
   }
 
+  /** Whatever starts to fly to the player. Its own sound comes when it gets there. */
+  private hearMagnet({ player, pickups, powers }: Race): void {
+    if (!powers.has('magnet')) return
+    for (const pickup of pickups) {
+      if (this.pulled.has(pickup.id) || !isPulled(player, pickup)) continue
+      this.pulled.add(pickup.id)
+      this.spaced('magnet', 0.5, { pan: sideways(pickup.x - player.x) })
+    }
+  }
+
   /** The part of the song that will fit, this many seconds from now. */
   private part({ player, rivals, track, pace }: Race, seconds = 0): SectionId {
     const fighting = this.bossMet && rivals.some(({ profile, state }) => isBoss(profile) && state !== 'down')
@@ -401,8 +452,9 @@ export class RaceAudio {
   private arrange(race: Race): void {
     const { rivals, overdrive } = race
     if (overdrive.on) {
-      // Called in the third bar, so the fourth leads into whatever comes next, right on time.
-      if (overdrive.meter < 0.5) this.music.cue(this.part(race, overdrive.meter * OVERDRIVE_SECONDS))
+      // Called while there is a whole bar to come, which leads into whatever is next, right on time. With less than that, it ends with a cut.
+      const bars = overdrive.meter * OVERDRIVE_BARS
+      if (bars < 2 && bars > 1.2) this.music.cue(this.part(race, bars * BAR_SECONDS))
       return
     }
     const boss = rivals.find(({ profile }) => isBoss(profile))
@@ -448,6 +500,8 @@ export class RaceAudio {
     this.play(name, options)
   }
 }
+
+const hasPicked = ({ goal }: Race): boolean => goal.kind === 'delivery' && goal.picked !== null
 
 const engineOf = ({ style, ride = 'bike' }: Fighter): EngineKind => (style === 'rammer' ? 'twin' : ENGINES[ride])
 

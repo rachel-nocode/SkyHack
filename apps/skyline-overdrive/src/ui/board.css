@@ -1,33 +1,24 @@
 /* The crowd's screen. Read from across a hall, so everything is large. */
 .board {
+  --px: min(100vw / 1360, 100vh / 765);
   position: fixed;
   inset: 0;
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  gap: 4vw;
-  padding: 5vh 3vw 5vh 4vw;
-  overflow: auto;
   isolation: isolate;
 }
 
 .backdrop,
-.backdrop > img,
-.backdrop::after {
+.backdrop > div {
   position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.backdrop {
   z-index: -1;
+  inset: 0;
 }
 
-.backdrop > img {
-  object-fit: cover;
+.backdrop img {
+  position: absolute;
+  max-width: none;
 }
 
-.backdrop > img + img {
+.backdrop > div + div {
   animation: view 1.6s ease-in-out both;
 }
 
@@ -37,158 +28,147 @@
   }
 }
 
-/* Shade behind the words, and none over the rider. */
-.backdrop::after {
-  background:
-    linear-gradient(101deg, rgb(12 19 34 / 0.88) 0%, rgb(12 19 34 / 0.6) 32%, rgb(12 19 34 / 0) 56%),
-    linear-gradient(0deg, rgb(12 19 34 / 0.55) 0%, rgb(12 19 34 / 0) 40%);
-  content: '';
+.board .slip {
+  --px: inherit;
+  position: absolute;
+  top: 0;
+  margin: calc(-24 * var(--px)) 0 0;
 }
 
 .board-now {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-width: 0;
+  left: calc(40 * var(--px));
+  --line: calc(376 * var(--px));
 }
 
-.board .wordmark {
-  font-size: min(9.4vw, 20vh);
+.slip.board-best {
+  --width: 580;
+  right: calc(40 * var(--px));
+  rotate: 0.9deg;
+  transform-origin: 100% 0;
 }
 
-.invite {
-  color: var(--sun);
-  font: italic 800 min(6vw, 11vh) / 0.95 var(--font);
+.board-best h2 {
+  margin-bottom: calc(22 * var(--px));
+  font-size: calc(54 * var(--px));
 }
 
+.board .score-table li {
+  padding: 0.3em 0.5em 0.24em;
+  font-size: calc(25 * var(--px));
+}
+
+/* The heart is what people see from far away, so the invitation goes under it. */
+.idle .board-now {
+  top: auto;
+  bottom: calc(40 * var(--px));
+  margin: 0;
+  transform-origin: 0 100%;
+}
+
+.idle .board-now .head {
+  padding-top: calc(28 * var(--px));
+}
+
+.idle .verdict {
+  margin-top: calc(18 * var(--px));
+  font-size: calc(30 * var(--px));
+}
+
+/* Who is riding now */
 .riding {
   display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: end;
-  gap: 0 3vw;
+  gap: calc(8 * var(--px)) 0;
+  margin-top: calc(26 * var(--px));
+}
+
+.riding > :is(.verdict, .duel) {
+  margin-bottom: calc(10 * var(--px));
+  font-size: calc(27 * var(--px));
+}
+
+.riding dl div {
+  font-size: calc(23 * var(--px));
+}
+
+.riding .track {
+  height: calc(6 * var(--px));
+  margin: calc(34 * var(--px)) 0 calc(8 * var(--px));
+  background: var(--ink);
+  box-shadow: none;
+}
+
+.riding .track b {
+  width: calc(6 * var(--px));
+  height: calc(20 * var(--px));
+  background: var(--ink);
+}
+
+.riding .track em {
+  border-width: calc(13 * var(--px));
+  border-top: calc(20 * var(--px)) solid var(--red);
+  border-bottom-width: 0;
+  filter: none;
+  transition: left 0.25s linear;
+}
+
+.riding .track .ghost {
+  border-top-width: 0;
+  border-bottom: calc(20 * var(--px)) solid var(--pen);
 }
 
 /* The words grow with the noise, and the bar fills up with it. */
 .noise strong {
   display: block;
-  color: var(--sun);
-  font: italic 800 min(5.3vw, 9.6vh) / 0.95 var(--font);
+  color: var(--red);
+  font-size: calc(26 * var(--px));
+  letter-spacing: -0.045em;
+  line-height: 1;
+  text-transform: uppercase;
   white-space: nowrap;
-  transform: scale(calc(1 + var(--loud, 0) * 0.16));
+  transform: scale(calc(1 + var(--loud, 0) * 0.12));
   transform-origin: 0 100%;
   transition: transform 0.1s linear;
 }
 
 .noise .bar {
   width: 100%;
-  height: min(2.4vw, 4.4vh);
-  margin: 1.8vh 0 0 0.5vw;
+  height: calc(26 * var(--px));
+  margin-top: calc(12 * var(--px));
+  background: #0b1a2424;
+  box-shadow: none;
+  transform: none;
 }
 
 .noise .bar b {
-  background: linear-gradient(90deg, var(--coral), var(--sun));
+  background: var(--red);
   transition: transform 0.25s linear;
-}
-
-.noise:not([data-state='filling']) .bar {
-  box-shadow: 0 0 5vh rgb(255 107 61 / 0.9);
-}
-
-.riding-label {
-  grid-column: 1 / -1;
-  color: var(--coral);
-  font: 800 2.7vw/1.3 var(--font);
-}
-
-.riding-label.ahead {
-  color: var(--cyan);
-}
-
-.riding-place {
-  font: italic 800 min(15vw, 30vh) / 0.8 var(--font);
-  letter-spacing: -0.03em;
-}
-
-.riding-place em {
-  margin-left: 0.12em;
-  color: var(--coral);
-  font-size: 0.36em;
-  letter-spacing: 0;
-  vertical-align: 1.1em;
-}
-
-.riding-score {
-  color: var(--sun);
-  font: italic 800 min(7vw, 14vh) / 1 var(--font);
-  font-variant-numeric: tabular-nums;
-}
-
-.riding dl {
-  display: flex;
-  grid-column: 1 / -1;
-  gap: 3vw;
-  margin: 3vh 0 4vh;
-}
-
-.riding dt {
-  color: var(--dim);
-  font-size: 1.4vw;
-}
-
-.riding dd {
-  font: 800 2.6vw/1.1 var(--font);
-}
-
-.riding .track {
-  grid-column: 1 / -1;
-  height: 6px;
-}
-
-.riding .track em {
-  border-width: 14px;
-  border-top-width: 20px;
-  transition: left 0.25s linear;
-}
-
-.riding .track .ghost {
-  border-top-width: 0;
-  border-bottom-width: 20px;
-}
-
-.board-best {
-  align-self: start;
-  padding: 2vh 1vw 1.4vh;
-  background: rgb(12 19 34 / 0.76);
-}
-
-.board-best h2 {
-  margin: 0 1vw 1.2vh;
-  font: italic 800 min(5vw, 9vh) / 1 var(--font);
-}
-
-.board .score-table li {
-  padding: 0.5vh 1vw;
-  font-size: min(2.4vw, 4.4vh);
-}
-
-.board .score-table li:nth-child(-n + 3):not(.you) > span {
-  color: var(--sun);
 }
 
 /* Big enough to scan over somebody's shoulder */
 .board .ride-code {
-  --code: 31.5vh;
+  --code: calc(228 * var(--px));
   flex-direction: row;
   align-items: center;
-  gap: 2vw;
-  margin: 2.6vh 1vw 1vh;
-  font-size: min(3.4vw, 6.2vh);
+  margin-left: calc(-18 * var(--px));
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
 
+.board .ride-code figcaption {
+  width: auto;
+  min-width: 0;
+  font-size: calc(28 * var(--px));
+}
+
+/* For whoever runs the booth */
 .operator {
   position: fixed;
   right: 14px;
   bottom: 8px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
   text-align: right;
 }
 
@@ -201,83 +181,51 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 10px;
+  max-width: 380px;
   margin: 8px 0;
   padding: 16px 18px;
-  background: var(--ink);
-  box-shadow: 0 0 0 2px rgb(255 247 236 / 0.25);
+  background: var(--paper);
+  box-shadow: 0 10px 40px #04080c;
+  font: 17px/1.3 var(--typed);
 }
 
-.operator {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-end;
+.operator .button {
+  background: #0b1a2417;
+  font-size: 16px;
 }
 
 /* A screen turned on its side: everything goes in one column. */
 @media (max-aspect-ratio: 1 / 1) {
   .board {
-    /* One hundredth of the width, unless the screen is too short for everything on it. */
-    --part: min(1vw, 0.53vh);
-    grid-template-columns: 1fr;
-    align-content: space-between;
-    gap: 2.4vh;
-    padding: 4vw;
+    --px: min(100vw / 630, 100vh / 1290);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(14 * var(--px));
+    padding-bottom: calc(18 * var(--px));
   }
 
-  .backdrop > img {
-    object-position: 86% 50%;
+  .idle {
+    justify-content: flex-end;
   }
 
-  .board-now {
-    gap: 4vh;
+  .board .slip {
+    position: relative;
+    inset: auto;
   }
 
-  .board .wordmark {
-    font-size: calc(15 * var(--part));
+  .slip.board-now {
+    align-self: flex-start;
+    margin-left: calc(24 * var(--px));
   }
 
-  .invite {
-    font-size: calc(11 * var(--part));
+  .slip.board-best {
+    margin: 0;
+    transform-origin: 50% 100%;
   }
 
-  .noise strong {
-    font-size: calc(12 * var(--part));
-  }
-
-  .noise .bar {
-    height: calc(4 * var(--part));
-  }
-
-  .riding-label {
-    font-size: calc(5.2 * var(--part));
-  }
-
-  .riding-place {
-    font-size: calc(24 * var(--part));
-  }
-
-  .riding-score {
-    font-size: calc(14 * var(--part));
-  }
-
-  .riding dt {
-    font-size: calc(2.8 * var(--part));
-  }
-
-  .riding dd {
-    font-size: calc(5 * var(--part));
-  }
-
-  .board-best h2 {
-    font-size: calc(8 * var(--part));
-  }
-
-  .board .score-table li {
-    font-size: calc(4.1 * var(--part));
-  }
-
-  .board .ride-code {
-    --code: calc(34 * var(--part));
-    font-size: calc(6.4 * var(--part));
+  .board-best .head {
+    padding-top: calc(28 * var(--px));
   }
 }

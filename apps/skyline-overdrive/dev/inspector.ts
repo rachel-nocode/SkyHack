@@ -76,7 +76,7 @@ const inspector = {
   /** Starts a ride that plays itself, one fixed step at a time. */
   start({ seed = 7, skill = 0.8, area }: { seed?: number; skill?: number; area?: string } = {}) {
     show ??= new Show(stage, quality, art)
-    match = new Playback(show, seed, skill, rideThrough(area))
+    match = new Playback(show, { seed, skill, ride: rideThrough(area) })
   },
   /** Lays a road with nobody on it, for `look` and `ride`. */
   visit(area?: string) {

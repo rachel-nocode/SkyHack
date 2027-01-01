@@ -50,7 +50,40 @@ On December 30, Rachel played the live game and sent four short messages. This i
 
 Rachel's MacBook was not connected that evening, so all four were made in Claude's own workspace and not in WebStorm.
 
-## Six bugs worth telling
+## One sentence, two surprises
+
+On December 31, Rachel wrote from a phone: "We need a way to pause and I want to turn off the fire if I need to save it."
+
+- **There already was a pause button.** It only worked with no other finger on the glass, because a phone makes no click while a second finger is down. In this game a second finger is nearly always down. Every test had tapped with one. Now a test steers with the left thumb, holds nitro with the right one, and pauses with a third finger. It does so in every moment of a ride, up to the cloud between two areas.
+- **Saving the fire sounded easy.** One tap puts it out, and the next one lights what is left. Then robot riders switched it on and off as fast as they could, and won 69 of 100 races instead of 39. So lighting it again now costs one beat of music. With that price, the trick wins 40 races in 100, and riding normally wins 45.
+
+## "It looks too similar to games made with AI"
+
+Rachel wrote that about the start screen on December 30, and asked for "maybe different placement, font, and vibe".
+
+Claude first listed what gave it away. A big slanted title on the left. Two slanted buttons under it. A row of keys, small links along the bottom, a purple sunset, and a dark fade so the words could be read. It was a website with a motorcycle behind it.
+
+Two things had to stay: one sentence about the heart, and one tap to ride. Everything else was open.
+
+| December 31, New York time | What happened |
+|---|---|
+| 3:45 PM | Three looks that have nothing in common, all drawn with the real game: the name built as towers, the name as a patch on a biker's back, and a heart in a box |
+| 5:18 PM | Rachel picks the heart, with one tap |
+| 6:14 PM | It can be played. The world is cold and stands still, and only the heart beats. A paper tag hangs from the box. Tear off its red end, the colours rush back, and you are riding, all in one take |
+| 7:14 PM | The same paper is everywhere: the pause screen, the results, the poster, the crowd's screen and the words during a ride |
+
+What we kept from that day: ask for three ideas that share nothing. Three versions of one idea only tell you which shade you like.
+
+## Nine powers, and none of them a must
+
+Every gate offers three powers. Riding through one picks it, with no button and no stop.
+
+Nine powers are easy to think up and hard to keep fair. So every one has a test, and robot riders took them to the hospital in many different mixes. Two rules came out of that:
+
+- **The gang answers.** With every power you pick, the gang takes 9% more hits and the heart runs down 7% faster. Without that, the last area was a walk in the park.
+- **No best one.** If the robots win much more often with one power than with the others, it is too strong, and gets weaker until they don't.
+
+## Eleven bugs worth telling
 
 ### The black lines only a phone could see
 
@@ -90,27 +123,73 @@ Echoes now match the device, and a sound problem can never stop a key press agai
 
 The score board kept the best 100 rides of the day. Anyone below that was told they came "0th". Codex spotted it by reading the code. Every ride is kept now, and a test checks it.
 
+### The neon that flickered from far away
+
+A sign of light hangs a hand's width in front of a wall. From close by it was fine. From far away, bits of it came and went.
+
+To know what is in front, a graphics card turns every point into a distance, with three numbers multiplied together. The order should not matter, but computers round after every step, so it does, a little. The wall did the sum in one order and the sign in the other. Far away, that little was more than a hand's width. Now everything in the game does it in the same order.
+
+### The slow motion that stuttered
+
+A takedown plays in slow motion. All tests passed, and nobody had noticed a fault in it. Then Claude made the film for this entry and looked at a fall one picture at a time. Some pictures were sharp, and the ones next to them were streaked.
+
+Falling riders moved in steps of 1/120 of a second. At full speed nobody can see that. At a tenth of it, that is twelve steps a second, and the camera follows the rider, so the whole world jumped along. Now a fall glides from one step to the next, and still ends in the same place. Three tests keep it that way.
+
+### The lights that flashed too fast
+
+The film showed one more thing. The arrows on the ramps flashed about five times a second under the wheels. Anything big that flashes more than three times in a second can harm people with epilepsy, and this game is made for a screen in a crowded hall.
+
+Now they melt into a faint glow at speed, and there is a [flash check](dev/flash-check.ts) that rides every road and measures the light in each quarter of the picture. One of its riders presses every button as fast as it can, because that is what happens at a booth. It found seven more that nobody had seen:
+
+- Before a truck swings, the road next to it turns red, and that red blinked five times a second. Now it grows steadily until the truck comes.
+- Smashed vans spun past the camera with their headlights on. Now the lights go out.
+- Before overdrive ended, the sky flickered on every beat, and the whole picture flashed white at the end. Now it changes only twice, and softly.
+- Riding through an explosion lit up the whole screen. Now fire thins out around the camera.
+- In slow motion, the fire behind the bike grew and shrank five times a second, right in front of the camera. Now it burns steadily.
+- On a wet road at night, the moon went on and off between the puddles that raced past. Now they run together into one long, steady shine.
+- A white flash, an explosion, a bolt of lightning and a row of hits could all come within one second. Now they share [one small rule](src/render/dazzle.ts): a light that would be one too many shines less.
+
+Every one of these changes also made the picture easier to read.
+
+But each of them was for one light, and the rider who presses everything kept finding new mixes. So now the picture [counts its own flashes](src/render/iris.ts) while you play. When there have been enough for one second, it dims a little until that second is over, like the iris of an eye. A test light that blinks seven times a second comes out as three.
+
+### The truck that hid the rider
+
+The rider who presses everything found one more thing. In some pictures of the last fight there was no rider, only the back of a truck.
+
+So Claude asked that question on sixty rides, sixty times a second: is there anything big between the camera and the rider? In the last fight there was, for up to eight seconds. The boss's truck could also stick to the back wheel for 26 seconds and push the player along.
+
+The boss measured from the middle of his truck to the middle of the bike, and his truck is almost fifteen metres long. He also had a favourite side, even with a wall there. Now he measures from his nose, pulls out to the side with room, and the camera stays on the rider's side of the truck. Nobody is hidden for longer than a blink any more, and the fight is as hard as before: the same robots win it as often.
+
+### The riders who never went home
+
+A booth runs all day. So Claude let robots ride again and again in one open page, and counted what was still there after each ride. Every ride left ten tiny pictures in the graphics card's memory: the bones of everybody who had ridden along. The films behind the start screen did the same, every few seconds.
+
+One ride does no harm, and no test would ever notice. A day at a booth would leave tens of thousands. Now riders take everything with them when they leave, and the phone check looks for anything that stays behind.
+
 ## What we'd tell the next team
 
 - Give the AI a way to check itself. One good test beats a page of instructions.
 - Look at the picture, not only at the tests.
+- Let one robot play badly. Ours found what the good ones never could.
 - When the game grows, grow the checks too. A check only protects what it looks at.
 - Let people play the ugly version. The best notes come early.
 - Test where people will play. Our two worst bugs could not happen on the test computer.
 
 ## The JetBrains step
 
-The three biggest changes to how the game plays were saved for WebStorm. Rachel picked them from a list on December 29. Two are done: Overdrive and the champion's ghost.
+Rachel picked the three biggest changes to how the game plays from a list on December 29. Two of them were built inside WebStorm: Overdrive and the champion's ghost. The third, a new power at every gate, was written in Claude's own workspace, and so was the new look. WebStorm's green Run button then put both through every check.
 
 | | |
 |---|---|
-| Tool | WebStorm 2026.3.2 on Rachel's MacBook, with its built-in MCP server switched on. That lets Claude work inside the editor |
+| Tool | WebStorm 2026.3.2 on Rachel's two Macs. On the MacBook its built-in MCP server was switched on, which lets Claude work inside the editor |
 | What Rachel asked for | "You can drive JetBrains as you see fit to really get this game to be a AAA game" |
 | Overdrive, all of it | The rules, the look, the sound, the ring, the flame button for phones, and the crowd that fills the ring by cheering |
 | The ghost, all of it | The rules, the rider made of light, rides that fit into a link, square codes to scan, dares, and new results and crowd screens |
 | How much that is | 23 new files, and changes in more than seventy others |
 | What WebStorm did | It checked the files as they changed, and its green Run button ran the tests: 13 for Overdrive, 15 for the race, 27 for the ghost |
 | What it caught first | The race used a type it had never been given. WebStorm underlined it within a minute, before any test had run |
+| The new look and the powers | On January 1 one press of the same button ran every check on them, on Rachel's other Mac: code style, 421 tests, types and a full build. All of it passed |
 | Who holds the keys | WebStorm asks a person before an AI may start a program. We left that switched on |
 | What happened outside it | The numbers were found first, in a throwaway copy: Overdrive's with about 1,500 robot rides, and how small and how exact a ghost can be. Pictures, sound levels, phone checks and the reading of codes happened on a second computer |
 
@@ -132,4 +211,6 @@ npm install
 npm run check
 ```
 
-That runs the code style, the tests with their 150 whole rides, the types and a full build. For the phone check, run `npm run dev` and open `/dev/phone-check.html`.
+That runs the code style, the tests with their 150 whole rides, the types and a full build. For the phone check, run `npm run dev` and open `/dev/phone-check.html`. The flash check is at `/dev/flash-check.html`.
+
+Claude's workspace has no graphics card, so its checks draw every picture the slow way. On January 1 the phone check also ran on a Mac with an M1 Ultra chip, at the best quality. It looked at 435 pictures from three whole rides, and no pixel was broken. A picture took about 6 thousandths of a second. Smooth needs less than 17.

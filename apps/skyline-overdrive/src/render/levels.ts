@@ -8,7 +8,8 @@ export const VEHICLE_LENGTHS = [5, 15] as const
  * the gap between the two limits stops it flickering back and forth.
  */
 export function levelAt(distance: number, farthest: readonly number[], sharpest: number, level = sharpest): number {
-  while (level < farthest.length && distance > farthest[level] * 1.08) level += 1
-  while (level > sharpest && distance < farthest[level - 1] * 0.92) level -= 1
-  return level
+  let next = Math.max(level, sharpest)
+  while (next < farthest.length && distance > farthest[next] * 1.08) next += 1
+  while (next > sharpest && distance < farthest[next - 1] * 0.92) next -= 1
+  return next
 }

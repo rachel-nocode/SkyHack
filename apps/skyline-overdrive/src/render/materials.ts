@@ -18,8 +18,8 @@ export interface PaintUniforms {
   uShine: { value: number }
   /** Lights the model up for a blink when it gets hit. Needs `fill`. */
   uHurt: { value: number }
-  /** Sets the outline on fire, in overdrive. Needs `fill`. */
-  uBlaze: { value: number }
+  /** Light that burns along the outline: the fire of overdrive, or a power. Needs `fill`. */
+  uBlaze: { value: THREE.Color }
   uDecal: { value: THREE.Texture | null }
 }
 
@@ -30,7 +30,8 @@ export interface PaintMaterial extends THREE.MeshStandardMaterial {
 const VERTEX_HEADER = /* glsl */ `
 attribute vec4 surface;
 #ifdef USE_INSTANCING
-  attribute vec3 aTint;
+  /** The colour of the bodywork, and how brightly everything on it glows. That is 1 when only a colour is given. */
+  attribute vec4 aTint;
 #endif
 #ifdef SCULPTED
   attribute vec4 shade;
@@ -59,10 +60,11 @@ vWeave = (kind >> 3) & 15;
   vDress = dress;
 #endif
 vPaint = uSlots[vSlot];
-#ifdef USE_INSTANCING
-  if (vSlot == 0) vPaint = aTint;
-#endif
 vFinish = vec4(surface.yz / 255.0, surface.w * ${(BRIGHTEST / 255).toFixed(6)}, 1.0);
+#ifdef USE_INSTANCING
+  if (vSlot == 0) vPaint = aTint.rgb;
+  vFinish.z *= aTint.a;
+#endif
 #ifdef SCULPTED
   vFinish.w = 1.0 - shade.x;
 #endif
@@ -73,7 +75,7 @@ vFacing = normal;
 const FRAGMENT_HEADER = /* glsl */ `
 uniform float uShine;
 uniform float uHurt;
-uniform float uBlaze;
+uniform vec3 uBlaze;
 uniform sampler2D uDecal;
 varying vec3 vPaint;
 varying vec4 vFinish;
@@ -155,7 +157,7 @@ export function createPaintMaterial(colors: readonly string[], options: PaintOpt
     },
     uShine: { value: 1 },
     uHurt: { value: 0 },
-    uBlaze: { value: 0 },
+    uBlaze: { value: new THREE.Color(0, 0, 0) },
     uDecal: { value: null },
   }
   const extend = (shader: THREE.WebGLProgramParametersWithUniforms): void => {
@@ -216,7 +218,7 @@ const FILL = /* glsl */ `
   totalEmissiveRadiance += uKeyColor * (diffuseColor.rgb * 0.5 + 0.035) * rim * wrapped * FINISH.w * RIM;
   // A blow is like a camera going off: the paint flares up and the outline burns, but the shape stays.
   totalEmissiveRadiance += vec3(1.0, 0.85, 0.7) * uHurt * (diffuseColor.rgb * 1.6 + 0.05 + rim * 1.4);
-  totalEmissiveRadiance += vec3(1.0, 0.27, 0.04) * uBlaze * (diffuseColor.rgb * 0.25 + rim * 3.2);
+  totalEmissiveRadiance += uBlaze * (diffuseColor.rgb * 0.25 + rim * 3.2);
 `.replace('RIM', '0.55')
 
 /** Smooth paint sits under clear lacquer: a dull metallic colour with a sharp mirror on top. */

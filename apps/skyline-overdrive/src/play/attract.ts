@@ -39,7 +39,7 @@ const CLIPS: Record<AreaId | 'race', readonly Clip[]> = {
   ],
   thunderhead: [
     { seed: 1, from: 115, seconds: 7, shots: CHASE },
-    { seed: 171, from: 1865, seconds: 9, shots: CHASE },
+    { seed: 7, from: 1801, seconds: 7, shots: CHASE },
     { seed: 2, from: 3043, seconds: 7, shots: CHASE },
   ],
   rustworks: [
@@ -49,19 +49,19 @@ const CLIPS: Record<AreaId | 'race', readonly Clip[]> = {
   ],
   neon: [
     { seed: 56, from: 24, seconds: 7, shots: CHASE },
-    { seed: 109, from: 1692, seconds: 9, shots: CHASE },
-    { seed: 146, from: 2933, seconds: 7, shots: CHASE },
+    { seed: 70, from: 1537, seconds: 8, shots: CHASE },
+    { seed: 75, from: 3023, seconds: 7, shots: CHASE },
   ],
   dawn: [
     { seed: 172, from: 110, seconds: 8, shots: CHASE },
     { seed: 37, from: 276, seconds: 7, shots: CHASE },
-    { seed: 114, from: 3830, seconds: 8, shots: CHASE },
+    { seed: 39, from: 3798, seconds: 9, shots: CHASE },
   ],
 }
 const SKILL = 0.88
 const STEP = 1 / 60
 
-/** A reel of the game playing itself, shown behind the start screen. */
+/** A reel of the game playing itself, for the start screen when nobody is there, and behind the results. */
 export class Attract implements Film {
   private race!: Race
   private pilot!: Autopilot
@@ -86,6 +86,11 @@ export class Attract implements Film {
 
   get over(): boolean {
     return this.shots.time > this.clips[this.at].seconds
+  }
+
+  /** True once every clip on this road has been shown. */
+  get through(): boolean {
+    return this.over && this.at === this.clips.length - 1
   }
 
   drive(dt: number): RaceInput {

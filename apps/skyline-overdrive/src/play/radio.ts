@@ -1,7 +1,7 @@
 import type { RaceEvent } from '../sim/events'
 import type { Race } from '../sim/race'
 import { Signal } from './signal'
-import { ALWAYS, secondsToRead, type Chapter, type Cue, type Line } from './story'
+import { ALWAYS, secondsToRead, SPEAKERS, type Chapter, type Cue, type Line } from './story'
 
 /** Seconds from a big moment to the first word about it, so nobody has to read two things at once. */
 const HOLD = 1.8
@@ -30,6 +30,12 @@ export class Radio {
   }
 
   hear(event: RaceEvent, race: Race): void {
+    // Behind the gate, whatever was said about this road is old news. And nobody talks on from the tarmac.
+    if (event.type === 'finish') this.hush(() => true)
+    if (event.type === 'knockout') {
+      const loser = race.rivals.find(({ id }) => id === event.rider)?.profile.name
+      this.hush(({ who }) => who !== undefined && SPEAKERS[who].name === loser)
+    }
     const { chapter, said } = this
     const cue = cueFor(event, race)
     if (!chapter || !cue || said.has(cue)) return
@@ -51,6 +57,12 @@ export class Radio {
     }
     this.wait = Math.max(0, this.wait - dt)
     if (this.wait === 0 && this.queue.length > 0) this.say(this.queue.shift()!)
+  }
+
+  /** Cuts off these lines, or never lets them on the air. */
+  private hush(these: (line: Line) => boolean): void {
+    this.queue = this.queue.filter((line) => !these(line))
+    if (this.line && these(this.line)) this.say(null)
   }
 
   private say(line: Line | null): void {

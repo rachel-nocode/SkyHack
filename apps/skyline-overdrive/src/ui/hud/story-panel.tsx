@@ -50,14 +50,14 @@ export function StoryPanel({ game }: { game: Game }) {
         <em ref={gain} />
       </div>
       <div className="wave">
-        <small ref={wave} />
+        <small><span>Wave </span><b ref={wave} /></small>
         {Array.from({ length: FOES }, (_, i) => <FoeIcon key={i} ref={(element) => { foes.current[i] = element }} />)}
       </div>
     </div>
   )
 }
 
-const waveOf = ({ wave, area: { waves } }: Delivery) => `Wave ${Math.max(1, wave)} of ${waves.length}`
+const waveOf = ({ wave, area: { waves } }: Delivery) => `${Math.max(1, wave)} of ${waves.length}`
 
 function showFoes(icons: ReadonlyArray<HTMLElement | null>, left: readonly Fighter[]): void {
   icons.forEach((icon, i) => {

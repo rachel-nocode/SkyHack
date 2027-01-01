@@ -215,6 +215,14 @@ export function separate(a: Rider, b: Rider, overlap: Overlap): void {
     return
   }
   const push = overlap.x * (a.x === b.x ? 1 : sideOf(a.x - b.x))
-  a.x = clamp(a.x + push * share, -a.body.edge, a.body.edge)
-  b.x = clamp(b.x - push * (1 - share), -b.body.edge, b.body.edge)
+  // Whoever is against the barrier can't give way any further, so the other one has to.
+  const short = slide(a, push * share)
+  slide(a, -slide(b, -push * (1 - share) - short))
+}
+
+/** Moves somebody across the road, as far as the barrier. Gives back how much of the way was missing. */
+function slide(rider: Rider, by: number): number {
+  const { x, body: { edge } } = rider
+  rider.x = clamp(x + by, -edge, edge)
+  return x + by - rider.x
 }

@@ -10,7 +10,7 @@ varying vec4 vHeat;
 void main() {
   vUv = uv;
   vHeat = aHeat;
-  gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * (viewMatrix * (instanceMatrix * vec4(position, 1.0)));
 }
 `
 

@@ -50,13 +50,14 @@ You are Nine, the best rider of a gang called The Toll. Their boss, the Tollkeep
 | Nitro | W, Up or Shift | Right trigger | Nitro button |
 | Overdrive | Q or F | Either bumper | Flame button |
 | Brake | S or Down | Left trigger | Drag left thumb down |
+| Pause | Esc or P | Start | The button at the top. It works with every finger on the glass, at any moment of a ride |
 
 ## The five areas
 
 | Area | The place | Who is waiting | New here |
 |---|---|---|---|
 | 1. Golden Mile | Low sun, towers above the clouds, a glass hall | Runners and Bruisers. Then Salt and Pepper, who used to ride with you. Then four at once | Knockouts charge the heart |
-| 2. Thunderhead | Fog, rain, lightning, and a bridge with its middle gone | Fuses with mines, the first Crusher, and Flare | A car. When its lights flash, brake or boost |
+| 2. Thunderhead | Fog, rain, lightning, and a bridge with its middle gone | Bombers with mines, the first Crusher, and Flare | A car. When its lights flash, brake or boost |
 | 3. Rustworks | A steel mill: fire, slag, and rivers of melted steel | Mauls with hammers, Links with chains, a Hauler, and Anvil, who built your bike | Barrels roll at you. Swing to send them back |
 | 4. Neon Quarter | Narrow streets, shops, and your face on a wanted poster | Razors from the rooftops, two Crushers, and Vesper, who wants your place | Blades block. Kick to break through |
 | 5. First Light | Snowy mountains, a giant white bridge, sunrise | Everyone who is left, and the Tollkeeper in his truck | Smash his four glowing tanks |
@@ -66,7 +67,7 @@ You are Nine, the best rider of a gang called The Toll. Their boss, the Tollkeep
 | | What they do | What beats them |
 |---|---|---|
 | Runner, Bruiser | Ride up beside you and swing | A kick into something hard |
-| Fuse | Drops mines in your lane | Ride round them, then catch up |
+| Bomber | Drops mines in your lane | Ride round them, then catch up |
 | Link | A chain, with a long reach | Get close, or strike first |
 | Maul | Charges with a hammer | Swerve at the last second |
 | Razor | Blocks light swings | A kick, a counter or a heavy weapon |
@@ -101,7 +102,7 @@ A ✓ means built and checked.
 3. **Riders.** ✓ Bikes and jointed riders that steer, swing, kick, get hit and fall. *Done when* hands hold the bars and weapons, and knockouts tumble believably.
 4. **Feel.** ✓ Camera, impact, particles, sound, music, touch and gamepad. *Done when* a hit reads with the sound off, and with the picture off.
 5. **Booth.** ✓ Start screen, results, name tag, leaderboard display. *Done when* two runs back to back need no staff.
-6. **Release check.** ✓ No clipping, no stuck states, no errors in a full run on desktop and phone sizes.
+6. **Release check.** ✓ No clipping, no stuck states, no errors in a full run on desktop and phone sizes, and nothing big that flashes more than three times in a second.
 
 ## Added after the first playtest
 
@@ -110,7 +111,7 @@ Rachel played the first version and picked these two from a list of three.
 - **Takedown camera.** ✓ When a rival goes down, time slows and the view swings out to follow the crash. *Done when*
   - every knockout starts one, it ends by itself in about two seconds (three for a leader, less for one of many), and the view is back behind the player;
   - nothing can hurt the player while the camera is away, and the bike steers round traffic by itself;
-  - the camera never ends up inside a wall, the road or a vehicle.
+  - the camera never ends up inside a wall, the road or a vehicle, and never loses the rider behind one.
 - **Share card.** ✓ The quick race ends with a poster of your rider, time and tag. *Done when*
   - it shows this run's own numbers, on a wide screen and on a phone;
   - it can be saved or shared from a phone, and still be seen where saving is not possible.
@@ -165,12 +166,16 @@ Rachel picked all three from a list on December 29. Each one is playable before 
 
 Fight with style, or get the crowd to cheer, and a ring fills up. Press it, and for four bars of music the world slows down while you don't. Every hit is huge, it lands on both sides, and cars fly out of your way.
 
+Press it again and the fire goes out. What is left waits for the next fight, even behind the next gate. Lighting it again costs one beat of music, or switching it on and off all the time would win every race.
+
 *Done when*
 
 - you can tell that it is ready, on, or nearly over with the sound off, and also with the picture off;
 - one key, one button or one thumb sets it off, and a new player is shown how in a few words;
 - the road, the traffic and every wind-up can still be read while it is on;
 - robot riders use it, and every area is still as hard as it was;
+- it can be put out and lit again at any time, and nothing of it is lost at a gate, in a knockout scene or during a pause;
+- robot riders who save it do about as well as those who don't, and those who only play with the button win nothing by it;
 - cheering at the crowd screen fills the ring, and nothing the microphone hears is kept or sent anywhere.
 
 ### 2. The champion's ghost ✓
@@ -184,16 +189,26 @@ In the quick race, the best rider of the day rides along, made of light. After y
 - an old or broken link still opens the game, and the race is as good as ever;
 - the link holds the ride and its three-letter tag, and nothing else about anyone.
 
-### 3. A new power at every gate
+### 3. A new power at every gate ✓
 
-Not started. When a gate slams shut behind you, three powers light up. You no longer stop at a gate, so there is nothing to tap: ride through one of them, and it is yours.
+Three big signs light up in every gate but the last, one over each third of the road. Ride under one of them, and it is yours all the way to the hospital. Nobody has to stop, and there is no button.
+
+| Way through | What can wait there |
+|---|---|
+| Left: hit harder | **Long arm**, hit them from further away. **Live wire**, hits jump to the next rider. **Steel boots**, one kick sends them flying. |
+| Middle: ride harder | **Battering ram**, nitro smashes whatever is ahead. **Wheel spikes**, bumping into them hurts them. **Quick fuse**, the flame fills twice as fast. |
+| Right: live longer | **Second chance**, your first crash does not count. **Dynamo**, every hit charges the heart. **Magnet**, everything close by flies to you. |
+
+The gang gets a little tougher with every power, or the last area would be a walk in the park.
 
 *Done when*
 
 - picking one takes no button and no stop;
-- you can feel each one in the very next fight, and it is explained in six words or fewer;
+- you can read the three signs on a phone long before you get to them, and always tell which one you are about to get;
+- you can see, hear and feel each one in the very next fight, and it is explained in six words or fewer;
 - robot riders reach the hospital with any mix of them, and no single one makes the last area easy;
-- they stay with you when an area starts again, and they are gone when the story does.
+- they stay with you when an area starts again, and they are gone when the story does;
+- the quick race has none of them, so that everybody at a booth gets the same ride.
 
 ## Not in this version
 

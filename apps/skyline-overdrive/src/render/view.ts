@@ -1,4 +1,4 @@
-import { lerp, smoothstep } from '../sim/math'
+import { approach, lerp, smoothstep } from '../sim/math'
 import type { Side } from '../sim/rider'
 import { ROAD_HALF_WIDTH } from '../sim/track'
 import type { Vehicle } from '../sim/traffic'
@@ -39,23 +39,51 @@ const apart = (eye: RoadSpot, { s, halfLength }: Solid) => Math.abs(eye.s - s) -
 
 /** From this far behind a vehicle, the rider has already picked a side to go by. */
 const PASSING = 3.6
+/** Air between the camera and the side or the roof of a vehicle. */
+const AIR = { side: 0.45, roof: 0.7 }
+/** How many times a second the camera could change over to the other side. */
+const CHANGE = 1.5
 
-/** Follows a rider past traffic without ending up inside it: the camera goes by on the side the rider took. */
+/** How the camera gets by one vehicle: the side it is on, from -1 to 1. In between it is on its way over the roof. */
+interface Way {
+  side: Side
+  at: number
+}
+
+/** The side of a vehicle where the rider is, if the camera fits in there too. */
+function riderSide(rider: RoadSpot, { x, halfWidth }: Solid): Side {
+  const side = rider.x < x ? -1 : 1
+  return side * x + halfWidth + AIR.side > WALL ? (-side as Side) : side
+}
+
+/**
+ * Follows a rider past traffic without ending up inside it: the camera goes by on the side the rider took.
+ * When they cross over in front of a truck, it hops over the roof, or the truck would be between them.
+ */
 export class Overtaking {
-  private readonly sides = new WeakMap<Solid, Side>()
+  private readonly ways = new WeakMap<Solid, Way>()
 
-  pass(eye: RoadSpot, riderX: number, vehicles: readonly Solid[]): void {
+  pass(eye: RoadSpot, rider: RoadSpot, vehicles: readonly Solid[], dt: number): void {
     for (const vehicle of vehicles) {
       const gap = apart(eye, vehicle)
       if (gap > PASSING) {
-        this.sides.delete(vehicle)
+        this.ways.delete(vehicle)
         continue
       }
       const { x, halfWidth, height } = vehicle
-      const side = this.sides.get(vehicle) ?? (riderX < x ? -1 : 1)
-      this.sides.set(vehicle, side)
-      const short = halfWidth + 0.45 - side * (eye.x - x)
-      if (short > 0) eye.x += side * short * smoothstep(PASSING, 0.4, gap) * smoothstep(height + 0.5, height, eye.h)
+      const side = riderSide(rider, vehicle)
+      const way = this.ways.get(vehicle) ?? { side, at: side }
+      this.ways.set(vehicle, way)
+      // Right in front of its nose either side will do, so there is no need to change over yet.
+      if (Math.abs(rider.x - x) > halfWidth * 0.7) way.side = side
+      way.at = approach(way.at, way.side, dt * CHANGE * 2)
+      const close = smoothstep(PASSING, 0.4, gap)
+      const over = smoothstep(1, 0.5, Math.abs(way.at)) * close
+      eye.h = lerp(eye.h, Math.max(eye.h, height + AIR.roof), over)
+      const beside = smoothstep(height + 0.5, height, eye.h)
+      const clear = halfWidth + AIR.side
+      const across = lerp(Math.min(eye.x, x - clear), Math.max(eye.x, x + clear), smoothstep(-0.5, 0.5, way.at))
+      eye.x = lerp(eye.x, across, close * beside)
     }
   }
 }
@@ -65,6 +93,6 @@ export function heightOver(eye: RoadSpot, vehicles: readonly Solid[]): number {
   return vehicles.reduce((highest, vehicle) => {
     const { x, halfWidth, height } = vehicle
     const near = smoothstep(6, 1, apart(eye, vehicle)) * smoothstep(1.5, 0.7, Math.abs(eye.x - x) - halfWidth)
-    return Math.max(highest, lerp(eye.h, Math.max(eye.h, height + 0.7), near))
+    return Math.max(highest, lerp(eye.h, Math.max(eye.h, height + AIR.roof), near))
   }, eye.h)
 }

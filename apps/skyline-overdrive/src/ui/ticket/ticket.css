@@ -1,0 +1,503 @@
+/*
+ * A paper ticket on a cord. Everything on it is measured in units of its own (--u), so it stays the same ticket at any
+ * size. It hangs from its eyelet, and that is also the point it swings around.
+ */
+.ticket {
+  --hole: calc(var(--u) * var(--hole-x)) calc(var(--u) * var(--hole-y));
+  --wear: calc(var(--u) * 260);
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: calc(var(--u) * var(--wide));
+  height: calc(var(--u) * var(--high));
+  perspective: calc(var(--u) * 1500);
+  perspective-origin: var(--hole);
+  rotate: -4.2deg;
+  transform-origin: var(--hole);
+  /* As it turns, parts of the paper go behind the flat boxes that it is made of. Those must not catch a tap. */
+  pointer-events: none;
+  transition: translate 0.5s cubic-bezier(0.5, 0, 0.1, 1), scale 0.5s cubic-bezier(0.5, 0, 0.1, 1);
+}
+
+/* While nobody is there, it makes room for the ride behind it, and waits in the corner. */
+.reel .ticket {
+  --small: 0.52;
+  --stays: calc(1 - var(--small));
+  scale: var(--small);
+  translate:
+    calc(var(--left) - var(--x) - var(--u) * var(--hole-x) * var(--stays))
+    calc(var(--top) + var(--u) * 16 - var(--y) - var(--u) * var(--hole-y) * var(--stays));
+}
+
+.ticket button {
+  pointer-events: auto;
+}
+
+.ticket.tall {
+  rotate: -2.4deg;
+}
+
+.sway,
+.lean,
+.ticket .shade,
+.ticket .shade::before {
+  position: absolute;
+  inset: 0;
+}
+
+.sway {
+  transform-origin: var(--hole);
+  transform-style: preserve-3d;
+  animation: sway 5.3s ease-in-out infinite alternate;
+}
+
+/* Leans towards the pointer, and jumps a little with every heartbeat. */
+.lean {
+  transform: rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg));
+  transform-origin: var(--hole);
+  transition: transform 0.35s ease-out;
+  will-change: transform;
+  animation: tug var(--beat) var(--fell) ease-out infinite;
+}
+
+@keyframes sway {
+  from {
+    transform: rotate3d(0.2, 1, 0, -2deg) rotate(-0.5deg);
+  }
+  to {
+    transform: rotate3d(-0.3, 1, 0, 8deg) rotate(0.6deg);
+  }
+}
+
+@keyframes tug {
+  0%, 62%, 100% {
+    rotate: 0deg;
+  }
+  14% {
+    rotate: 0.22deg;
+  }
+  38% {
+    rotate: 0.12deg;
+  }
+}
+
+/* Drawn once and then only moved, unlike a real drop shadow. */
+.ticket .shade {
+  opacity: 0.72;
+  filter: blur(calc(var(--u) * 15));
+  translate: calc(var(--u) * 5) calc(var(--u) * 24);
+}
+
+.ticket .shade::before {
+  content: '';
+  background: #04080c;
+  clip-path: var(--outline);
+}
+
+.wide .shade {
+  --outline: polygon(10% 0, 102% 0, 102% 100%, 10% 100%, 0 80%, 0 20%);
+}
+
+.tall .shade {
+  --outline: polygon(0 15%, 18% 0, 82% 0, 100% 15%, 100% 100%, 0 101%);
+}
+
+.card,
+.stub {
+  position: absolute;
+  background-color: var(--paper);
+  background-image: var(--fold), url('../paper/paper.webp');
+  background-size: auto, calc(var(--u) * 300);
+  background-blend-mode: normal, multiply;
+}
+
+/* A row of holes along the edge where an end tears off, half on this side and half on the other. */
+.card {
+  inset: 0;
+  clip-path: var(--outline);
+  mask: var(--holes);
+}
+
+.wide .card {
+  --outline: polygon(calc(var(--u) * 78) 0, calc(var(--u) * 592) 0, calc(var(--u) * 592) 100%, calc(var(--u) * 78) 100%, 0 calc(var(--u) * 380), 0 calc(var(--u) * 98));
+  --holes: radial-gradient(circle at calc(var(--u) * 592) 50%, #0000 calc(var(--u) * 2.7), #000 calc(var(--u) * 3.2)) 0 0 / 100% calc(var(--u) * 11.95);
+  --fold: linear-gradient(100deg, #0000 47%, #ffffff66 49.6%, #7c8a9038 50.6%, #0000 53%), linear-gradient(8deg, #a9b7bd66, #0000 38%);
+}
+
+.tall .card {
+  --outline: polygon(0 calc(var(--u) * 54), calc(var(--u) * 62) 0, calc(var(--u) * 286) 0, 100% calc(var(--u) * 54), 100% calc(var(--u) * 268), 0 calc(var(--u) * 268));
+  --holes: radial-gradient(circle at 50% calc(var(--u) * 268), #0000 calc(var(--u) * 2.2), #000 calc(var(--u) * 2.7)) 0 0 / calc(var(--u) * 9.94) 100%;
+  --fold: linear-gradient(176deg, #0000 40%, #ffffff66 42.6%, #7c8a9038 43.6%, #0000 46%);
+}
+
+/* The heart shines on the paper, and brightens with every beat. In the reel it is far away. */
+.reel .warmth {
+  display: none;
+}
+
+.warmth {
+  position: absolute;
+  inset: 0;
+  opacity: 0.55;
+  animation: heart-glow var(--beat) var(--fell) linear infinite;
+}
+
+.wide .warmth {
+  background: radial-gradient(calc(var(--u) * 430) calc(var(--u) * 390) at -6% 40%, #ffab33c2, #ffab3300 74%);
+}
+
+.tall .warmth {
+  background: radial-gradient(calc(var(--u) * 310) calc(var(--u) * 200) at 50% -4%, #ffab33d0, #ffab3300 78%);
+}
+
+@keyframes heart-glow {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  4% {
+    opacity: 1;
+  }
+  22% {
+    opacity: 0.52;
+  }
+  29% {
+    opacity: 0.8;
+  }
+  60% {
+    opacity: 0.46;
+  }
+}
+
+.eyelet {
+  position: absolute;
+  left: calc(var(--u) * var(--hole-x));
+  top: calc(var(--u) * var(--hole-y));
+  width: calc(var(--u) * var(--ring));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0c1114 0 40%, #0000 42%), #c8452a;
+  box-shadow: inset 0 0 0 1px #0003, 0 1px 2px #0005;
+  translate: -50% -50%;
+}
+
+.wide {
+  --ring: 58;
+  --line: calc(var(--u) * 464);
+}
+
+.tall {
+  --ring: 40;
+  --line: calc(var(--u) * 296);
+}
+
+.print {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  width: var(--line);
+}
+
+.wide .print {
+  left: calc(var(--u) * 100);
+  top: calc(var(--u) * 42);
+  bottom: calc(var(--u) * 32);
+}
+
+.tall .print {
+  left: calc(var(--u) * 26);
+  top: calc(var(--u) * 66);
+  bottom: calc(var(--u) * 106);
+}
+
+.ticket .say {
+  font: calc(var(--u) * 29) / 1.24 var(--typed);
+  text-wrap: balance;
+}
+
+.wide .say {
+  margin-top: calc(var(--u) * 34);
+}
+
+.tall .say {
+  margin-top: calc(var(--u) * 17);
+  font-size: calc(var(--u) * 18.5);
+  line-height: 1.2;
+}
+
+/* By whoever dared you */
+.ticket .rubber {
+  margin: calc(var(--u) * 40) 0 0 calc(var(--u) * 8);
+  font-size: calc(var(--u) * 38);
+}
+
+.ticket.tall .rubber {
+  margin: calc(var(--u) * 19) 0 0 calc(var(--u) * 3);
+  font-size: calc(var(--u) * 24);
+}
+
+/* The way to the hospital, for whoever has been on it before. The chosen area is as red as the end that tears off. */
+.ticket .stops {
+  height: 100%;
+  font-size: calc(var(--u) * 43);
+}
+
+.tall .stops {
+  font-size: calc(var(--u) * 23);
+}
+
+/* Prints itself from left to right while the game is on its way. */
+.foot {
+  height: calc(var(--u) * 104);
+  margin-top: auto;
+  clip-path: inset(0 calc(100% - var(--printed) * 100%) 0 0);
+  transition: clip-path 0.4s linear;
+}
+
+.tall .foot {
+  height: calc(var(--u) * 44);
+}
+
+.foot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: var(--ink);
+}
+
+/*
+ * The two ends that tear off. The one that Enter picks is half torn already: it hangs by a corner, --hang degrees out of
+ * line. From an early tap until the game is here, it goes on tearing.
+ */
+.stub {
+  --hang: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-transform: uppercase;
+  cursor: pointer;
+  mask: var(--holes);
+  rotate: calc(var(--way) * var(--hang) * 1deg);
+  transition: rotate 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+.stub:disabled {
+  color: inherit;
+  cursor: default;
+}
+
+.stub b,
+.stub small {
+  display: block;
+  font: inherit;
+  letter-spacing: -0.045em;
+}
+
+.stub.ride {
+  --fold: linear-gradient(160deg, #ffffff38, #0000 46%);
+  background-color: var(--red);
+  color: #fff;
+}
+
+.stub.quick {
+  --fold: linear-gradient(8deg, #a9b7bd66, #0000 60%);
+}
+
+.stub.lit {
+  --hang: 3.4;
+  z-index: 1;
+}
+
+.starting .stub.lit {
+  --hang: calc(4 + var(--printed) * 9);
+  transition-duration: 0.5s;
+}
+
+.stub small {
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.wide .stub {
+  --holes: radial-gradient(circle at 0 50%, #0000 calc(var(--u) * 2.7), #000 calc(var(--u) * 3.2)) 0 0 / 100% calc(var(--u) * 11.95);
+  --way: 1;
+  left: calc(var(--u) * 592);
+  width: calc(var(--u) * 184);
+  transform-origin: 0 100%;
+}
+
+.wide .ride {
+  top: 0;
+  height: calc(var(--u) * 334);
+}
+
+.wide .quick {
+  top: calc(var(--u) * 334);
+  height: calc(var(--u) * 144);
+}
+
+.wide .ride span {
+  line-height: 1;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+}
+
+.wide .ride b {
+  font-size: calc(var(--u) * 98);
+}
+
+.wide .ride small {
+  font-size: calc(var(--u) * 25);
+}
+
+.wide .quick b {
+  max-width: 5em;
+  font-size: calc(var(--u) * 30);
+  line-height: 0.94;
+}
+
+.tall .stub {
+  --holes: radial-gradient(circle at 50% 0, #0000 calc(var(--u) * 2.2), #000 calc(var(--u) * 2.7)) 0 0 / calc(var(--u) * 9.94) 100%;
+  --way: -1;
+  top: calc(var(--u) * 268);
+  height: calc(var(--u) * 94);
+  transform-origin: 100% 0;
+}
+
+.tall .ride {
+  left: 0;
+  width: calc(var(--u) * 238);
+}
+
+.tall .quick {
+  left: calc(var(--u) * 238);
+  width: calc(var(--u) * 110);
+}
+
+.tall .ride span {
+  line-height: 0.86;
+}
+
+.tall .ride b {
+  font-size: calc(var(--u) * 68);
+}
+
+.tall .ride small {
+  margin-top: 0.3em;
+  font-size: calc(var(--u) * 15);
+  line-height: 1;
+}
+
+.tall .quick b {
+  max-width: 5em;
+  font-size: calc(var(--u) * 19.5);
+  line-height: 0.94;
+}
+
+.cord {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.reel .cord {
+  opacity: 0;
+}
+
+/*
+ * The word go. The end that was picked comes off, and the wind takes the rest: it swings round and goes past the
+ * viewer, on the side where it hangs.
+ */
+.leaving .sway {
+  animation: sway 5.3s ease-in-out infinite alternate, blown 0.62s cubic-bezier(0.6, 0.02, 0.9, 0.44) both;
+}
+
+.leaving .lean {
+  animation: none;
+}
+
+.leaving .wide {
+  --blown-to: calc(var(--u) * 250) calc(var(--u) * -90) calc(var(--u) * 1230);
+  --blown-turn: 0.35 1 -0.25 -64deg;
+  --torn-to: calc(var(--u) * 130) calc(var(--u) * 190) calc(var(--u) * 120);
+  --torn-turn: 74deg;
+}
+
+.leaving .tall {
+  --blown-to: calc(var(--u) * 60) calc(var(--u) * 130) calc(var(--u) * 1230);
+  --blown-turn: 1 0.35 0.2 52deg;
+  --torn-to: calc(var(--u) * -120) calc(var(--u) * 170) calc(var(--u) * 120);
+  --torn-turn: -64deg;
+}
+
+@keyframes blown {
+  86% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: var(--blown-to);
+    rotate: var(--blown-turn);
+  }
+}
+
+.leaving .stub.lit {
+  animation: torn 0.5s cubic-bezier(0.3, 0.1, 0.8, 0.6) both;
+}
+
+@keyframes torn {
+  30% {
+    rotate: calc(var(--way) * 15deg);
+    translate: 0;
+  }
+  to {
+    rotate: var(--torn-turn);
+    translate: var(--torn-to);
+  }
+}
+
+.leaving .cord {
+  animation: whip 0.3s ease-out both;
+}
+
+@keyframes whip {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    rotate: -46deg;
+    scale: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sway,
+  .lean {
+    animation: none;
+  }
+
+  @keyframes blown {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes torn {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes whip {
+    to {
+      opacity: 0;
+    }
+  }
+}

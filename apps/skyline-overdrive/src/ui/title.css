@@ -1,0 +1,30 @@
+/* Start screen: a paper ticket hangs from the box with the heart. The world behind it is a picture of its own. */
+.title {
+  display: block;
+  padding: 0;
+}
+
+@media (max-aspect-ratio: 23 / 20) {
+  .small-print {
+    left: 20px;
+    right: 20px;
+    bottom: max(0.4vh, env(safe-area-inset-bottom));
+    justify-content: space-between;
+  }
+}
+
+.leaving .small-print {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+/* Lights up the photo in the heart's beat, as the real heart will. */
+.heartbeat {
+  position: absolute;
+  aspect-ratio: 1.3;
+  background: radial-gradient(closest-side, #ffb94a, #ffa02a66 46%, #ffa02a00);
+  mix-blend-mode: screen;
+  translate: -50% -50%;
+  opacity: 0.5;
+  animation: heart-glow var(--beat) var(--fell) linear infinite;
+}

@@ -42,6 +42,8 @@ export function createGarage({ bike, rider, machines }: Art, sharpest: number): 
 
 /** Metres from the camera where the next simpler model takes over. */
 const FARTHEST = [12, 36] as const
+/** From this close a single bike fills the picture, so that even weak phones draw the sharpest one. */
+const UP_CLOSE = 3
 
 interface Wheel {
   spokes: THREE.Mesh
@@ -52,6 +54,8 @@ interface Wheel {
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const MAX_LEAN = 0.86
+/** Overdrive runs along their outline in this colour. */
+const BLAZE = new THREE.Color(1, 0.27, 0.04)
 
 /** One rider and bike, drawn from the race's numbers and thrown about when they crash. */
 export class Racer implements Actor {
@@ -65,6 +69,8 @@ export class Racer implements Actor {
   readonly spot: RoadSpot = { s: 0, x: 0, h: 0 }
   /** Where the bike is once the two have come apart. */
   readonly wreckSpot: RoadSpot = { s: 0, x: 0, h: 0 }
+  /** A light of their own along the outline, next to the fire of overdrive. */
+  readonly aura = new THREE.Color(0, 0, 0)
   lean = 0
   crashed = false
   /** True on a quiet ride, with the weapon left at home and nothing flapping about. */
@@ -140,7 +146,7 @@ export class Racer implements Actor {
 
   /** Swaps in simpler models as a rider gets smaller on screen, and drops the shadow at the end. */
   setDistance(metres: number): void {
-    const level = levelAt(metres, FARTHEST, this.garage.sharpest, this.level)
+    const level = levelAt(metres, FARTHEST, metres < UP_CLOSE ? 0 : this.garage.sharpest, this.level)
     if (level === this.level) return
     this.level = level
     for (const [name, mesh] of Object.entries(this.pieces)) this.shape(name, mesh)
@@ -228,7 +234,7 @@ export class Racer implements Actor {
     const blink = this.blinking > 0 ? 0.1 + 0.1 * Math.sin(context.time * 34) : 0
     this.bikePaint.paint.uHurt.value = this.flash * 0.18 + blink
     this.figure.paint.paint.uHurt.value = this.flash * 0.42 + blink
-    this.bikePaint.paint.uBlaze.value = this.figure.paint.paint.uBlaze.value = context.blaze
+    for (const { paint } of [this.bikePaint, this.figure.paint]) paint.uBlaze.value.copy(BLAZE).multiplyScalar(context.blaze).add(this.aura)
     if (this.crashed) this.updateCrash(context.pace, dt)
     else this.updateRide(rider, context, dt)
     this.figure.follow()

@@ -1,3 +1,4 @@
+/* The lettering on signs, bikes and suits in the world */
 @font-face {
   font-family: 'Barlow Condensed';
   font-weight: 600;
@@ -10,26 +11,17 @@
   font-display: block;
   src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2') format('woff2');
 }
-@font-face {
-  font-family: 'Barlow Condensed';
-  font-style: italic;
-  font-weight: 800;
-  font-display: block;
-  src: url('@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2') format('woff2');
-}
 
 :root {
-  --ink: #0c1322;
-  --ink-soft: #18233c;
-  --paper: #fff7ec;
-  --dim: #b9bfcd;
-  --coral: #ff6b3d;
-  --sun: #ffd166;
-  --cyan: #46d2ff;
-  --green: #45ff95;
-  --pink: #ff4f9a;
-  --font: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  --shade: 0 2px 0 rgb(12 19 34 / 0.5), 0 0 22px rgb(12 19 34 / 0.45);
+  /* What is printed right on the picture. Paper has colours of its own. */
+  --ink: #101418;
+  --paper: #f3f6f5;
+  --red: #ff4b22;
+  --amber: #ffb347;
+  --cyan: #8adfff;
+  /* The dark behind words: rgb(var(--dusk) / how much) */
+  --dusk: 6 11 16;
+  --shade: 0 1px 2px rgb(var(--dusk) / 0.75), 0 0 16px rgb(var(--dusk) / 0.5);
   --gap: clamp(14px, 2.4vmin, 30px);
   --top: max(var(--gap), env(safe-area-inset-top));
   --right: max(var(--gap), env(safe-area-inset-right));
@@ -54,7 +46,7 @@ body {
 
 body {
   color: var(--paper);
-  font: 600 18px/1.3 var(--font);
+  font: 700 16px/1.3 var(--heavy);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
@@ -86,7 +78,7 @@ a {
 }
 
 :focus-visible {
-  outline: 3px solid var(--sun);
+  outline: 3px solid var(--amber);
   outline-offset: 4px;
 }
 
@@ -117,11 +109,13 @@ a {
 kbd {
   display: inline-block;
   min-width: 1.75em;
-  padding: 0.05em 0.45em;
-  border: 2px solid currentColor;
-  border-radius: 5px;
-  font: 600 0.86em/1.35 var(--font);
+  padding: 0 0.5em;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 0.8em/1.7 var(--heavy);
   text-align: center;
+  text-shadow: none;
 }
 
 .keys {
@@ -129,76 +123,13 @@ kbd {
   gap: 4px;
 }
 
-/* A code to scan, and a few words on why. */
-.ride-code {
-  --code: 32vmin;
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 0.5em;
-  margin: 0;
-  font: italic 800 clamp(22px, 3.6vmin, 60px) / 1 var(--font);
-}
-
-/* Every square is a whole number of pixels wide, and never fewer than three. */
-.ride-code svg {
-  display: block;
-  flex: none;
-  width: max(var(--squares) * 3px, round(down, var(--code), var(--squares) * 1px));
-  border-radius: 4px;
-  background: var(--paper);
-  fill: var(--ink);
-}
-
-.ride-code figcaption {
-  text-wrap: balance;
-}
-
-.ride-code strong {
-  color: var(--cyan);
-}
-
-/* The name, cut in two by the horizon. */
-.wordmark {
-  font: italic 800 clamp(58px, min(11.4vw, 21vh), 184px) / 0.8 var(--font);
-  letter-spacing: -0.012em;
-  text-transform: uppercase;
-}
-
-.wordmark span {
-  position: relative;
-  display: block;
-  width: max-content;
-  color: transparent;
-}
-
-.wordmark span::before,
-.wordmark span::after {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  color: var(--paper);
-}
-
-.wordmark span + span::before,
-.wordmark span + span::after {
-  color: var(--coral);
-}
-
-.wordmark span::before {
-  clip-path: polygon(-6% -30%, 112% -30%, 112% 47%, -6% 57%);
-}
-
-.wordmark span::after {
-  clip-path: polygon(-6% 60.5%, 112% 50.5%, 112% 130%, -6% 130%);
-  transform: translateX(0.05em);
-}
-
+/* For whoever asked their device for less motion. Anything that goes on for ever runs once and then holds still: this fast, it would flicker. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

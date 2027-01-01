@@ -252,7 +252,10 @@ function deckMaterial(textures: BakedTextures, glow: RoadsideGlow): THREE.Materi
         // Water settles in the low spots. More of it in the storm and after.
         float low = blot.a * 0.62 + (1.0 - wideTex.a) * 0.16 + blot.r * 0.22;
         float level = mix(0.86, 0.36, uWet);
-        roadPool = smoothstep(level, level + 0.13, low) * smoothstep(EDGE_X, EDGE_X - 0.5, abs(vRoad.x));
+        roadPool = smoothstep(level, level + 0.13, low);
+        // At speed the moon would go on and off between them, so there the road is as wet everywhere as it is on the whole.
+        roadPool = mix(roadPool, uWet * uWet * 0.8, racing(vWorld, cameraPosition));
+        roadPool *= smoothstep(EDGE_X, EDGE_X - 0.5, abs(vRoad.x));
         tone *= mix(1.0, 0.45, max(roadPool, uWet * 0.55));
         diffuseColor.rgb = tone;
       `.replaceAll('EDGE_X', EDGE.toFixed(2)))
@@ -304,7 +307,7 @@ function stripMaterial(): THREE.ShaderMaterial {
       void main() {
         vRoad = uv;
         vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
       }
     `,
     fragmentShader: /* glsl */ `
@@ -331,7 +334,7 @@ function arrowMaterial(hue: string): THREE.ShaderMaterial {
       void main() {
         vUv = uv;
         vWorld = position;
-        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * (viewMatrix * vec4(position, 1.0));
       }
     `,
     fragmentShader: /* glsl */ `
@@ -339,13 +342,17 @@ function arrowMaterial(hue: string): THREE.ShaderMaterial {
       varying vec3 vWorld;
       uniform vec3 uHue;
       ${AIR_UNIFORMS}
+      ${AIR_FUNCTIONS}
       void main() {
+        float away = length(vWorld - cameraPosition);
         float across = abs(vUv.x - 0.5) * 2.0;
         float arrow = fract(vUv.y * 4.0 + across * 0.55 - uTime * 2.6);
-        float shape = smoothstep(0.42, 0.5, arrow) * smoothstep(1.0, 0.92, arrow);
+        float shape = smoothstep(0.42, 0.5, arrow) * (1.0 - smoothstep(0.92, 1.0, arrow));
+        // Right under the wheels they melt into a faint glow at speed.
+        shape = mix(shape, 0.13, racing(vWorld, cameraPosition));
         float edge = smoothstep(0.88, 0.94, across) * 0.7;
-        float fade = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
-        float haze = exp(-pow(length(vWorld - cameraPosition) * uFog, 1.25));
+        float fade = smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.88, 1.0, vUv.y));
+        float haze = exp(-pow(away * uFog, 1.25));
         gl_FragColor = vec4(uHue * (shape * 1.7 + edge + 0.10) * fade * haze, 1.0);
       }
     `,

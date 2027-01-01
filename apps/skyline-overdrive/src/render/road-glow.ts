@@ -12,7 +12,7 @@ void main() {
   vLight = aLight;
   vShape = int(aShape + 0.5);
   vUv = vec2(position.x, -position.z) * 2.0;
-  gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * (viewMatrix * (instanceMatrix * vec4(position, 1.0)));
 }
 `
 
@@ -40,6 +40,10 @@ void main() {
   } else if (vShape == 5) {
     // A wave running outwards: sharp in front, and fading behind.
     power = pow(smoothstep(0.5, 0.95, r), 4.0) * smoothstep(1.0, 0.95, r);
+  } else if (vShape == 6) {
+    // An arrow pointing ahead.
+    float off = abs(vUv.y + abs(vUv.x) * 1.1 - 0.42);
+    power = (1.0 - smoothstep(0.2, 0.42, off)) * (1.0 - smoothstep(0.86, 1.0, abs(vUv.x)));
   } else {
     power = pow(max(0.0, 1.0 - r), 1.5);
   }
@@ -48,13 +52,13 @@ void main() {
 }
 `
 
-export type GlowShape = 'soft' | 'ring' | 'beam' | 'smear' | 'contact' | 'wave'
-const SHAPES: readonly GlowShape[] = ['soft', 'ring', 'beam', 'smear', 'contact', 'wave']
+const SHAPES = ['soft', 'ring', 'beam', 'smear', 'contact', 'wave', 'arrow'] as const
+export type GlowShape = (typeof SHAPES)[number]
 
 const matrix = new THREE.Matrix4()
 const size = new THREE.Matrix4()
 
-/** Light and shade lying on the road: contact shadows, headlights, reflections, target rings, shock waves. */
+/** Light and shade lying on the road: contact shadows, headlights, reflections, target rings, shock waves, arrows. */
 export class RoadGlow {
   readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
   private readonly lights: THREE.InstancedBufferAttribute

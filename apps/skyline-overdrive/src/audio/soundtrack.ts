@@ -48,6 +48,13 @@ const ROOMY: ReadonlySet<DrumName> = new Set(['snare', 'clap', 'tom', 'anvil'])
 const LOUDNESS: Record<string, number> = { X: 1, x: 0.78, '.': 0.42 }
 const FILL = '--------x-x-xxXX'
 
+/** The step nearest to a place in a section, that many `bars` in, and the seconds from there to the step. It can be just behind. */
+export function stepAt(bars: number): { bar: number; step: number; wait: number } {
+  const steps = bars * STEPS_PER_BAR
+  const nearest = Math.round(steps)
+  return { bar: Math.floor(nearest / STEPS_PER_BAR), step: nearest % STEPS_PER_BAR, wait: (nearest - steps) * STEP }
+}
+
 export interface Mood {
   /** How close the nearest fight is, from 0 to 1. */
   fight: number
@@ -100,14 +107,16 @@ export class Soundtrack {
     return this.current
   }
 
-  /** Cuts straight to a section, on a downbeat that lands right now. */
-  cut(id: SectionId, hard = true): void {
+  /** Cuts straight to a section, on a downbeat that lands right now. Or to the middle of it, that many `bars` in. */
+  cut(id: SectionId, hard = true, bars = 0): void {
     const at = this.mixer.now + 0.012
     for (const voice of [this.bass, ...this.guitars, this.lead, this.arp, this.pad]) voice.hush(at - 0.01)
     for (const { source, at: when } of this.booked.splice(0)) if (when > at) source.stop()
-    this.nextAt = at
-    this.step = 0
     this.enter(id, at, hard)
+    const { bar, step, wait } = stepAt(bars)
+    this.bar = bar
+    this.step = step
+    this.nextAt = at + wait
   }
 
   /** Changes section a bar from now, with a drum fill leading in. */

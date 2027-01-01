@@ -18,12 +18,14 @@ Read [README.md](README.md) for the layout and [GAME_PLAN.md](GAME_PLAN.md) for 
 
 - Metres, with bikes facing down −Z. Never edit the `.bin` models by hand: change the scripts in `art` and export again.
 - Nothing borrowed: no brands, no downloaded models, pictures or sounds.
+- Nothing big may flash more than three times in a second. That can harm people with epilepsy. Arrows, stripes and puddles that race past under the wheels must melt away at speed: `racing` in `src/render/atmosphere.ts` says how much. Anything that lights up a big part of the picture asks `src/render/dazzle.ts` how brightly it may shine. `src/render/iris.ts` counts the flashes in the finished picture and dims it before there are too many. That is a safety net, not a reason to add more light. After changing lights, patterns or the camera, open `/dev/flash-check.html`. It must say "Nothing flashes too fast".
+- Some people set their device to show less motion. Then nothing in the styles may go on for ever: next to an endless `animation`, give it an `opacity` to come to rest in. All style sheets share the names of their `@keyframes`.
 - Lines thinner than about three pixels break up into dots. `uPixel` tells a shader how wide a pixel is: keep the line that wide, and fade it instead.
 - Send directions along with the corners of a shape. Measured from one pixel to the next, with `dFdx`, they are too coarse out where the road ends.
 
 ## What test computers hide
 
-After changing the picture or the sound, run `npm run dev` and open `/dev/phone-check.html`. It must say "No broken pixels", and that the sound works. It rides every road: a new place or scene belongs in its list.
+After changing the picture or the sound, run `npm run dev` and open `/dev/phone-check.html`. It must say "No broken pixels", that the sound works, and that nothing is left behind: a booth runs all day, so whatever is made for a ride has to be thrown away after it, a rider's skeleton too. It rides every road: a new place or scene belongs in its list.
 
 **Sound.** Devices play at different rates: test browsers at 44,100 samples a second, many phones and computers at 48,000. Echoes only work when they are made at `ctx.sampleRate`.
 
@@ -34,4 +36,5 @@ Keep it serious. No bleeps, chimes or slide whistles: a clean note sounds like a
 - Never raise a number that could be below zero to a power, or normalize a zero-length direction.
 - Clamp values that arrive from the vertex shader. They can overshoot at the edges.
 - Take derivatives outside `if` blocks, and use `textureLod` inside them.
+- Keep the brackets in `projectionMatrix * (viewMatrix * world)`. The roads are kilometres long, and without them things that lie close together flicker through each other.
 - Do not add lights while the game runs. Every shader would rebuild, and phones would freeze.

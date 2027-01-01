@@ -130,9 +130,14 @@ uniform vec3 uTone;
 uniform float uPower;
 varying float vUp;
 varying float vRim;
-void main() { gl_FragColor = vec4(uTone, pow(clamp(1.0 - vUp, 0.0, 1.0), 2.2) * vRim * vRim * uPower); }
+void main() {
+  float rim = clamp(vRim, 0.0, 1.0);
+  gl_FragColor = vec4(uTone, pow(clamp(1.0 - vUp, 0.0, 1.0), 2.2) * rim * rim * uPower);
+}
 `
 
+/** How high above the road the middle of a pickup floats. */
+export const HOVERS = 1.12
 /** Seen well before they can be reached, so there is time to steer for them. */
 const SIGHT = 330
 const MINES = 8
@@ -222,7 +227,7 @@ export class Props {
       model.visible = near
       beam.visible = near
       if (!near) return
-      roadMatrix(pickup.s, pickup.x, 1.12 + Math.sin(time * 2.6 + i) * 0.09, model.matrix)
+      roadMatrix(pickup.s, pickup.x, pickup.h + HOVERS + Math.sin(time * 2.6 + i) * 0.09, model.matrix)
       model.matrix.multiply(spinning.makeRotationY(time * 1.9 + i).scale(SCALE.setScalar(size)))
       roadMatrix(pickup.s, pickup.x, 0, beam.matrix).scale(SCALE)
       model.matrixWorldNeedsUpdate = true
@@ -249,7 +254,7 @@ export class Props {
   }
 
   private updateBarrels({ hazards }: Race, time: number, glow: RoadGlow): void {
-    const blink = 0.5 + 0.5 * Math.sin(time * 22)
+    const blink = 0.5 + 0.5 * Math.sin(time * 16)
     this.barrelPaint.paint.uShine.value = 0.7 + blink * 0.7
     this.barrels.forEach((mesh, i) => {
       const barrel = hazards.barrels[i]

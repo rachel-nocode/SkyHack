@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { clamp01 } from '../sim/math'
+import { clamp01, lerp } from '../sim/math'
 import type { Rider, Side } from '../sim/rider'
 import { ROAD_HALF_WIDTH } from '../sim/track'
+import type { Dazzle } from './dazzle'
 import type { Particle, Particles } from './particles'
 import type { RoadSpot } from './ribbon'
 
@@ -24,12 +25,14 @@ const between = (from: number, to: number) => from + Math.random() * (to - from)
 export class Sparks {
   private readonly particles: Particles
   private readonly amount: number
+  private readonly dazzle: Dazzle
   /** Leftover fractions of particles, so slow drips still add up. */
   private owed = 0
 
-  constructor(particles: Particles, amount: number) {
+  constructor(particles: Particles, amount: number, dazzle: Dazzle) {
     this.particles = particles
     this.amount = amount
+    this.dazzle = dazzle
   }
 
   private repeat(count: number, make: (i: number) => Particle): void {
@@ -45,7 +48,7 @@ export class Sparks {
   /** Metal on metal. */
   clash(spot: RoadSpot, v: number, side: Side, count: number, cold: boolean): void {
     const color = cold ? COLD : HOT
-    this.flare(spot, v, count > 24 ? 1.5 : 1, color, 5)
+    this.flare(spot, v, count > 24 ? 1.5 : 1, color, 5 * this.dazzle.glint(spot.s))
     this.repeat(count, () => ({
       kind: 'spark', ...spot, vs: v + jitter() * 11 - 3, vx: side * between(1, 13) + jitter() * 4, vh: between(-1, 8),
       life: between(0.22, 0.6), size: between(0.012, 0.03), gravity: 19, drag: 1.4, bounce: 0.45, color, power: between(5, 13), streak: 0.035,
@@ -53,7 +56,7 @@ export class Sparks {
   }
 
   burst(spot: RoadSpot, v: number, count: number): void {
-    this.flare(spot, v * 0.9, 1.6, HOT, 4, 0.13)
+    this.flare(spot, v * 0.9, 1.6, HOT, 4 * this.dazzle.glint(spot.s), 0.13)
     this.repeat(count, () => ({
       kind: 'spark', ...spot, vs: v * between(0.6, 1.02) + jitter() * 6, vx: jitter() * 11, vh: between(0, 10),
       life: between(0.3, 0.95), size: between(0.012, 0.034), gravity: 19, drag: 1.1, bounce: 0.5, color: HOT, power: between(5, 14), streak: 0.035,
@@ -118,7 +121,7 @@ export class Sparks {
   kickOff(rider: Rider, burning: boolean): void {
     const spot = { s: rider.s - 1.05, x: rider.x, h: rider.h + 0.76 }
     const color = burning ? FIRE : JET
-    this.flare(spot, rider.v, 1.1, color, 3.5, 0.14)
+    this.flare(spot, rider.v, 1.1, color, 3.5 * this.dazzle.glint(), 0.14)
     this.repeat(18, () => ({
       kind: 'spark', ...spot, vs: rider.v - between(4, 22), vx: jitter() * 4, vh: jitter() * 3,
       life: between(0.15, 0.4), size: between(0.014, 0.03), gravity: 4, drag: 2, color, power: between(4, 10), streak: 0.04,
@@ -126,7 +129,7 @@ export class Sparks {
   }
 
   collect(spot: RoadSpot, v: number, color: THREE.Color): void {
-    this.shockwave(spot, v, color, 2.6)
+    this.ring(spot, v, color, 2.6)
     this.repeat(20, (i) => {
       const angle = (i / 20) * Math.PI * 2
       return {
@@ -137,13 +140,17 @@ export class Sparks {
   }
 
   shockwave(spot: RoadSpot, v: number, color: THREE.Color, size: number): void {
-    this.particles.spawn({ kind: 'ring', ...spot, vs: v, life: 0.34, size: size * 0.25, grow: size * 3.4, color, power: 2.6 })
+    this.ring(spot, v, color, size, this.dazzle.glint(spot.s))
+  }
+
+  private ring(spot: RoadSpot, v: number, color: THREE.Color, size: number, light = 1): void {
+    this.particles.spawn({ kind: 'ring', ...spot, vs: v, life: 0.34, size: size * 0.25, grow: size * 3.4, color, power: 2.6 * light })
   }
 
   /** Overdrive starting: a wall of sparks that runs outwards over the road. */
   ignite(rider: Rider): void {
     const spot = { s: rider.s, x: rider.x, h: rider.h + 0.8 }
-    this.flare(spot, rider.v, 1.9, FIRE, 6, 0.07)
+    this.flare(spot, rider.v, 1.9, FIRE, 6 * this.dazzle.glint(), 0.07)
     this.repeat(90, (i) => {
       const angle = (i / 90) * Math.PI * 2
       const speed = between(16, 34)
@@ -163,14 +170,25 @@ export class Sparks {
     })
   }
 
+  /** What drips from a burning fuse at the back of the bike. */
+  sizzle({ s, x, h, v }: Rider, dt: number): void {
+    if (Math.random() > 85 * dt * this.amount) return
+    this.particles.spawn({
+      kind: 'spark', s: s - 1.08, x: x + jitter() * 0.1, h: h + 0.8 + jitter() * 0.05, vs: v * between(0.72, 0.95), vx: jitter() * 2.6, vh: between(-0.5, 2.6),
+      life: between(0.18, 0.5), size: between(0.011, 0.024), gravity: 13, drag: 0.8, bounce: 0.4, color: HOT, power: between(5, 13), streak: 0.024,
+    })
+  }
+
   /** `size` is 1 for a mine, and more when something bigger goes up. */
-  explode(spot: RoadSpot, v: number, size = 1): void {
+  explode(spot: RoadSpot, v: number, size: number): void {
+    const light = this.dazzle.next(spot.s)
     const middle = { ...spot, h: spot.h + 0.8 }
-    this.flare(middle, v, 5 * size, FIRE, 9, 0.2)
-    this.shockwave(middle, v, FIRE, 8 * size)
+    // It glows until the fire is at its biggest. Going dark in between would make two flashes out of one.
+    this.flare(middle, v, 5 * size, FIRE, 9 * light, 0.28)
+    this.ring(middle, v, FIRE, 8 * size, light)
     // Every puff starts as fire and ends as smoke.
     this.repeat(24, () => ({
-      ...this.smoke(middle, v, between(0.8, 1.9) * size, 0.8, FIRE), vx: jitter() * 6 * size, vh: between(1, 7), life: between(0.45, 1.6), power: 4.5,
+      ...this.smoke(middle, v, between(0.8, 1.9) * size, 0.8, FIRE), vx: jitter() * 6 * size, vh: between(1, 7), life: between(0.45, 1.6), power: lerp(2, 4.5, light),
     }))
     this.repeat(60, () => ({
       kind: 'spark', ...middle, vs: v + jitter() * 18, vx: jitter() * 15, vh: between(1, 15),

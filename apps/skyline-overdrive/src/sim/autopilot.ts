@@ -1,5 +1,6 @@
 import { isHeavy } from './bodies'
 import { clamp, sideOf } from './math'
+import { middleOf, WAYS } from './powers'
 import { NEUTRAL_INPUT, type Race, type RaceInput } from './race'
 import { extraWidth, isWindingUp } from './rider'
 import type { Rival } from './rival'
@@ -13,6 +14,8 @@ import { LANES } from './track'
 export class Autopilot {
   private readonly skill: number
   private readonly rng: Rng
+  /** Which way it takes through the gate. Any power is as good as the next. */
+  private readonly way: number
   private lane: number = LANES[1]
   private thinkIn = 0
   private swingIn = 0
@@ -21,6 +24,7 @@ export class Autopilot {
   constructor(skill: number, seed: number) {
     this.skill = clamp(skill, 0, 1)
     this.rng = new Rng(seed)
+    this.way = new Rng(seed ^ 0x3c6ef3).pick(WAYS.map((_, i) => i))
   }
 
   drive(race: Race, dt: number): RaceInput {
@@ -35,7 +39,8 @@ export class Autopilot {
     }
     const { strike, kick } = this.pickAttack(race, rival)
     const clear = race.traffic.clearAhead(player.s, player.x, 0.6) > 90
-    const chasing = rival === null || rival.s - player.s > 9
+    // With a ram on the front, nitro is there to hit them with.
+    const chasing = rival === null || rival.s - player.s > (race.powers.has('ram') && rival.tanks.length === 0 ? 0 : 9)
     const reserve = 0.9 - this.skill * 0.7
     const escape = this.escapeFrom(race) ?? this.moveAlong(race, rival)
     return {
@@ -67,11 +72,14 @@ export class Autopilot {
 
   private pickLine(race: Race, rival: Rival | null): number {
     const { player, traffic, overdrive: { on }, hazards: { mines, barrels } } = race
+    const gate = rival ? null : this.wayThrough(race)
     const alongside = rival !== null && Math.abs(rival.s - player.s) < rival.body.halfLength + 6.05
     const look = 24 + this.skill * 62
     // In overdrive, traffic is there to be hit.
     const target = on ? traffic.vehicles.find(({ s }) => s > player.s && s < player.s + look) ?? rival : rival
-    const wanted = alongside ? rival.x - sideOf(rival.x - player.x) * (1.7 + extraWidth(rival, player)) : target ? target.x : player.x
+    const rubs = rival !== null && !isHeavy(rival.body) && (race.powers.has('spikes') || race.powers.smashes(race))
+    const beside = alongside && !rubs
+    const wanted = beside ? rival.x - sideOf(rival.x - player.x) * (1.7 + extraWidth(rival, player)) : target ? target.x : gate ?? player.x
     const danger = (x: number) => {
       const room = on ? Infinity : traffic.clearAhead(player.s, x, 0.9)
       const mine = [...mines, ...barrels].some((item) => item.s > player.s && item.s - player.s < look && Math.abs(item.x - x) < 1.6)
@@ -81,6 +89,11 @@ export class Autopilot {
     const cost = (x: number) => danger(x) + Math.abs(x - wanted) * 1.5 + Math.abs(x - player.x)
     const best = options.reduce((a, b) => (cost(b) < cost(a) ? b : a))
     return best + this.rng.range(-1, 1) * (1 - this.skill) * 2.6
+  }
+
+  /** Where to go for the power it wants, once the signs in the gate are on. */
+  private wayThrough({ goal }: Race): number | null {
+    return goal.kind === 'delivery' && goal.offering ? middleOf(this.way) : null
   }
 
   private pickAttack(race: Race, rival: Rival | null): { strike: boolean; kick: boolean } {
@@ -100,7 +113,8 @@ export class Autopilot {
     const opening = isWindingUp(rival) && this.rng.chance(this.skill * this.skill * 0.16)
     this.swingIn = opening ? 0.25 : this.rng.range(0.3 + (1 - this.skill) * 0.4, 2.4 - this.skill * 1.95)
     const nearEdge = sideOf(dx) === sideOf(rival.x) && Math.abs(rival.x) > 4
-    const kick = (nearEdge || rival.profile.guards) && !isHeavy(rival.body) && this.rng.chance(0.15 + this.skill * 0.5)
+    const boots = race.powers.has('boots')
+    const kick = boots ? this.rng.chance(0.5 + this.skill * 0.4) : (nearEdge || rival.profile.guards) && !isHeavy(rival.body) && this.rng.chance(0.15 + this.skill * 0.5)
     return { strike: !kick, kick }
   }
 

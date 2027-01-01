@@ -1,59 +1,11 @@
 .screen {
-  /* One pixel on a laptop, and more on a big monitor, so small print stays readable from a few steps back. */
-  --px: clamp(1px, 0.125vmin, 2px);
+  /* One pixel on a laptop, less in a low window, and more on a big monitor, so it can be read from a few steps back. */
+  --px: clamp(min(1px, 100vh / 645), 0.125vmin, 2px);
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
   padding: var(--top) var(--right) var(--bottom) var(--left);
-}
-
-.button {
-  padding: 0.28em 0.95em 0.34em;
-  border: 0;
-  border-radius: 3px;
-  background: var(--coral);
-  color: var(--ink);
-  font: 800 clamp(22px, 3.4vmin, 48px) / 1.1 var(--font);
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-  transform: skewX(-9deg);
-  transition: translate 0.14s ease-out, background-color 0.14s;
-}
-
-.button:hover,
-.button:focus-visible {
-  background: var(--sun);
-  translate: 8px 0;
-}
-
-.button:active {
-  translate: 2px 0;
-}
-
-.button.plain {
-  background: rgb(255 247 236 / 0.13);
-  color: var(--paper);
-}
-
-.button.plain:hover {
-  background: rgb(255 247 236 / 0.24);
-}
-
-.button.big {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.4em;
-  width: max-content;
-  min-width: 7.4em;
-  font-size: clamp(34px, 6.2vmin, 96px);
-}
-
-.button kbd {
-  border-color: rgb(12 19 34 / 0.45);
-  font-size: 0.4em;
 }
 
 .quiet {
@@ -64,229 +16,221 @@
   padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--paper);
+  color: inherit;
   text-decoration: none;
-  text-shadow: var(--shade);
   cursor: pointer;
 }
 
 .quiet:hover {
-  color: var(--sun);
+  color: #ffb347;
 }
 
-.menu-list {
+/* Along the bottom of the start screen, and while the game is paused */
+.small-print {
+  position: absolute;
+  right: max(3cqw, env(safe-area-inset-right));
+  bottom: max(1.6vh, env(safe-area-inset-bottom));
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
+  align-items: center;
+  gap: 0 26px;
+  /* As high as the buttons that join it once the game is here, so that nothing moves then. */
+  min-height: 44px;
+  color: #dfe7ea;
+  font: 700 clamp(13px, 1.7vmin, 24px) / 1.2 var(--heavy);
+  text-shadow: 0 1px 6px #04080c;
 }
 
-.menu-list .button {
-  min-width: 7em;
+.small-print strong {
+  color: #ffb347;
+}
+
+/* What each menu has printed on its slip */
+.slip h2 {
+  font: 900 calc(66 * var(--px)) / 0.8 var(--heavy);
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
 }
 
 .guide {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 26px;
-  font-size: clamp(17px, 2.3vmin, 33px);
+  display: grid;
+  gap: calc(9 * var(--px));
+  margin-top: calc(26 * var(--px));
+  font: calc(19 * var(--px)) / 1.2 var(--typed);
 }
 
 .guide li {
-  display: flex;
+  display: grid;
+  grid-template-columns: calc(120 * var(--px)) 1fr;
   align-items: center;
-  gap: 9px;
 }
 
 .guide-touch {
-  font-size: 20px;
-}
-
-/* Start screen */
-.title {
-  justify-content: space-between;
-  background: linear-gradient(101deg, rgb(12 19 34 / 0.88) 0%, rgb(12 19 34 / 0.68) 30%, rgb(12 19 34 / 0) 62%);
-}
-
-.title-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  margin: auto 0;
-  padding-left: clamp(0px, 3.4vw, 64px);
-}
-
-.title .wordmark {
-  animation: arrive 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.pitch {
-  max-width: 21em;
-  margin: clamp(16px, 3.4vmin, 34px) 0 clamp(20px, 4vmin, 40px);
-  font-size: clamp(21px, 3vmin, 43px);
-  line-height: 1.22;
+  margin-top: 20px;
+  font: 18px/1.3 var(--typed);
   text-wrap: balance;
 }
 
-.title .pitch {
-  font-size: clamp(23px, 4vmin, 58px);
+/* Whoever has been through a gate knows how to ride. */
+.guide-touch:has(+ .power-list) {
+  display: none;
 }
 
-.pitch strong {
-  color: var(--cyan);
-  font-weight: 800;
+/* What was picked at the gates, each in the sign it came from */
+.power-list {
+  display: grid;
+  gap: calc(10 * var(--px));
+  margin-top: calc(24 * var(--px));
 }
 
-.title .guide {
-  margin-top: clamp(20px, 4vmin, 40px);
-  color: var(--paper);
-}
-
-.title footer {
-  display: flex;
-  flex-wrap: wrap;
+.power-list li {
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 0 30px;
-  /* As high as its buttons, which come a moment after everything else. */
-  min-height: 44px;
-  padding-left: clamp(0px, 3.4vw, 64px);
-  font-size: calc(18 * var(--px));
+  column-gap: calc(13 * var(--px));
 }
 
-.title footer strong {
-  color: var(--sun);
+.power-list b {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: calc(46 * var(--px));
+  height: calc(40 * var(--px));
+  background: var(--tone);
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
 }
 
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translateX(-70px);
-  }
+.power-list .icon {
+  width: calc(25 * var(--px));
+  height: calc(25 * var(--px));
+  stroke-width: 2.1;
 }
 
-/* No 3D on this device */
-.trouble {
-  align-items: flex-start;
-  justify-content: center;
-  padding-left: clamp(20px, 7vw, 120px);
+.power-list strong {
+  align-self: end;
+  font: 900 max(14px, 18 * var(--px)) / 1.05 var(--heavy);
+  letter-spacing: -0.035em;
 }
 
-/* Pause */
-.pause {
-  align-items: flex-start;
-  justify-content: center;
-  gap: 26px;
-  padding-left: clamp(24px, 7vw, 130px);
-  background: linear-gradient(101deg, rgb(12 19 34 / 0.94) 0%, rgb(12 19 34 / 0.82) 40%, rgb(12 19 34 / 0.5) 100%);
+.power-list span {
+  align-self: start;
+  font: max(13px, 16 * var(--px)) / 1.15 var(--typed);
 }
 
-.pause h2 {
-  font: italic 800 clamp(54px, 11vmin, 116px) / 0.9 var(--font);
+.verdict,
+.duel,
+.standing,
+.tag-entry > p {
+  font: calc(19 * var(--px)) / 1.25 var(--typed);
+  text-wrap: balance;
 }
 
-/* Results */
-.results {
-  justify-content: center;
-  overflow-y: auto;
-  background: linear-gradient(101deg, rgb(12 19 34 / 0.93) 0%, rgb(12 19 34 / 0.8) 34%, rgb(12 19 34 / 0) 68%);
+.duel {
+  color: var(--pen);
 }
 
-.result-card {
-  --inset: clamp(0px, 3.4vw, 64px);
-  width: min(460 * var(--px) + var(--inset), 100%);
-  margin: auto 0;
-  padding-left: var(--inset);
-  animation: arrive 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+/* Where the ride is going. The longest word of the name decides how big it can be. */
+.cover {
+  --width: 620;
 }
 
-.result-card header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+.cover h2 {
+  max-width: min-content;
+  font-size: calc(min(100, 572 / var(--letters) / 0.93) * var(--px));
+}
+
+.cover .verdict {
+  margin-top: calc(24 * var(--px));
+  font-size: max(16px, 25 * var(--px));
+}
+
+/* When the game or the road could not be loaded */
+.trouble .slip {
+  --line: calc(382 * var(--px));
+}
+
+.trouble .verdict {
+  margin-top: calc(22 * var(--px));
 }
 
 .finish-place {
-  font: italic 800 clamp(92px, 21vmin, 300px) / 0.76 var(--font);
-  letter-spacing: -0.03em;
+  font-size: calc(150 * var(--px));
+  letter-spacing: -0.055em;
+  line-height: 0.76;
 }
 
 .finish-place em {
-  margin-left: 0.06em;
-  color: var(--coral);
-  font-size: 0.4em;
-  letter-spacing: 0;
-  vertical-align: 0.95em;
+  margin-left: 0.1em;
+  font-size: 0.32em;
+  font-style: normal;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  vertical-align: 1.42em;
 }
 
-.stamp {
-  padding: 0.02em 0.24em 0.06em;
-  border: 0.055em solid var(--sun);
-  border-radius: 0.09em;
-  color: var(--sun);
-  font: 800 clamp(64px, 13vmin, 190px) / 1 var(--font);
-  rotate: 7deg;
-  animation: stamp 0.34s cubic-bezier(0.2, 1.5, 0.5, 1) 1.02s both;
+/* A round rubber stamp with the rank in it */
+.rank {
+  position: absolute;
+  top: calc(52 * var(--px));
+  right: var(--edge);
+  display: grid;
+  place-items: center;
+  width: 1.62em;
+  height: 1.62em;
+  border: 0.12em solid;
+  border-radius: 50%;
+  color: var(--stamp);
+  font: 900 calc(72 * var(--px)) / 1 var(--heavy);
+  letter-spacing: -0.045em;
+  rotate: 9deg;
+  animation: stamp 0.26s cubic-bezier(0.3, 0, 0.6, 1) 1.02s both;
 }
 
 @keyframes stamp {
   from {
     opacity: 0;
-    scale: 2.6;
-    rotate: -16deg;
+    scale: 2.4;
+    rotate: -12deg;
   }
 }
 
-.verdict {
-  margin-top: 0.7em;
-  font-size: clamp(22px, 3vmin, 43px);
-}
-
-.duel {
-  color: #bdeeff;
-  font: 800 clamp(22px, 3vmin, 43px) / 1.2 var(--font);
+.finish-place + .rank + .verdict {
+  margin-top: calc(20 * var(--px));
 }
 
 .final-score {
-  margin: 0.02em 0 0.1em;
-  color: var(--sun);
-  font: italic 800 clamp(52px, 9.4vmin, 136px) / 1 var(--font);
-  font-variant-numeric: tabular-nums;
+  margin: calc(8 * var(--px)) 0;
+  font-size: calc(58 * var(--px));
+  letter-spacing: -0.045em;
+  line-height: 1;
 }
 
-.result-card dl div {
+/* Label, a row of dots, and the number */
+.slip dl div {
   display: flex;
-  justify-content: space-between;
-  padding: calc(3 * var(--px)) 0;
-  border-bottom: 1px solid rgb(255 247 236 / 0.16);
-  font-size: calc(20 * var(--px));
+  align-items: baseline;
+  font: calc(19 * var(--px)) / 1.45 var(--typed);
+  white-space: nowrap;
 }
 
-.result-card dt {
-  color: var(--dim);
+.slip dt {
+  display: contents;
+  color: var(--faint);
 }
 
-.standing {
-  margin: calc(18 * var(--px)) 0 calc(8 * var(--px));
-  font-size: calc(23 * var(--px));
+.slip dt::after {
+  content: '';
+  flex: 1;
+  height: calc(3 * var(--px));
+  margin: 0 calc(8 * var(--px));
+  background: radial-gradient(circle, #4d5757 calc(0.9 * var(--px)), #0000 calc(1.3 * var(--px))) 0 0 / calc(8 * var(--px)) 100%;
 }
 
 .standing strong {
-  color: var(--coral);
-  font-size: 1.25em;
-}
-
-.results .menu-list {
-  flex-direction: row;
-  flex-wrap: wrap;
-  margin-top: calc(20 * var(--px));
-}
-
-.results .menu-list .button {
-  min-width: 0;
+  font: 900 1.1em/1 var(--heavy);
 }
 
 .tag-entry {
-  margin-top: calc(20 * var(--px));
+  margin-top: calc(16 * var(--px));
   transition: opacity 0.25s;
 }
 
@@ -294,112 +238,132 @@
   opacity: 0;
 }
 
-.tag-entry > p {
-  margin-bottom: 8px;
-  font-size: calc(21 * var(--px));
-}
-
 .tag-letters {
   display: flex;
   align-items: stretch;
-  gap: 10px;
+  gap: calc(6 * var(--px));
+  margin-top: calc(8 * var(--px));
 }
 
+/* Filled in with the ballpoint */
 .tag-letters > button:not(.button) {
-  width: 1.18em;
+  width: 1.32em;
   padding: 0;
   border: 0;
-  border-bottom: 5px solid rgb(255 247 236 / 0.35);
-  background: none;
-  font: 800 clamp(48px, 8vmin, 116px) / 1.02 var(--font);
+  border-radius: calc(3 * var(--px));
+  background: #0b1a2414;
+  color: var(--pen);
+  font: 900 calc(46 * var(--px)) / 1.3 var(--heavy);
   cursor: pointer;
 }
 
 .tag-letters > button.on:not(.button) {
-  border-color: var(--coral);
-  color: var(--coral);
+  background: var(--pen);
+  color: #fff;
 }
 
 .tag-letters .button {
-  margin-left: 12px;
+  flex: 1;
+  border-radius: calc(3 * var(--px));
+}
+
+.tag-letters .button:not(.lit) {
+  background: #0b1a2414;
 }
 
 .letter-pad {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   gap: 5px;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .letter-pad button {
-  height: 40px;
+  height: 38px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
-  background: rgb(255 247 236 / 0.14);
-  font: 800 21px/1 var(--font);
+  border-radius: 3px;
+  background: #0b1a2414;
+  font: 700 17px/1 var(--heavy);
 }
 
 .letter-pad button:active {
-  background: var(--coral);
-  color: var(--ink);
+  background: var(--pen);
+  color: #fff;
 }
 
 .score-table li {
   display: grid;
-  grid-template-columns: 1.6em 1fr auto auto 5.4em;
+  grid-template-columns: 1.5em 1fr auto auto 5.2em;
   align-items: baseline;
-  gap: 0 0.66em;
-  padding: calc(4 * var(--px)) calc(8 * var(--px));
-  font-size: calc(21 * var(--px));
-  font-variant-numeric: tabular-nums;
+  gap: 0 0.7em;
+  padding: 0.26em 0.5em 0.2em;
+  font: calc(18 * var(--px)) / 1.3 var(--typed);
   white-space: nowrap;
 }
 
-.score-table li + li {
-  border-top: 1px solid rgb(255 247 236 / 0.14);
+.score-table li:nth-child(odd) {
+  background: #0b1a240f;
 }
 
-.score-table span,
 .score-table em,
 .score-table small {
-  color: var(--dim);
   font-style: normal;
 }
 
 .score-table small {
-  margin-left: 8px;
-  font-size: 0.68em;
+  margin-left: 0.5em;
+  font-size: 0.8em;
 }
 
-.score-table strong {
-  font-weight: 800;
+.score-table strong,
+.score-table b {
+  font: 900 0.94em/1 var(--heavy);
 }
 
 .score-table b {
-  font-weight: 800;
   text-align: right;
 }
 
-.score-table .you {
-  background: var(--coral);
-  color: var(--ink);
+.score-table li.you {
+  background: var(--red);
+  color: #fff;
 }
 
-.score-table .you > * {
-  color: inherit;
+/* How a ride of the story went */
+.report .rubber {
+  max-width: 100%;
+  margin-bottom: calc(20 * var(--px));
+  font-size: calc(36 * var(--px));
+  line-height: 1;
 }
 
-/* The poster: a print leaning against the screen, next to the board. */
+.report .rubber span {
+  display: block;
+}
+
+.report .rubber.done {
+  font-size: calc(46 * var(--px));
+}
+
+.slip .stops {
+  margin: 0 calc(-6 * var(--px)) calc(16 * var(--px));
+  font-size: calc(30 * var(--px));
+}
+
+.take-home .ride-code {
+  rotate: 1.6deg;
+  animation: poster 0.38s 0.12s cubic-bezier(0.2, 1.4, 0.5, 1) both;
+}
+
+/* In a row with the poster and a code to scan */
 .with-poster {
   flex-direction: row;
-  align-items: center;
   gap: clamp(16px, 3vw, 56px);
-  background: linear-gradient(101deg, rgb(12 19 34 / 0.93) 0%, rgb(12 19 34 / 0.8) 40%, rgb(12 19 34 / 0.45) 100%);
 }
 
-.with-poster .result-card {
-  flex: none;
+.with-poster .slip {
+  margin-right: 0;
 }
 
 /* What a rider takes home: the poster, and a code that leads back to this very ride. */
@@ -407,16 +371,9 @@
   display: flex;
   flex: 1;
   align-items: center;
-  align-self: stretch;
   gap: clamp(16px, 2.4vw, 56px);
   min-width: 0;
   min-height: 0;
-}
-
-/* The words are as wide as the code. */
-.take-home figcaption {
-  width: 0;
-  min-width: 100%;
 }
 
 .poster {
@@ -434,8 +391,7 @@
 .poster img {
   max-width: 100%;
   max-height: 94%;
-  border-radius: 4px;
-  box-shadow: 0 0 0 1px rgb(255 247 236 / 0.18), 0 26px 70px rgb(0 0 0 / 0.6);
+  box-shadow: 0 18px 50px #04080cb0;
   rotate: 2.5deg;
   animation: poster 0.38s cubic-bezier(0.2, 1.4, 0.5, 1) both;
   /* Holding a finger on it offers to save it. */
@@ -459,67 +415,73 @@
   }
 }
 
+/*
+ * On a screen that stands upright the slip is torn in two: what happened stays at the top, and the rest is further
+ * down, where the thumbs are. The rider is in between.
+ */
 @media (max-aspect-ratio: 23 / 20) {
-  .title {
-    background: linear-gradient(180deg, rgb(12 19 34 / 0.88) 0%, rgb(12 19 34 / 0.6) 30%, rgb(12 19 34 / 0.06) 46%, rgb(12 19 34 / 0.1) 62%, rgb(12 19 34 / 0.86) 100%);
+  .slip {
+    --px: min(1.4px, (100vw - var(--left) - var(--right)) / var(--width, 430));
+    margin-inline: auto;
   }
 
-  .results {
-    background: linear-gradient(180deg, rgb(12 19 34 / 0.88) 0%, rgb(12 19 34 / 0.5) 26%, rgb(12 19 34 / 0) 40%, rgb(12 19 34 / 0.06) 48%, rgb(12 19 34 / 0.86) 66%, rgb(12 19 34 / 0.94) 100%);
-  }
-
-  .title-copy {
-    justify-content: space-between;
-    flex: 1;
-    margin: 6vh 0 3vh;
-  }
-
-  .title .pitch {
-    margin-bottom: auto;
-  }
-
-  .wordmark {
-    font-size: clamp(58px, 21.5vw, 184px);
-  }
-
-  .button.big {
-    width: 100%;
-    font-size: 46px;
-  }
-
-  /* The winner stands in the middle, so the words split around them. */
-  .result-card {
-    --inset: 0px;
+  .results .slip {
     display: flex;
     flex: 1;
     flex-direction: column;
-    width: 100%;
-    margin: 0;
-    padding-top: 2vh;
+    justify-content: space-between;
+    gap: calc(16 * var(--px));
+    margin-bottom: 0;
+    rotate: none;
   }
 
-  .result-more {
-    margin-top: auto;
+  .results .slip::before {
+    display: none;
   }
 
-  .result-card dl {
+  .results .head {
+    --below: calc(7 * var(--px));
+    padding-bottom: calc(26 * var(--px));
+    rotate: -0.8deg;
+  }
+
+  .results .rest {
+    rotate: 0.7deg;
+  }
+
+  .results .rest > .sheet {
+    --above: calc(7 * var(--px));
+    padding-top: calc(24 * var(--px));
+  }
+
+  .finish-place {
+    font-size: calc(124 * var(--px));
+  }
+
+  .rank {
+    font-size: calc(62 * var(--px));
+  }
+
+  /* The numbers next to each other */
+  .results:not(.report) dl {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0 20px;
+    gap: 0 calc(20 * var(--px));
   }
+}
 
-  /* On a tall screen the poster takes the stage, and says everything the headline did. */
+/* The poster takes the stage, and says everything the headline did. */
+@media (max-aspect-ratio: 23 / 20) {
   .with-poster {
     flex-direction: column-reverse;
-    align-items: stretch;
-    background: linear-gradient(180deg, rgb(12 19 34 / 0.55) 0%, rgb(12 19 34 / 0.6) 50%, rgb(12 19 34 / 0.94) 74%);
   }
 
-  .with-poster .result-card {
-    padding: 0;
+  .with-poster .slip {
+    flex: none;
+    margin-top: 0;
   }
 
-  .with-poster .result-card > :not(.result-more) {
+  .with-poster .head {
     display: none;
   }
 
@@ -536,84 +498,119 @@
   }
 }
 
+/* A phone that stands upright has no room for all of it, once there are letters to tap. */
+@media (max-aspect-ratio: 23 / 20) and (max-width: 520px) {
+  .verdict:has(+ .duel),
+  .results:not(.report) dl div:not(:first-child, :last-child) {
+    display: none;
+  }
+}
+
+/* On a phone on its side everything that matters is in one line, and the slip is as high as the screen. */
 @media (max-height: 520px) {
-  .result-card {
+  .slip {
+    --px: min(1px, 100vh / 400);
+  }
+
+  .pause .slip {
+    --px: min(1.15px, 100vh / 340);
+  }
+
+  .power-list {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .power-list span {
+    display: none;
+  }
+
+  .power-list b {
+    grid-row: auto;
+  }
+
+  .power-list strong {
+    align-self: center;
+  }
+
+  .head {
+    padding-top: calc(50 * var(--px));
+  }
+
+  .sheet:not(.head) {
+    padding-bottom: calc(14 * var(--px));
+  }
+
+  .results:not(.report) .head {
     display: grid;
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto auto 1fr;
     align-items: center;
-    gap: 0 20px;
-    width: min(440px + var(--inset), 58%);
+    justify-items: end;
+    gap: calc(6 * var(--px)) calc(20 * var(--px));
+    padding-bottom: calc(10 * var(--px));
   }
 
-  .result-card header {
-    display: contents;
+  .results:not(.report) .rest > .sheet:last-child {
+    padding-bottom: calc(20 * var(--px));
   }
 
-  .result-card .verdict,
-  .result-card dl {
+  .results:not(.report) :is(.verdict, dl),
+  .standing,
+  .slip .stops {
     display: none;
   }
 
   .finish-place {
-    font-size: 76px;
+    font-size: calc(82 * var(--px));
   }
 
   .final-score {
     grid-area: 1 / 2;
-    font-size: 50px;
+    margin: 0;
+    font-size: calc(43 * var(--px));
   }
 
-  .stamp {
-    grid-area: 1 / 3;
-    font-size: 46px;
-  }
-
-  .result-more {
-    grid-column: 1 / -1;
+  .rank {
+    position: static;
+    font-size: calc(40 * var(--px));
   }
 
   .duel {
     grid-column: 1 / -1;
-    margin-top: 6px;
-    line-height: 1;
+    justify-self: start;
   }
 
-  /* The board says it too, and there is no room to say it twice. */
-  .with-poster :is(.duel, .standing) {
-    display: none;
+  .tag-entry {
+    margin-top: 0;
   }
 
-  .with-poster .result-more {
-    margin-top: 8px;
-  }
-
-  .standing {
-    margin: 4px 0 2px;
-  }
-
-  .results .score-table li {
-    padding: 0 8px;
-  }
-
-  .results .menu-list {
-    margin-top: 8px;
-  }
-
-  .tag-entry,
-  .letter-pad {
-    margin-top: 7px;
+  .tag-letters {
+    margin-top: calc(4 * var(--px));
   }
 
   .letter-pad button {
-    height: 36px;
+    height: 34px;
   }
 
-  .title .guide-touch,
-  .title .guide {
-    margin-top: 14px;
+  .report .rubber {
+    margin-bottom: calc(14 * var(--px));
+    font-size: calc(22.5 * var(--px));
   }
 
-  .pitch {
-    margin: 12px 0 16px;
+  .report .rubber span {
+    display: inline;
+  }
+
+  .lost dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 calc(20 * var(--px));
+  }
+
+  .report .rubber.done {
+    font-size: calc(36 * var(--px));
+  }
+
+  .menu-list .button {
+    height: calc(74 * var(--px));
   }
 }

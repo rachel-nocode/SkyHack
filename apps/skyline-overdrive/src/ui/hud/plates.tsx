@@ -15,7 +15,7 @@ const AHEAD = 78
 const BEHIND = 9
 /** Room a name takes up on screen, in pixels at full size: half its width, and its height. */
 const ROOM = { half: 44, tall: 34 }
-const LEADER_ROOM = { half: 74, tall: 44 }
+const LEADER_ROOM = { half: 88, tall: 44 }
 /** Metres of advantage for a name that is already showing, so two rivals side by side don't flicker. */
 const STAYS = 5
 
@@ -30,14 +30,14 @@ interface Slot {
 const newSlots = (): Slot[] => Array.from({ length: SLOTS }, () => ({ owner: 0, plate: null, name: null, ring: null }))
 const NUMBERS = Array.from({ length: SLOTS }, (_, i) => i)
 
-/** Names and health floating over rivals, and the ring that closes in when one is about to swing. `words` holds the headlines. */
-export function Plates({ game, words }: { game: Game; words: RefObject<HTMLElement | null> }) {
+/** Names and health floating over rivals, and the ring that closes in when one is about to swing. They share the `display` with the headlines and the tips. */
+export function Plates({ game, display }: { game: Game; display: RefObject<HTMLElement | null> }) {
   const slots = useRef(newSlots())
   const showing = useRef(new Set<number>())
   useFrame(game, () => {
     const { race, show } = game
     const { innerWidth: width, innerHeight: height } = window
-    const taken = patchesOf(words.current)
+    const taken = patchesOf(display.current)
     const turn = ({ id, s }: Rival) => Math.abs(s - race.player.s) - (showing.current.has(id) ? STAYS : 0)
     // A rig has a bar of its own at the top of the screen.
     const near = race.rivals
@@ -46,7 +46,7 @@ export function Plates({ game, words }: { game: Game; words: RefObject<HTMLEleme
       .slice(0, SLOTS)
     hand(slots.current, near)
     const seen = (spot: RoadSpot, lift: number) => show.locate({ ...spot, h: spot.h + lift })
-    // A headline goes first, then the closest rival. Anyone whose name would land on top of those waits for a gap.
+    // A headline or a tip goes first, then the closest rival. Anyone whose name would land on top of those waits for a gap.
     for (const rival of near) {
       const slot = slots.current.find(({ owner }) => owner === rival.id)
       const spot = show.actor(rival.id)?.spot
@@ -81,7 +81,7 @@ export function Plates({ game, words }: { game: Game; words: RefObject<HTMLEleme
   })
   return (
     <div className="plates" aria-hidden="true">
-      <GhostTag game={game} words={words} />
+      <GhostTag game={game} display={display} />
       {NUMBERS.map((i) => (
         <div key={i} className="plate" ref={(element) => { slots.current[i].plate = element }}>
           <span ref={(element) => { slots.current[i].name = element }} />

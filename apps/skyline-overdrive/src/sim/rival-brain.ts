@@ -1,4 +1,5 @@
 import { duel, HOVER_GAP, ram, runAndMine } from './bike-brain'
+import { isHeavy } from './bodies'
 import { clamp } from './math'
 import type { Race } from './race'
 import { extraWidth, type Drive } from './rider'
@@ -6,7 +7,7 @@ import { setMode, type Rival, type RivalMode } from './rival'
 import type { FighterStyle } from './roster'
 import { dodge } from './steering'
 import { LANES } from './track'
-import { crush, haul } from './vehicle-brain'
+import { crush, haul, pullOut } from './vehicle-brain'
 
 const FURTHEST_LEAD = 320
 const REMATCH_SECONDS = 6
@@ -94,13 +95,15 @@ const MODES: Record<RivalMode, (rival: Rival, race: Race, dt: number) => Drive> 
     }
   },
   chase(rival, race) {
-    const gap = race.player.s - rival.s
+    const { player } = race
     const { top, closing: [least, most] } = paceOf(rival)
-    const beside = HOVER_GAP + extraWidth(rival, race.player)
+    const held = isHeavy(rival.body) ? pullOut(rival, player) : null
+    const closing = held === null ? clamp((player.s - rival.s) * 0.8, least, most) : Math.min(held, most)
+    const beside = HOVER_GAP + extraWidth(rival, player)
     return {
-      speed: Math.min(top, race.player.v + clamp(gap * 0.8, least, most)),
-      speedRate: 2.4,
-      drift: clamp((race.player.x + rival.side * beside - rival.x) * 2, -6, 6),
+      speed: Math.min(top, player.v + closing),
+      speedRate: held === null ? 2.4 : 5,
+      drift: clamp((player.x + rival.side * beside - rival.x) * 2, -6, 6),
       driftRate: 5,
     }
   },

@@ -55,30 +55,29 @@ export class MachineAct implements Act {
   }
 
   private lightRoad({ s, x, h }: Rival, glow: RoadGlow): void {
-    const { solid: { halfWidth, halfLength }, actor: { model: { head, tail }, alarm } } = this
+    const { solid: { halfWidth, halfLength }, actor: { model: { head, tail }, warning } } = this
     const near = clamp01(1 - h / 3)
     const dark = darkness(0.8)
     glow.shade(s, x, halfWidth * 2.9, halfLength * 2.35, 0.88 * near)
-    glow.light('beam', s + halfLength + 9, x, 9, 19, HEADLIGHT, (dark * 0.34 + alarm * 0.5) * near)
+    glow.light('beam', s + halfLength + 9, x, 9, 19, HEADLIGHT, (dark * 0.34 + warning.lights * 0.5) * near)
     const shine = (0.06 + dark * (0.3 + air.uWet.value * 0.5)) * near
     for (const side of [-1, 1]) glow.light('smear', s - tail[2] - 2.4, x + side * head[0], 0.8, 5, TAIL_RED, shine)
   }
 
   /** Paints the road red where it is about to swing. */
-  private warn({ s, x, attack }: Rival, glow: RoadGlow): void {
-    const { solid: { halfWidth, halfLength }, actor: { alarm } } = this
-    if (!attack || alarm < 0.02) return
-    glow.light('soft', s, x + attack.side * (halfWidth + SWEEP / 2), SWEEP * 1.5, halfLength * 3, DANGER, 0.5 + alarm * 1.4)
+  private warn({ s, x }: Rival, glow: RoadGlow): void {
+    const { solid: { halfWidth, halfLength }, actor: { warning: { road, side } } } = this
+    if (road > 0.02) glow.light('soft', s, x + side * (halfWidth + SWEEP / 2), SWEEP * 1.5, halfLength * 3, DANGER, road * 1.9)
   }
 
   /** Fire out of the pipes behind the cab. It leaps up before the truck swings. */
   private spitFire(flames: Flames, time: number): void {
-    const { model: { stacks }, matrix, alarm } = this.actor
+    const { model: { stacks }, matrix, warning: { lights } } = this.actor
     stacks?.forEach(([x, h, z], i) => {
       for (const side of [-1, 1]) {
         const flicker = 0.78 + 0.22 * Math.sin(time * 37 + i * 2.1 + side)
         PIPE.copy(matrix).multiply(TURN.makeTranslation(side * x, h, z)).multiply(WINDSWEPT)
-        flames.add(PIPE, MOUTH, (1.1 + alarm * 1.9) * flicker, 0.42 + alarm * 0.22, BLAZE)
+        flames.add(PIPE, MOUTH, (1.1 + lights * 1.9) * flicker, 0.42 + lights * 0.22, BLAZE)
       }
     })
   }

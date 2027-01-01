@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { WeaponId } from '../sim/moves'
-import type { Rider } from '../sim/rider'
+import type { AttackKind, Rider, Side } from '../sim/rider'
 import type { GlowRibbons } from './glow-ribbons'
 import type { Racer } from './racer'
 import { roadPoint, type RoadSpot } from './ribbon'
@@ -61,10 +61,24 @@ interface ArcPoint {
 
 const inverse = new THREE.Matrix4()
 
+/** The end of whatever somebody hits with: the weapon or a foot. `beyond` is how many metres further out, in the same direction. */
+export function reachOf({ joints, weaponGrip, weaponTip }: Racer, kind: AttackKind, side: Side, beyond: number, out: THREE.Vector3): THREE.Vector3 {
+  const [from, to] = kind !== 'kick' ? [weaponGrip, weaponTip] : side === 1 ? [joints.kneeR, joints.toeR] : [joints.kneeL, joints.toeL]
+  return out.subVectors(to, from).normalize().multiplyScalar(beyond).add(to)
+}
+
 /** The sweep left in the air by a swing. Kept in the bike's own space, so speed does not smear it. */
 export class SwingArc {
   private readonly points: ArcPoint[] = []
+  private readonly tone: THREE.Color | null
+  private readonly beyond: number
   private color = ARC_COLORS.pipe
+
+  /** `tone` takes the place of the colour that belongs to the weapon, and `beyond` is how many metres past its end the light runs. */
+  constructor(tone: THREE.Color | null = null, beyond = 0) {
+    this.tone = tone
+    this.beyond = beyond
+  }
 
   follow(racer: Racer, rider: Rider, dt: number): void {
     for (const point of this.points) point.age += dt
@@ -74,9 +88,9 @@ export class SwingArc {
     const { windup, active } = attack.move
     if (attack.time < windup * 0.8 || attack.time > windup + active + 0.04) return
     const kick = attack.kind === 'kick'
-    this.color = ARC_COLORS[kick ? 'kick' : rider.weapon]
-    const tip = kick ? racer.joints[attack.side === 1 ? 'toeR' : 'toeL'] : racer.weaponTip
-    this.points.push({ at: tip.clone().applyMatrix4(inverse.copy(racer.matrix).invert()), age: 0 })
+    this.color = this.tone ?? ARC_COLORS[kick ? 'kick' : rider.weapon]
+    const at = reachOf(racer, attack.kind, attack.side, this.beyond, new THREE.Vector3())
+    this.points.push({ at: at.applyMatrix4(inverse.copy(racer.matrix).invert()), age: 0 })
   }
 
   /** `blaze` is how deep the rider is in overdrive, from 0 to 1. */

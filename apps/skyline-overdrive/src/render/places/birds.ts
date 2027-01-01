@@ -26,7 +26,7 @@ void main() {
   vec3 up = normalize(vec3(0.0, 1.0, 0.0) + aside * -0.35);
   vWorld = middle + (cross(ahead, up) * position.x * (1.0 - 0.12 * abs(beat)) + ahead * position.z + up * lift) * aWay.z;
   vWing = out_;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+  gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
 }
 `
 

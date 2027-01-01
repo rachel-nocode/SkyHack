@@ -6,9 +6,9 @@ export interface Patch {
   tall: number
 }
 
-/** Where the headlines are right now. */
-export const patchesOf = (words: HTMLElement | null): Patch[] =>
-  Array.from(words?.children ?? [], (line) => {
+/** Where the headlines and the tips of this display are right now. */
+export const patchesOf = (display: HTMLElement | null): Patch[] =>
+  Array.from(display?.querySelectorAll('.callout, .coach > *') ?? [], (line) => {
     const { x, bottom, width, height } = line.getBoundingClientRect()
     return { x: x + width / 2, y: bottom, half: width / 2, tall: height }
   })

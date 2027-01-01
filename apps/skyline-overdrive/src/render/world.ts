@@ -68,6 +68,8 @@ export class World {
   enter(track: Track): void {
     if (this.holds(track)) return
     this.leave()
+    // Lights, flames and water follow this clock. After days without a break its numbers are too big for a graphics card, and everything moves in jerks.
+    air.uTime.value = 0
     layRoad(track)
     const scenery = sceneryFor(track.course)
     this.place = new Place(track, scenery, this.surfaces, this.quality, this.art)

@@ -11,7 +11,11 @@ function oneFile(): Plugin {
       handler(_options, bundle) {
         const page = bundle['index.html']
         if (page?.type !== 'asset') return
-        let html = String(page.source)
+        // A website asks for some files early. Here they are on the page already.
+        let html = String(page.source).replace(/\s*<link rel="preload"[^>]*href="\.\/([^"]+)"[^>]*>/g, (_, name: string) => {
+          delete bundle[name]
+          return ''
+        })
         for (const [name, file] of Object.entries(bundle)) {
           if (file === page) continue
           const path = name.replaceAll('.', '\\.')

@@ -1,2 +1,2 @@
-/** The one typeface everything is lettered with, written the way a canvas wants it. */
+/** The typeface on signs, bikes and suits, written the way a canvas wants it. */
 export const FONT = '"Barlow Condensed", "Arial Narrow", sans-serif'

@@ -10,7 +10,7 @@ export const SPEAKERS: Record<Speaker, { name: string; tone: string }> = {
   wren: { name: 'Wren', tone: '#ffb3cf' },
   boss: { name: 'The Tollkeeper', tone: '#ffb02e' },
   toll: { name: 'The Toll', tone: '#ffb02e' },
-  salt: { name: 'Salt', tone: '#dfe7ef' },
+  salt: { name: 'Salt', tone: '#c3e59b' },
   flare: { name: 'Flare', tone: '#ffb37a' },
   anvil: { name: 'Anvil', tone: '#e8d15a' },
   vesper: { name: 'Vesper', tone: '#ff86b8' },

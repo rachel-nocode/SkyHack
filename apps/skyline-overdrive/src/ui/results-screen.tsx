@@ -6,6 +6,7 @@ import { ROSTER } from '../sim/roster'
 import { clock, duel, ordinal, verdict } from './format'
 import { useGameState } from './hooks'
 import { MenuList } from './menu-list'
+import { Slip } from './paper/slip'
 import type { Run } from './poster'
 import { PosterCard } from './poster-card'
 import { Facts, FinalScore, Stamp } from './result-parts'
@@ -34,44 +35,47 @@ function Results({ game, stats }: { game: Game; stats: RaceStats }) {
   const sign = (tag: string) => setSigned({ run: { tag, stats, day: new Date() }, ...game.save(tag, stats) })
   return (
     <main className={poster ? 'screen results with-poster' : 'screen results'}>
-      <section className="result-card">
-        <header>
-          <p className="finish-place"><strong>{stats.place}</strong><em>{ordinal(stats.place)}</em></p>
-          <Stamp rank={stats.rank} />
-        </header>
-        <p className="verdict">{verdict(stats)}</p>
-        {stats.ghost && <p className="duel">{duel(stats.seconds, stats.ghost)}</p>}
-        <FinalScore game={game} score={stats.score} />
-        <div className="result-more">
-          {signed ? (
-            <>
-              <Standing position={signed.position} />
-              <ScoreTable entries={loadScores()} best={BEST} newest={signed.id} />
-              <MenuList
-                game={game} onBack={home}
-                choices={[
-                  { label: 'Ride again', act: () => void game.again() },
-                  ...(dare ? [dare.choice] : []), ...(poster ? [poster.choice] : []),
-                  { label: 'Done', act: home },
-                ]}
-              />
-            </>
-          ) : (
-            <>
-              <Facts
-                facts={[
-                  ['Knockouts', `${stats.knockouts} of ${ROSTER.length}`],
-                  ['Near misses', String(stats.nearMisses)],
-                  ['Best chain', String(stats.bestChain)],
-                  ['Top speed', `${stats.topSpeedMph} mph`],
-                  ['Time', clock(stats.seconds)],
-                ]}
-              />
-              <TagEntry game={game} awake={stamped} onDone={sign} onSkip={home} />
-            </>
-          )}
-        </div>
-      </section>
+      <Slip
+        head={(
+          <>
+            <p className="finish-place worn"><strong>{stats.place}</strong><em>{ordinal(stats.place)}</em></p>
+            <Stamp rank={stats.rank} />
+            <p className="verdict">{verdict(stats)}</p>
+            {stats.ghost && <p className="duel">{duel(stats.seconds, stats.ghost)}</p>}
+            <FinalScore game={game} score={stats.score} />
+          </>
+        )}
+        ends={signed && (
+          <MenuList
+            game={game} onBack={home}
+            choices={[
+              { label: 'Ride again', act: () => void game.again() },
+              ...(dare ? [dare.choice] : []), ...(poster ? [poster.choice] : []),
+              { label: 'Done', act: home },
+            ]}
+          />
+        )}
+      >
+        {signed ? (
+          <>
+            <Standing position={signed.position} />
+            <ScoreTable entries={loadScores()} best={BEST} newest={signed.id} />
+          </>
+        ) : (
+          <>
+            <Facts
+              facts={[
+                ['Knockouts', `${stats.knockouts} of ${ROSTER.length}`],
+                ['Near misses', String(stats.nearMisses)],
+                ['Best chain', String(stats.bestChain)],
+                ['Top speed', `${stats.topSpeedMph} mph`],
+                ['Time', clock(stats.seconds)],
+              ]}
+            />
+            <TagEntry game={game} awake={stamped} onDone={sign} onSkip={home} />
+          </>
+        )}
+      </Slip>
       {poster && dare && signed && (
         <div className="take-home">
           <PosterCard game={game} run={signed.run} url={poster.picture?.url} />
