@@ -96,7 +96,7 @@ Every bike, truck, rider, building, sound and song is original. No stock models,
 | `npm run build` | Makes the website in `dist` |
 | `npm run build:single` | Makes the one-file version in `dist-single` |
 
-The plan, with "done when" checks for every part, is in [GAME_PLAN.md](GAME_PLAN.md). The story of how AI helped, bugs included, is in [AI_SHOWCASE.md](AI_SHOWCASE.md).
+The plan, with "done when" checks for every part, is in [GAME_PLAN.md](GAME_PLAN.md). The story of how AI helped is in [AI_SHOWCASE.md](AI_SHOWCASE.md), with the parts that were built in WebStorm and the bugs worth telling.
 
 ## A whole ride in a link
 
