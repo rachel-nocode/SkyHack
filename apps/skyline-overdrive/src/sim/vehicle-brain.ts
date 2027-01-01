@@ -1,6 +1,6 @@
 import { clamp, sideOf } from './math'
 import type { Race } from './race'
-import { extraWidth, isWindingUp, type Drive } from './rider'
+import { extraLength, extraWidth, isWindingUp, type Drive, type Rider } from './rider'
 import type { Rival } from './rival'
 import { hold } from './steering'
 
@@ -14,6 +14,9 @@ import { hold } from './steering'
 const SWIPE_ROOM = 1.9
 /** How long one car waits for the other, so both can close in together. */
 const PATIENCE = 2.2
+/** Air between the player and whatever goes by, and how far it stays behind them until there is that much. */
+const PASS_ROOM = 0.35
+const TAIL_ROOM = 8
 
 const swipeGap = (rival: Rival, race: Race) => extraWidth(rival, race.player) + 1 + SWIPE_ROOM
 
@@ -53,6 +56,20 @@ export function crush(rival: Rival, race: Race): Drive {
   race.rivalAttacks(rival, 'ram')
   if (together) race.rivalAttacks(partner, 'ram')
   return drive
+}
+
+/**
+ * A car or truck that comes up from behind pulls out first, to the side with room for it, and waits for the way to be
+ * free. Otherwise it would push the player along on its nose. Gives back how much faster than the player it may go until
+ * then, and null once it can go by.
+ */
+export function pullOut(rival: Rival, player: Rider): number | null {
+  const behind = player.s - rival.s - extraLength(rival, player)
+  if (behind < 0) return null
+  const clear = extraWidth(rival, player) + 1 + PASS_ROOM
+  if (Math.abs(player.x + rival.side * clear) > rival.body.edge) rival.side = sideOf(-player.x)
+  const free = rival.side * (rival.x - player.x) > clear - 0.1
+  return free ? null : (behind - TAIL_ROOM) * 1.5
 }
 
 /** A truck keeps ahead and rolls barrels back at the player. Come alongside, and it swings. */

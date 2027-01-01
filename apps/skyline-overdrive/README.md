@@ -113,6 +113,8 @@ Phones draw black dots and white glare where a computer hides the same mistake. 
 2. Open `/dev/phone-check.html` on the address it prints. A computer works, because the page makes it as strict as an iPhone. A real phone on the same Wi-Fi is better still.
 3. Wait while it rides every road and the last scene. It counts broken pixels, shows where they are, times the pictures and tries the sound. In a hurry, add `?rides=2,5` to the address to pick a few.
 
+One more page, `/dev/flash-check.html`, looks for lights and patterns that flash more than three times in a second. That can harm people with epilepsy, and a game for a big screen in a hall has to be safe for everyone. One of its riders presses every button as fast as it can, like an excited child at a booth. While you play, the picture also counts its own flashes, and dims a little before there are too many.
+
 ## Changing the models, the hospital and the skies
 
 The finished ones are already in `src/render`, in `sculptures`, `halls` and `skies`, so you only need this to change them. Models need Python with `bpy`, `numpy` and `meshoptimizer`. Skies need `numba`, `numpy` and `pillow`.

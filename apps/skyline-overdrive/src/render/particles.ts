@@ -93,8 +93,8 @@ void main() {
   bool soft = vKind != 0 && vKind != 4;
   vClear = soft ? (aAge.z + world.y - aPlace.y) / max(aPlace.w * 0.28, 0.05) : 1.0;
   gl_Position = projectionMatrix * (viewMatrix * vec4(world, 1.0));
-  // Nothing should fill the lens at point-blank range.
-  vTone *= smoothstep(0.25, 1.3, dist);
+  // Nothing should fill the lens at point-blank range. A cloud of fire thins out as soon as the camera is inside it, or riding through would flash.
+  vTone *= smoothstep(0.25, 1.3, soft ? dist / max(aPlace.w, 1.0) : dist);
 }
 `
 

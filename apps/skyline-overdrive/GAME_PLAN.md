@@ -102,7 +102,7 @@ A ✓ means built and checked.
 3. **Riders.** ✓ Bikes and jointed riders that steer, swing, kick, get hit and fall. *Done when* hands hold the bars and weapons, and knockouts tumble believably.
 4. **Feel.** ✓ Camera, impact, particles, sound, music, touch and gamepad. *Done when* a hit reads with the sound off, and with the picture off.
 5. **Booth.** ✓ Start screen, results, name tag, leaderboard display. *Done when* two runs back to back need no staff.
-6. **Release check.** ✓ No clipping, no stuck states, no errors in a full run on desktop and phone sizes.
+6. **Release check.** ✓ No clipping, no stuck states, no errors in a full run on desktop and phone sizes, and nothing big that flashes more than three times in a second.
 
 ## Added after the first playtest
 
@@ -111,7 +111,7 @@ Rachel played the first version and picked these two from a list of three.
 - **Takedown camera.** ✓ When a rival goes down, time slows and the view swings out to follow the crash. *Done when*
   - every knockout starts one, it ends by itself in about two seconds (three for a leader, less for one of many), and the view is back behind the player;
   - nothing can hurt the player while the camera is away, and the bike steers round traffic by itself;
-  - the camera never ends up inside a wall, the road or a vehicle.
+  - the camera never ends up inside a wall, the road or a vehicle, and never loses the rider behind one.
 - **Share card.** ✓ The quick race ends with a poster of your rider, time and tag. *Done when*
   - it shows this run's own numbers, on a wide screen and on a phone;
   - it can be saved or shared from a phone, and still be seen where saving is not possible.

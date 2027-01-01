@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { air, HELD_SHARP } from './atmosphere'
 import { FullscreenPass, screenMaterial } from './bake'
+import { Iris, IRIS } from './iris'
 import type { Quality } from './quality'
 
 /**
@@ -29,12 +30,15 @@ export interface Lens {
   cold: number
   /** Where that heart is on screen (0 to 1), how far its light reaches, and how far the colours have come back from there. In screen heights. */
   heart: THREE.Vector4
+  /** Seconds that somebody has been watching. The world's own clock slows down in overdrive and stands still in a pause. This one never does. */
+  watched: number
 }
 
 export function createLens(): Lens {
   return {
     exposure: 1, bloom: 0.55, light: new THREE.Vector3(0.5, 0.5, 0), focus: new THREE.Vector2(0.5, 0.55),
     rush: 0, hurt: 0, flash: 0, saturation: 1, tint: new THREE.Color('#ffffff'), cold: 0, heart: new THREE.Vector4(0.5, 0.5, 0, 0),
+    watched: 0,
   }
 }
 
@@ -198,6 +202,8 @@ uniform float uSaturation;
 uniform float uClock;
 uniform float uCold;
 uniform vec4 uHeart;
+uniform float uMoving;
+${IRIS}
 /** Film grain with no pattern in it. */
 float speck(vec2 p) {
   uvec2 q = uvec2(p) * uvec2(1597334673u, 3812015801u);
@@ -281,7 +287,7 @@ vec3 chill(vec3 c) {
   float front = uHeart.w - away;
   float glow = front > 0.0 ? exp(-front * 6.0) : exp(front * 26.0);
   vec3 run = mix(still, c, smoothstep(-0.02, 0.1, front)) + vec3(1.0, 0.62, 0.2) * glow * 0.5 * step(0.001, uHeart.w);
-  return mix(c, run, uCold);
+  return clamp(mix(c, run, uCold), 0.0, 1.0);
 }
 
 void main() {
@@ -307,8 +313,14 @@ void main() {
   color = mix(color * (1.0 + uWhite * 6.0), vec3(1.0, 0.97, 0.93), uWhite * uWhite * uWhite);
   color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
   if (uCold > 0.0) color = chill(color);
+#ifdef GAUGE
+  gl_FragColor = measured(color);
+#else
+  // A photo is one picture, which can't flash.
+  if (uMoving > 0.5) color *= pow(iris(), 1.0 / 2.2);
   color += (speck(gl_FragCoord.xy + floor(fract(uClock * 7.13) * 977.0)) - 0.5) * 0.02;
   gl_FragColor = vec4(color, 1.0);
+#endif
 }
 `
 
@@ -344,6 +356,9 @@ export class Post {
   })
   private readonly streak: THREE.ShaderMaterial
   private readonly composite: THREE.ShaderMaterial
+  /** Finishes a tiny copy of the picture for the iris to look at, before the real one is drawn. */
+  private readonly gauge: THREE.ShaderMaterial
+  private readonly iris = new Iris()
   private readonly cutter: THREE.ShaderMaterial
 
   constructor(quality: Quality) {
@@ -373,8 +388,11 @@ export class Post {
       uSaturation: { value: 1 },
       uCold: { value: 0 },
       uHeart: { value: this.lens.heart },
+      uIris: { value: null },
+      uMoving: { value: 1 },
       ...both,
     })
+    this.gauge = screenMaterial(`#define GAUGE\n${COMPOSITE}`, this.composite.uniforms)
     // Writes nothing but alpha.
     this.cutter = screenMaterial(CUT_OUT, { uScene: { value: this.scene.texture } }, {
       blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor,
@@ -399,6 +417,7 @@ export class Post {
     for (const material of [this.down, this.up]) pass.compile(renderer, material, mips[0])
     pass.compile(renderer, this.shaft, this.shafts)
     pass.compile(renderer, this.streak, this.streaked)
+    this.iris.compile(renderer, pass, this.gauge)
     pass.compile(renderer, this.composite, null)
   }
 
@@ -422,6 +441,8 @@ export class Post {
     u.uCold.value = lens.cold
     u.uClock.value = clock
     this.pass.render(renderer, this.streak, this.streaked)
+    u.uMoving.value = target ? 0 : 1
+    if (!target) u.uIris.value = this.iris.look(renderer, this.pass, this.gauge, lens.watched)
     this.pass.render(renderer, this.composite, target)
   }
 
@@ -468,7 +489,8 @@ export class Post {
 
   dispose(): void {
     for (const target of [this.scene, this.streaked, this.shafts, ...this.mips]) target.dispose()
-    for (const material of [this.down, this.up, this.shaft, this.streak, this.composite, this.cutter]) material.dispose()
+    for (const material of [this.down, this.up, this.shaft, this.streak, this.composite, this.gauge, this.cutter]) material.dispose()
+    this.iris.dispose()
     this.pass.dispose()
   }
 }

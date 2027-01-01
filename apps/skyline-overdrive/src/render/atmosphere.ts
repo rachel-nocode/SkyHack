@@ -188,8 +188,8 @@ uniform float uPixel;
 vec3 chill(vec3 c, float away) {
   float cold = clamp((uChill - away) / (uChill * 0.14 + 1.0), 0.0, 1.0);
   float light = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  // The front of the wave shines as it runs over everything.
-  float front = cold * (1.0 - cold) * 4.0;
+  // The front of the wave shines as it runs over everything. Far away it shines less, or the whole sky would flash.
+  float front = cold * (1.0 - cold) * mix(4.0, 0.6, smoothstep(0.3, 1.0, away / SKY_AWAY));
   return mix(c, light * vec3(0.44, 0.80, 1.34), cold * 0.92) + vec3(0.5, 1.3, 2.6) * front * light;
 }
 `
@@ -197,6 +197,12 @@ vec3 chill(vec3 c, float away) {
 export const AIR_FUNCTIONS = /* glsl */ `
 /** How far a point streaks across the lens as the camera rushes past. Goes in the alpha channel. */
 float streak(vec3 world, vec3 eye) { return uRush / max(length(world - eye), 1.0); }
+
+/**
+ * How much of a pattern on the road should run together here: 1 right in front of the camera at full speed. Anything
+ * big and bright would flash there many times a second, which can harm some people.
+ */
+float racing(vec3 world, vec3 eye) { return (1.0 - smoothstep(8.0, 30.0, length(world - eye))) * clamp(uRush * 1.3, 0.0, 1.0); }
 
 /**
  * Low sun behind far towers throws long parallel bands of shade across the road. The towers are far

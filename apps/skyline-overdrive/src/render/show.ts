@@ -23,6 +23,7 @@ import { LAMP } from './bike-model'
 import { WREN_LOOK } from './cast'
 import { ChaseCamera, type CameraMode, type Scene } from './chase-camera'
 import { Crew, type Scuff } from './crew'
+import { Dazzle } from './dazzle'
 import { Debris } from './debris'
 import { Flames } from './flames'
 import { Gates } from './gates'
@@ -47,6 +48,7 @@ import type { Stage } from './stage'
 import type { Crash } from './takedown-shot'
 import { paintOf, TrafficView } from './traffic-view'
 import { Weather } from './weather'
+import { WhiteOut } from './white-out'
 
 /** Riding into a gate that has already shut. Nothing goes anywhere but up. */
 const FLATTENED: Blow = { side: 1, overEdge: false, shove: 1.2, lift: 3 }
@@ -97,7 +99,8 @@ export class Show {
   private readonly focus = new THREE.Vector3()
   private time = 0
   private hurt = 0
-  private whiteout = 0
+  private readonly dazzle = new Dazzle()
+  private readonly white = new WhiteOut(this.dazzle)
   /** Seconds since the last word go. */
   private awake = Infinity
   private drained = 0
@@ -121,11 +124,11 @@ export class Show {
     this.player.mount(this.box.group)
     this.gates.onSlam = (s) => this.slam(s)
     this.camera = new ChaseCamera(stage.camera)
-    this.weather = new Weather(quality)
+    this.weather = new Weather(quality, this.dazzle)
     this.traffic = new TrafficView(art.traffic, simple)
     this.props = new Props()
     this.particles = new Particles(Math.round(1400 * quality.particles))
-    this.sparks = new Sparks(this.particles, quality.particles)
+    this.sparks = new Sparks(this.particles, quality.particles, this.dazzle)
     this.debris = new Debris(Math.round(70 * quality.particles))
     this.flames = new Flames(24)
     this.ribbons = new GlowRibbons(900)
@@ -155,7 +158,8 @@ export class Show {
     this.ghost.clear()
     this.powers.clear()
     this.hurt = 0
-    this.whiteout = 0
+    this.white.light = 0
+    this.dazzle.clear()
     this.drained = 0
     this.awake = Infinity
     // Somebody frozen in the middle of a ride has a scarf in the wind and fire in the exhausts.
@@ -208,7 +212,7 @@ export class Show {
       case 'respawn':
         this.crew.player.clear()
         player.blink(race.player.safe)
-        this.whiteout = 0.5
+        this.white.flash(0.5)
         this.drained = 0
         break
       case 'tell': {
@@ -251,7 +255,7 @@ export class Show {
         sparks.burst(tipOf(player)!, race.player.v, 22)
         break
       case 'blast':
-        sparks.explode({ s: event.s, x: event.x, h: 0.3 }, race.player.v * 0.45)
+        sparks.explode({ s: event.s, x: event.x, h: 0.3 }, race.player.v * 0.45, 1)
         camera.shake(event.hitPlayer ? 0.9 : 0.55)
         if (event.hitPlayer) {
           this.hurt = 0.7
@@ -323,9 +327,10 @@ export class Show {
     const { overdrive, sparks, camera } = this
     const blast = event.on && event.blast
     overdrive.turn(event.on, blast)
-    this.whiteout = blast ? 0.45 : 0.25
     camera.shake(blast ? 0.5 : 0.3)
+    // No flash when it ends: the sky gets its colours back then, and that is bright enough.
     if (!event.on) return
+    this.white.flash(blast ? 0.45 : 0.25)
     sparks.ignite(player)
     camera.punch(blast ? 17 : 8)
     this.rush = 1
@@ -374,7 +379,7 @@ export class Show {
     this.sparks.collect(spotOf(player, 0.9), player.v, tone)
     this.sparks.shockwave(spotOf(player, 0.9), player.v, tone, 7)
     this.camera.shake(0.8)
-    this.whiteout = 0.35
+    this.white.flash(0.35)
     this.hurt = Math.max(this.hurt, 0.3)
   }
 
@@ -489,6 +494,7 @@ export class Show {
   /** `dt` is real time. The race has already moved on by `dt * race.pace`. */
   update(race: Race, input: RaceInput, dt: number): void {
     const raceDt = dt * race.pace
+    this.stage.post.lens.watched += dt
     // In overdrive the player lives faster than everyone else.
     const own = raceDt * race.overdrive.quick
     this.time += raceDt
@@ -590,6 +596,7 @@ export class Show {
 
   /** While the game is paused the world stands still and is as cold as on the start screen. Only the heart goes on beating. */
   hold(race: Race, dt: number): void {
+    this.stage.post.lens.watched += dt
     if (race.goal.kind === 'delivery') this.box.beat({ charge: race.goal.charge, pulse: pulseNow() }, dt)
     this.warm(race, FREEZES.waiting, dt)
   }
@@ -636,7 +643,7 @@ export class Show {
 
   /** A white-out, like a camera going off in your face. */
   flash(): void {
-    this.whiteout = 1
+    this.white.flash(1)
   }
 
   /** The rider's portrait for the poster. Take it just before an ordinary frame. */
@@ -666,7 +673,8 @@ export class Show {
     const { player } = race
     const danger = player.health < 30 && race.phase === 'racing' ? 0.2 + 0.1 * Math.sin(this.time * 6) : 0
     this.hurt = damp(this.hurt, danger, 2.6, dt)
-    this.whiteout = Math.max(0, this.whiteout - dt * 2.2)
+    this.white.update(dt)
+    this.dazzle.update(dt, player.s)
     this.rush = damp(this.rush, 0, 1.8, dt)
     const speed = this.camera.travel.length()
     // The shutter stays open for a set time, so slow motion comes out crisp.
@@ -674,7 +682,7 @@ export class Show {
     lens.rush = clamp01(clamp01((speed - 48) / 60) + this.rush * 0.5)
     lens.focus.copy(this.camera.focus)
     lens.hurt = this.hurt
-    lens.flash = this.whiteout
+    lens.flash = this.white.light
     const slow = race.phase === 'racing' ? 1 - race.pace * race.overdrive.quick : 0
     lens.saturation = damp(lens.saturation, 1 - this.drained * 0.55 - slow * 0.12, 7, dt)
   }

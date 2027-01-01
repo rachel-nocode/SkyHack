@@ -37,11 +37,24 @@ const delta = new THREE.Vector3()
 const velocity = new THREE.Vector3()
 const scratch = new THREE.Vector3()
 
+function middleOf(points: readonly THREE.Vector3[], out: THREE.Vector3): THREE.Vector3 {
+  out.set(0, 0, 0)
+  for (const point of points) out.add(point)
+  return out.multiplyScalar(1 / points.length)
+}
+
 export class Tumble {
+  /** Where every point is in this picture. */
   readonly points: THREE.Vector3[]
   /** Where every point was when this was made. */
   readonly rest: readonly THREE.Vector3[]
+  /** The step that is being shown: where it begins, and where it ends. */
+  private readonly from: THREE.Vector3[]
+  private readonly placed: THREE.Vector3[]
+  /** Where a point would have been one step earlier, at the speed it has now. */
   private readonly before: THREE.Vector3[]
+  /** What the points run into at the end of this step. */
+  private impacts: Impact[] = []
   private readonly links: readonly Link[]
   private readonly radii: readonly number[]
   private readonly grip: number
@@ -53,8 +66,11 @@ export class Tumble {
 
   constructor(rest: readonly THREE.Vector3[], links: readonly Link[], radii: readonly number[], grip: number) {
     this.rest = rest
-    this.points = rest.map((point) => point.clone())
-    this.before = rest.map((point) => point.clone())
+    const copy = () => rest.map((point) => point.clone())
+    this.points = copy()
+    this.from = copy()
+    this.placed = copy()
+    this.before = copy()
     this.links = links
     this.radii = radii
     this.grip = grip
@@ -64,59 +80,64 @@ export class Tumble {
   launch(s: number, speed: THREE.Vector3, spin: THREE.Vector3, overEdge: boolean): void {
     this.s = s
     this.overEdge = overEdge
-    this.clock = 0
+    // Works out the first step straight away, so the body is never late.
+    this.clock = STEP
+    this.impacts = []
     const middle = this.middle(new THREE.Vector3())
     this.points.forEach((point, i) => {
       velocity.crossVectors(spin, delta.subVectors(point, middle)).add(speed)
+      this.placed[i].copy(point)
       this.before[i].copy(point).addScaledVector(velocity, -STEP)
     })
   }
 
   middle(out: THREE.Vector3): THREE.Vector3 {
-    out.set(0, 0, 0)
-    for (const point of this.points) out.add(point)
-    return out.multiplyScalar(1 / this.points.length)
+    return middleOf(this.points, out)
   }
 
   step(dt: number, onImpact: (impact: Impact) => void): void {
     this.clock = Math.min(this.clock + dt, STEP * 6)
     while (this.clock >= STEP) {
       this.clock -= STEP
-      this.advance(onImpact)
+      this.impacts.splice(0).forEach(onImpact)
+      this.advance()
     }
+    // In slow motion one step lasts for several pictures, and the body glides through them.
+    this.points.forEach((point, i) => point.lerpVectors(this.from[i], this.placed[i], this.clock / STEP))
   }
 
-  private advance(onImpact: (impact: Impact) => void): void {
-    const { points, before } = this
-    points.forEach((point, i) => {
+  private advance(): void {
+    const { placed, from, before } = this
+    placed.forEach((point, i) => {
       velocity.subVectors(point, before[i]).multiplyScalar(0.9992)
+      from[i].copy(point)
       before[i].copy(point)
       point.add(velocity)
       point.y -= GRAVITY * STEP * STEP
     })
     for (let pass = 0; pass < 8; pass += 1) for (const link of this.links) this.hold(link)
-    this.collide(onImpact)
+    this.collide()
   }
 
   private hold({ a, b, length, stiff, minimum }: Link): void {
-    const { points } = this
-    delta.subVectors(points[b], points[a])
+    const { placed } = this
+    delta.subVectors(placed[b], placed[a])
     const distance = delta.length() || 1e-6
     if (minimum && distance >= length) return
     delta.multiplyScalar(((distance - length) / distance) * 0.5 * stiff)
-    points[a].add(delta)
-    points[b].sub(delta)
+    placed[a].add(delta)
+    placed[b].sub(delta)
   }
 
-  private collide(onImpact: (impact: Impact) => void): void {
+  private collide(): void {
     const { track } = onScreen
     track.frameAt(this.s, frame)
-    const middle = this.middle(scratch)
+    const middle = middleOf(this.placed, scratch)
     this.s += (middle.x - frame.position.x) * frame.forward.x + (middle.y - frame.position.y) * frame.forward.y
       + (middle.z - frame.position.z) * frame.forward.z
     track.frameAt(this.s, frame)
     const { position, right, up, forward } = frame
-    this.points.forEach((point, i) => {
+    this.placed.forEach((point, i) => {
       const dx = point.x - position.x
       const dy = point.y - position.y
       const dz = point.z - position.z
@@ -128,15 +149,15 @@ export class Tumble {
       const fence = ROAD_HALF_WIDTH - radius
       if (Math.abs(across) > ROAD_HALF_WIDTH + 0.7) return
       if (!this.overEdge && Math.abs(across) > fence && height < FENCE_TOP) {
-        this.push(i, right, -(Math.abs(across) - fence) * Math.sign(across), 0.35, onImpact)
+        this.push(i, right, -(Math.abs(across) - fence) * Math.sign(across), 0.35)
       }
-      if (height < radius) this.push(i, up, radius - height, this.grip, onImpact)
+      if (height < radius) this.push(i, up, radius - height, this.grip)
     })
   }
 
   /** Moves a point out of a surface, bounces it a little and scrubs off speed along it. */
-  private push(i: number, normal: { x: number; y: number; z: number }, depth: number, friction: number, onImpact: (impact: Impact) => void): void {
-    const point = this.points[i]
+  private push(i: number, normal: { x: number; y: number; z: number }, depth: number, friction: number): void {
+    const point = this.placed[i]
     const last = this.before[i]
     velocity.subVectors(point, last).multiplyScalar(1 / STEP)
     const direction = Math.sign(depth)
@@ -148,7 +169,7 @@ export class Tumble {
     delta.set(normal.x, normal.y, normal.z).multiplyScalar(into * direction)
     velocity.add(delta)
     const slide = velocity.length()
-    if (into > 1.2 || slide > 6) onImpact({ at: point, force: into, slide })
+    if (into > 1.2 || slide > 6) this.impacts.push({ at: point, force: into, slide })
     velocity.multiplyScalar(Math.max(0, 1 - friction * STEP * (4 + into * 2.2)))
     velocity.addScaledVector(delta, 0.32)
     last.copy(point).addScaledVector(velocity, -STEP)

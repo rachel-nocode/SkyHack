@@ -1,19 +1,16 @@
 import * as THREE from 'three'
 import { Mixer } from '../src/audio/mixer'
 import { Epilogue } from '../src/play/epilogue'
-import { champion } from '../src/play/scores'
 import { bringAll, loadArt } from '../src/render/art'
 import { FullscreenPass, screenMaterial } from '../src/render/bake'
 import { guessQuality, QUALITY, type QualityId } from '../src/render/quality'
 import { Show } from '../src/render/show'
 import { Stage } from '../src/render/stage'
-import { AREAS, deliveryThrough } from '../src/sim/areas'
 import type { RaceEventType } from '../src/sim/events'
-import type { PowerId } from '../src/sim/powers'
-import { quickRace } from '../src/sim/quick-race'
-import { Race, type Ride } from '../src/sim/race'
+import { Race } from '../src/sim/race'
 import { Playback, STEP } from './playback'
 import { beStrict } from './strict-maths'
+import { TRIPS, type Trip } from './trips'
 
 /**
  * Developer-only page that goes on every ride there is and counts broken pixels: the black dots and white glare
@@ -22,30 +19,6 @@ import { beStrict } from './strict-maths'
  * same Wi-Fi. Add ?quality=high to pick a quality, and ?rides=0,3 to go on only some of the rides.
  */
 
-interface Trip {
-  name: string
-  seed: number
-  /** 1 rides like a champion. Low numbers get hit a lot. */
-  skill: number
-  ride: Ride
-  /** Seconds to keep watching after the line, while the rider celebrates. */
-  afterwards?: number
-}
-
-/** With the champion's ghost along, the way anyone else rides it. */
-const RACE = quickRace(champion())
-/** Every area but the first is reached at full speed, out of the cloud behind the last gate. */
-const ARRIVING = { ...new Race(1).kit, v: 60 }
-/** What the rider has picked up by then. Shared out so that each power is seen on one of the rides. */
-const PICKED: readonly PowerId[][] = [[], ['wire', 'ram', 'dynamo'], ['boots', 'spikes', 'guard'], ['arm', 'fuse', 'magnet'], ['wire', 'ram', 'guard', 'magnet']]
-const TRIPS: readonly Trip[] = [
-  { name: 'Quick race, expert', seed: 44, skill: 0.95, ride: RACE },
-  { name: 'Quick race, beginner', seed: 7, skill: 0.35, ride: RACE },
-  ...AREAS.map((area, i) => ({
-    name: area.name, seed: 7, skill: 0.85, afterwards: area.arrival && 14,
-    ride: deliveryThrough(area, { kit: i > 0 ? ARRIVING : undefined, powers: PICKED[i] }),
-  })),
-]
 const LAST_SCENE = TRIPS.length
 /** Metres to watch of the last scene. */
 const SCENERY = 1100
@@ -133,8 +106,9 @@ async function snap(name: string, s: number): Promise<void> {
   await nextFrame()
 }
 
-async function travel({ name, seed, skill, ride, afterwards = 3 }: Trip): Promise<void> {
-  const playback = new Playback(show, seed, skill, ride)
+async function travel(trip: Trip): Promise<void> {
+  const { name, afterwards = 3 } = trip
+  const playback = new Playback(show, trip)
   const { race } = playback
   let due = -Infinity
   let closeUps = 0

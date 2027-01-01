@@ -254,7 +254,7 @@ export class Props {
   }
 
   private updateBarrels({ hazards }: Race, time: number, glow: RoadGlow): void {
-    const blink = 0.5 + 0.5 * Math.sin(time * 22)
+    const blink = 0.5 + 0.5 * Math.sin(time * 16)
     this.barrelPaint.paint.uShine.value = 0.7 + blink * 0.7
     this.barrels.forEach((mesh, i) => {
       const barrel = hazards.barrels[i]

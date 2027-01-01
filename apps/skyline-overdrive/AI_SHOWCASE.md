@@ -83,7 +83,7 @@ Nine powers are easy to think up and hard to keep fair. So every one has a test,
 - **The gang answers.** With every power you pick, the gang takes 9% more hits and the heart runs down 7% faster. Without that, the last area was a walk in the park.
 - **No best one.** If the robots win much more often with one power than with the others, it is too strong, and gets weaker until they don't.
 
-## Seven bugs worth telling
+## Ten bugs worth telling
 
 ### The black lines only a phone could see
 
@@ -129,10 +129,43 @@ A sign of light hangs a hand's width in front of a wall. From close by it was fi
 
 To know what is in front, a graphics card turns every point into a distance, with three numbers multiplied together. The order should not matter, but computers round after every step, so it does, a little. The wall did the sum in one order and the sign in the other. Far away, that little was more than a hand's width. Now everything in the game does it in the same order.
 
+### The slow motion that stuttered
+
+A takedown plays in slow motion. All tests passed, and nobody had noticed a fault in it. Then Claude made the film for this entry and looked at a fall one picture at a time. Some pictures were sharp, and the ones next to them were streaked.
+
+Falling riders moved in steps of 1/120 of a second. At full speed nobody can see that. At a tenth of it, that is twelve steps a second, and the camera follows the rider, so the whole world jumped along. Now a fall glides from one step to the next, and still ends in the same place. Three tests keep it that way.
+
+### The lights that flashed too fast
+
+The film showed one more thing. The arrows on the ramps flashed about five times a second under the wheels. Anything big that flashes more than three times in a second can harm people with epilepsy, and this game is made for a screen in a crowded hall.
+
+Now they melt into a faint glow at speed, and there is a [flash check](dev/flash-check.ts) that rides every road and measures the light in each quarter of the picture. One of its riders presses every button as fast as it can, because that is what happens at a booth. It found seven more that nobody had seen:
+
+- Before a truck swings, the road next to it turns red, and that red blinked five times a second. Now it grows steadily until the truck comes.
+- Smashed vans spun past the camera with their headlights on. Now the lights go out.
+- Before overdrive ended, the sky flickered on every beat, and the whole picture flashed white at the end. Now it changes only twice, and softly.
+- Riding through an explosion lit up the whole screen. Now fire thins out around the camera.
+- In slow motion, the fire behind the bike grew and shrank five times a second, right in front of the camera. Now it burns steadily.
+- On a wet road at night, the moon went on and off between the puddles that raced past. Now they run together into one long, steady shine.
+- A white flash, an explosion, a bolt of lightning and a row of hits could all come within one second. Now they share [one small rule](src/render/dazzle.ts): a light that would be one too many shines less.
+
+Every one of these changes also made the picture easier to read.
+
+But each of them was for one light, and the rider who presses everything kept finding new mixes. So now the picture [counts its own flashes](src/render/iris.ts) while you play. When there have been enough for one second, it dims a little until that second is over, like the iris of an eye. A test light that blinks seven times a second comes out as three.
+
+### The truck that hid the rider
+
+The rider who presses everything found one more thing. In some pictures of the last fight there was no rider, only the back of a truck.
+
+So Claude asked that question on sixty rides, sixty times a second: is there anything big between the camera and the rider? In the last fight there was, for up to eight seconds. The boss's truck could also stick to the back wheel for 26 seconds and push the player along.
+
+The boss measured from the middle of his truck to the middle of the bike, and his truck is almost fifteen metres long. He also had a favourite side, even with a wall there. Now he measures from his nose, pulls out to the side with room, and the camera stays on the rider's side of the truck. Nobody is hidden for longer than a blink any more, and the fight is as hard as before: the same robots win it as often.
+
 ## What we'd tell the next team
 
 - Give the AI a way to check itself. One good test beats a page of instructions.
 - Look at the picture, not only at the tests.
+- Let one robot play badly. Ours found what the good ones never could.
 - When the game grows, grow the checks too. A check only protects what it looks at.
 - Let people play the ugly version. The best notes come early.
 - Test where people will play. Our two worst bugs could not happen on the test computer.
@@ -171,4 +204,4 @@ npm install
 npm run check
 ```
 
-That runs the code style, the tests with their 150 whole rides, the types and a full build. For the phone check, run `npm run dev` and open `/dev/phone-check.html`.
+That runs the code style, the tests with their 150 whole rides, the types and a full build. For the phone check, run `npm run dev` and open `/dev/phone-check.html`. The flash check is at `/dev/flash-check.html`.

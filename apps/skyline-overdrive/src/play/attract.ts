@@ -39,7 +39,7 @@ const CLIPS: Record<AreaId | 'race', readonly Clip[]> = {
   ],
   thunderhead: [
     { seed: 1, from: 115, seconds: 7, shots: CHASE },
-    { seed: 171, from: 1865, seconds: 9, shots: CHASE },
+    { seed: 7, from: 1801, seconds: 7, shots: CHASE },
     { seed: 2, from: 3043, seconds: 7, shots: CHASE },
   ],
   rustworks: [
@@ -49,13 +49,13 @@ const CLIPS: Record<AreaId | 'race', readonly Clip[]> = {
   ],
   neon: [
     { seed: 56, from: 24, seconds: 7, shots: CHASE },
-    { seed: 109, from: 1692, seconds: 9, shots: CHASE },
-    { seed: 146, from: 2933, seconds: 7, shots: CHASE },
+    { seed: 70, from: 1537, seconds: 8, shots: CHASE },
+    { seed: 75, from: 3023, seconds: 7, shots: CHASE },
   ],
   dawn: [
     { seed: 172, from: 110, seconds: 8, shots: CHASE },
     { seed: 37, from: 276, seconds: 7, shots: CHASE },
-    { seed: 114, from: 3830, seconds: 8, shots: CHASE },
+    { seed: 39, from: 3798, seconds: 9, shots: CHASE },
   ],
 }
 const SKILL = 0.88

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { clamp01, smoothstep } from '../sim/math'
 import { air } from './atmosphere'
+import type { Dazzle } from './dazzle'
 import type { GlowRibbons } from './glow-ribbons'
 import type { Quality } from './quality'
 import { roadPoint } from './ribbon'
@@ -38,12 +39,14 @@ export class Weather {
   onStrike: (distance: number) => void = () => {}
   private readonly rain: Streaks
   private readonly specks: Streaks
+  private readonly dazzle: Dazzle
   private bolt: Bolt | null = null
   private flash = 0
   private flicker = 0
   private untilStrike = 2
 
-  constructor(quality: Quality) {
+  constructor(quality: Quality, dazzle: Dazzle) {
+    this.dazzle = dazzle
     this.rain = new Streaks({
       count: Math.round(2600 * quality.particles), box: [34, 18, 60], fall: [3, -22, 4], thick: 0.03, shutter: 0.025, near: 4, tone: '#dce8f2',
     })
@@ -64,7 +67,7 @@ export class Weather {
 
   private stepLightning(s: number, storm: number, dt: number): void {
     this.untilStrike -= dt
-    if (storm > 0.55 && this.untilStrike <= 0) {
+    if (storm > 0.55 && this.untilStrike <= 0 && this.dazzle.rested) {
       this.strike(s)
       this.untilStrike = 1.8 + Math.random() * 3.6
     }
@@ -88,7 +91,7 @@ export class Weather {
     })
     this.bolt = { branches: [trunk, ...forks], age: 0 }
     air.uStrike.value.lerpVectors(foot, top, 0.7).sub(roadPoint(s, 0, 2)).normalize()
-    this.flash = near ? 1.25 : 1
+    this.flash = (near ? 1.25 : 1) * this.dazzle.next()
     this.flicker = 0
     this.onStrike(distance)
   }

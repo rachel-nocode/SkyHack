@@ -30,7 +30,8 @@ export interface PaintMaterial extends THREE.MeshStandardMaterial {
 const VERTEX_HEADER = /* glsl */ `
 attribute vec4 surface;
 #ifdef USE_INSTANCING
-  attribute vec3 aTint;
+  /** The colour of the bodywork, and how brightly everything on it glows. That is 1 when only a colour is given. */
+  attribute vec4 aTint;
 #endif
 #ifdef SCULPTED
   attribute vec4 shade;
@@ -59,10 +60,11 @@ vWeave = (kind >> 3) & 15;
   vDress = dress;
 #endif
 vPaint = uSlots[vSlot];
-#ifdef USE_INSTANCING
-  if (vSlot == 0) vPaint = aTint;
-#endif
 vFinish = vec4(surface.yz / 255.0, surface.w * ${(BRIGHTEST / 255).toFixed(6)}, 1.0);
+#ifdef USE_INSTANCING
+  if (vSlot == 0) vPaint = aTint.rgb;
+  vFinish.z *= aTint.a;
+#endif
 #ifdef SCULPTED
   vFinish.w = 1.0 - shade.x;
 #endif

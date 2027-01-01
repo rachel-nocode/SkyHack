@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { BODIES } from '../sim/bodies'
 import { clamp, damp } from '../sim/math'
-import { isWindingUp, type Rider, type Side } from '../sim/rider'
+import type { Rider, Side } from '../sim/rider'
 import type { Rival } from '../sim/rival'
 import type { Fighter } from '../sim/roster'
 import type { Actor, Blow, RideContext } from './actor'
@@ -13,6 +13,7 @@ import type { Garage } from './racer'
 import { roadMatrix, roadSpot, type RoadSpot } from './ribbon'
 import type { Axle, MachineId, MachineSculpture } from './sculptures'
 import { createBoxTumble, readBoxTumble, standTumble, type Impact, type Tumble } from './tumble'
+import { Warning } from './warning'
 
 const MOST_ROLL = 0.09
 /** Radians a second it rolls over with when it goes down. The heavier, the slower. */
@@ -39,8 +40,7 @@ export class Machine implements Actor {
   readonly model: MachineSculpture
   lean = 0
   crashed = false
-  /** 0 to 1, how brightly the lights flash before it swings. */
-  alarm = 0
+  readonly warning = new Warning()
   onImpact: (impact: Impact) => void = () => {}
 
   private readonly id: MachineId
@@ -115,7 +115,7 @@ export class Machine implements Actor {
   recover(): void {
     this.crashed = false
     this.lean = 0
-    this.alarm = 0
+    this.warning.clear()
     this.flash = 0
   }
 
@@ -123,10 +123,9 @@ export class Machine implements Actor {
   update(rival: Rival, { time, pace }: RideContext, dt: number): void {
     const { paint } = this.body.material
     this.flash = Math.max(0, this.flash - (dt / pace) * 8)
-    const winding = !this.crashed && isWindingUp(rival)
-    this.alarm = winding ? 0.5 + 0.5 * Math.sin(rival.attack!.time * 34) : damp(this.alarm, 0, 12, dt)
+    this.warning.update(this.crashed ? null : rival.attack, dt)
     paint.uHurt.value = this.flash * 0.3
-    paint.uShine.value = (this.crashed ? 0.25 : 0.8) + darkness() * 0.5 + this.alarm * 2
+    paint.uShine.value = (this.crashed ? 0.25 : 0.8) + darkness() * 0.5 + this.warning.lights * 2
     if (this.crashed) this.fall(dt)
     else this.drive(rival, dt)
     this.body.matrix.copy(this.matrix)

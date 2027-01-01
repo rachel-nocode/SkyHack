@@ -135,8 +135,11 @@ export class ChaseCamera {
     this.ease(subject, dt)
     const { picture, mode } = this
     mixView(picture, this.view, 1)
-    if (mode === 'chase') this.overtaking.pass(picture.eye, subject.spot.x, solids)
-    else if (!EXACT.has(mode)) picture.eye.h = heightOver(picture.eye, solids)
+    if (mode === 'chase') {
+      this.overtaking.pass(picture.eye, subject.spot, solids, dt)
+      // It swings back into place from there, or it would snap back once the vehicle is gone.
+      this.view.eye.x = picture.eye.x
+    } else if (!EXACT.has(mode)) picture.eye.h = heightOver(picture.eye, solids)
     this.takedown.blend(picture, mode === 'chase' ? crash : null, solids, this.camera.aspect)
     this.apply(subject.speed, dt)
   }
@@ -303,8 +306,10 @@ export class ChaseCamera {
     const settle = this.mode === 'chase' || this.mode === 'finish' ? 7.5 : 3.6
     view.eye.s = damp(view.eye.s, goal.eye.s, settle, dt)
     view.look.s = damp(view.look.s, goal.look.s, settle, dt)
-    view.eye.x = damp(view.eye.x, goal.eye.x, settle, dt)
-    view.look.x = damp(view.look.x, goal.look.x, settle * 0.9, dt)
+    // A phone held upright shows little of the road, so a rider who is thrown across it would be out of the picture.
+    const across = settle * (1 + this.portrait * 1.5 * smoothstep(1, 3, Math.abs(goal.eye.x - view.eye.x)))
+    view.eye.x = damp(view.eye.x, goal.eye.x, across, dt)
+    view.look.x = damp(view.look.x, goal.look.x, across * 0.9, dt)
     // Follows jumps closely, but irons out small bumps.
     const climb = settle * (subject.spot.h > 0.4 ? 1.9 : 1)
     view.eye.h = damp(view.eye.h, goal.eye.h, climb, dt)

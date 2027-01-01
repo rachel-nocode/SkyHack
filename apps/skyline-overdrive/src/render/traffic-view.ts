@@ -25,8 +25,11 @@ const WARM = new THREE.Color('#ffe8c4')
 const PLACE = new THREE.Matrix4()
 const TURN = new THREE.Matrix4()
 const SPOT = new THREE.Vector3()
-/** How something that was sent flying goes: metres a second sideways and up, how hard it falls, and how fast it rolls and turns over. */
-const FLIGHT = { out: 13, up: 8.5, fall: 7.5, roll: 3.4, flip: 2.1 } as const
+/**
+ * How something that was sent flying goes: metres a second sideways and up, how hard it falls, how fast it rolls and
+ * turns over, and how fast its lights go out. Still burning, they would flash right in front of the camera.
+ */
+const FLIGHT = { out: 13, up: 8.5, fall: 7.5, roll: 3.4, flip: 2.1, fade: 9 } as const
 
 export const paintOf = ({ paint }: Vehicle): THREE.Color => PAINTS[paint % PAINTS.length]
 
@@ -50,7 +53,7 @@ export class TrafficView {
   }
 
   private gather(geometry: THREE.BufferGeometry): Fleet {
-    const tints = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3).setUsage(THREE.DynamicDrawUsage)
+    const tints = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(THREE.DynamicDrawUsage)
     geometry.setAttribute('aTint', tints)
     const mesh = new THREE.InstancedMesh(geometry, this.material, MOST)
     mesh.frustumCulled = false
@@ -71,12 +74,12 @@ export class TrafficView {
     for (const vehicle of vehicles) {
       // A little sway on the suspension.
       const sway = Math.sin(time * 1.7 + vehicle.id * 2.4) * 0.05
-      this.draw(vehicle, roadMatrix(vehicle.s, vehicle.x + sway, 0, PLACE), eye)
+      this.draw(vehicle, roadMatrix(vehicle.s, vehicle.x + sway, 0, PLACE), eye, 1)
       this.lightRoad(vehicle, glow, dark)
     }
     for (const each of flung) {
       const spot = inFlight(each)
-      this.draw(each.vehicle, tumbling(each, spot), eye)
+      this.draw(each.vehicle, tumbling(each, spot), eye, Math.exp(-FLIGHT.fade * each.age))
       sparks.smoulder(spot, each.vehicle.v, dt, 1, each.vehicle.height / 2)
     }
     for (const { mesh, tints } of this.all) {
@@ -86,13 +89,15 @@ export class TrafficView {
     }
   }
 
-  private draw(vehicle: Vehicle, place: THREE.Matrix4, eye: THREE.Vector3): void {
+  /** `lights` goes from 1, as bright as they get, to 0. */
+  private draw(vehicle: Vehicle, place: THREE.Matrix4, eye: THREE.Vector3, lights: number): void {
     const { kind, halfLength } = vehicle
     const lengths = SPOT.setFromMatrixPosition(place).distanceTo(eye) / (halfLength * 2)
     const { mesh, tints } = this.fleets[kind][levelAt(lengths, VEHICLE_LENGTHS, this.sharpest)]
     if (mesh.count >= MOST) return
     mesh.setMatrixAt(mesh.count, place)
-    paintOf(vehicle).toArray(tints.array, mesh.count * 3)
+    const { r, g, b } = paintOf(vehicle)
+    tints.setXYZW(mesh.count, r, g, b, lights)
     mesh.count += 1
   }
 
