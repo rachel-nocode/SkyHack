@@ -31,8 +31,6 @@ const CLOSE_UPS = 4
 const BETWEEN_CLOSE_UPS = 0.25
 /** After this many seconds the first of the gang have been on the screen. */
 const UNDERWAY = 12
-/** How often rides come and go while the page counts what they leave behind. */
-const ROUNDS = 6
 /** A screen that shows 60 pictures a second needs each one within this many milliseconds. */
 const SMOOTH = 1000 / 60
 
@@ -171,7 +169,8 @@ async function leftovers(): Promise<number> {
       const playback = new Playback(show, trip)
       for (let time = 0; time < UNDERWAY; time += STEP) playback.skip()
       playback.step()
-      stage.render()
+      // Everything once, in view or not. Otherwise the count would depend on what the camera happened to see.
+      await stage.rehearse()
       await nextFrame()
     }
     const { textures, geometries } = renderer.info.memory
@@ -181,10 +180,7 @@ async function leftovers(): Promise<number> {
   // The first time round makes a few things that are meant to stay.
   await comeAndGo()
   const before = await comeAndGo()
-  let after = before
-  for (let round = 0; round < ROUNDS; round += 1) after = await comeAndGo()
-  // What is in view at the end is never quite the same, so one or two more mean nothing. A real leftover adds up.
-  return Math.round((after - before) / ROUNDS)
+  return await comeAndGo() - before
 }
 
 /** Speakers and headphones run at different rates, and part of the sound has to match exactly. */
