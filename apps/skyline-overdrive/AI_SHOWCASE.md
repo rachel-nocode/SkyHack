@@ -180,6 +180,10 @@ One ride does no harm, and no test would ever notice. A day at a booth would lea
 
 Rachel picked the three biggest changes to how the game plays from a list on December 29. Two of them were built inside WebStorm: Overdrive and the champion's ghost. The third, a new power at every gate, was written in Claude's own workspace, and so was the new look. WebStorm's green Run button then put both through every check.
 
+![WebStorm on Rachel's Mac Studio. On the left the rules of Overdrive, on the right the game with a rider on fire, and below 421 passed tests](docs/webstorm-runs-the-game.jpg)
+
+*January 1. Claude asked for the mouse, Rachel allowed it, and Claude started the game and the tests from WebStorm's run menu. Then Rachel opened the game beside its code. On the right a rider is in Overdrive, and on the left are the rules for exactly that. Below, all 421 tests have just passed.*
+
 ![WebStorm with the rules of the race open. The word Move is marked in red. Below, a table of robot riders, and 15 passed tests](docs/webstorm-finds-a-mistake.jpg)
 
 *Overdrive's first evening. Nobody had told this file what a `Move` is, so WebStorm marks it in red. Below are the race tests its Run button had run just before, with robot riders of three skills.*

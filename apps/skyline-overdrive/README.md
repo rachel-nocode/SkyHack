@@ -22,7 +22,7 @@ npm run dev
 
 Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or newer.
 
-In WebStorm, open the main folder of this repo. **Install**, **Play**, **Test the rules** and **Check everything** are ready next to the green Run button.
+In WebStorm, open the main folder of this repo. The menu next to the green Run button has two folders. **Skyline Overdrive** holds **Install**, **Play** and **Check everything**. **Skyline Overdrive tests** holds **Test the rules**. While **Play** runs, the game can sit right beside its code: choose **Tools | IDE Browser | Open New Browser Tab in Right Split**, then type `localhost:5173`.
 
 ## Controls
 
