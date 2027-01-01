@@ -178,17 +178,18 @@ One ride does no harm, and no test would ever notice. A day at a booth would lea
 
 ## The JetBrains step
 
-The three biggest changes to how the game plays were saved for WebStorm. Rachel picked them from a list on December 29. Two are done: Overdrive and the champion's ghost.
+Rachel picked the three biggest changes to how the game plays from a list on December 29. Two of them were built inside WebStorm: Overdrive and the champion's ghost. The third, a new power at every gate, was written in Claude's own workspace, and so was the new look. WebStorm's green Run button then put both through every check.
 
 | | |
 |---|---|
-| Tool | WebStorm 2026.3.2 on Rachel's MacBook, with its built-in MCP server switched on. That lets Claude work inside the editor |
+| Tool | WebStorm 2026.3.2 on Rachel's two Macs. On the MacBook its built-in MCP server was switched on, which lets Claude work inside the editor |
 | What Rachel asked for | "You can drive JetBrains as you see fit to really get this game to be a AAA game" |
 | Overdrive, all of it | The rules, the look, the sound, the ring, the flame button for phones, and the crowd that fills the ring by cheering |
 | The ghost, all of it | The rules, the rider made of light, rides that fit into a link, square codes to scan, dares, and new results and crowd screens |
 | How much that is | 23 new files, and changes in more than seventy others |
 | What WebStorm did | It checked the files as they changed, and its green Run button ran the tests: 13 for Overdrive, 15 for the race, 27 for the ghost |
 | What it caught first | The race used a type it had never been given. WebStorm underlined it within a minute, before any test had run |
+| The new look and the powers | On January 1 one press of the same button ran every check on them, on Rachel's other Mac: code style, 421 tests, types and a full build. All of it passed |
 | Who holds the keys | WebStorm asks a person before an AI may start a program. We left that switched on |
 | What happened outside it | The numbers were found first, in a throwaway copy: Overdrive's with about 1,500 robot rides, and how small and how exact a ghost can be. Pictures, sound levels, phone checks and the reading of codes happened on a second computer |
 
@@ -211,3 +212,5 @@ npm run check
 ```
 
 That runs the code style, the tests with their 150 whole rides, the types and a full build. For the phone check, run `npm run dev` and open `/dev/phone-check.html`. The flash check is at `/dev/flash-check.html`.
+
+Claude's workspace has no graphics card, so its checks draw every picture the slow way. On January 1 the phone check also ran on a Mac with an M1 Ultra chip, at the best quality. It looked at 435 pictures from three whole rides, and no pixel was broken. A picture took about 6 thousandths of a second. Smooth needs less than 17.
