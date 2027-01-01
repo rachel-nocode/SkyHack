@@ -22,7 +22,7 @@ npm run dev
 
 Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or newer.
 
-In WebStorm, open the main folder of this repo. **Install**, **Play**, **Test the rules** and **Check everything** are ready next to the green Run button.
+In WebStorm, open the main folder of this repo. The menu next to the green Run button has two folders. **Skyline Overdrive** holds **Install**, **Play** and **Check everything**. **Skyline Overdrive tests** holds **Test the rules**. While **Play** runs, the game can sit right beside its code: choose **Tools | IDE Browser | Open New Browser Tab in Right Split**, then type `localhost:5173`.
 
 ## Controls
 
@@ -85,6 +85,7 @@ React draws the menus. Three.js draws the world. Everything else is written for 
 | `src/ui` | Menus, the race display, touch controls, the poster |
 | `art` | Python scripts that sculpt every bike, vehicle and person with Blender, work out the light in the hospital, paint the skies and the mist, and make the paper of the menus |
 | `dev` | Pages for looking at any spot on the road, hearing any sound, and checking for glitches on phones. Never part of the built game |
+| `docs` | Pictures of WebStorm at work, for the story of how this was made |
 
 Every bike, truck, rider, building, sound and song is original. No stock models, pictures or samples.
 
@@ -95,7 +96,7 @@ Every bike, truck, rider, building, sound and song is original. No stock models,
 | `npm run build` | Makes the website in `dist` |
 | `npm run build:single` | Makes the one-file version in `dist-single` |
 
-The plan, with "done when" checks for every part, is in [GAME_PLAN.md](GAME_PLAN.md). The story of how AI helped, bugs included, is in [AI_SHOWCASE.md](AI_SHOWCASE.md).
+The plan, with "done when" checks for every part, is in [GAME_PLAN.md](GAME_PLAN.md). The story of how AI helped is in [AI_SHOWCASE.md](AI_SHOWCASE.md), with the parts that were built in WebStorm and the bugs worth telling.
 
 ## A whole ride in a link
 

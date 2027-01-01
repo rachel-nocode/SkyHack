@@ -1,5 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Test the rules" type="JavaScriptTestRunnerVitest" folderName="Skyline Overdrive">
+  <configuration default="false" name="Test the rules" type="JavaScriptTestRunnerVitest" folderName="Skyline Overdrive tests">
     <node-interpreter value="project" />
     <vitest-package value="$PROJECT_DIR$/apps/skyline-overdrive/node_modules/vitest" />
     <working-dir value="$PROJECT_DIR$/apps/skyline-overdrive" />

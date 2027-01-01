@@ -8,8 +8,8 @@ Rachel directed. AI built. This page says who did what, what went wrong, and how
 
 - **Rachel** chose the idea, the look and what to build next. Rachel also played it on a phone, found the worst bug, and picked features from a short list. Anything not picked was not built.
 - **Claude Code**, with the Opus 5.6 model, wrote the game and its tests. It sculpted the bikes, riders, vehicles and hospital staff with Blender scripts, painted the skies with a small program, and made every sound in code.
+- **WebStorm** is where two of the three biggest features were built, with Claude working inside the editor. [The JetBrains step](#the-jetbrains-step) shows how.
 - **Codex** reviewed the pull request and found two real bugs.
-- **JetBrains tools:** see [the JetBrains step](#the-jetbrains-step).
 
 ## How we worked
 
@@ -18,11 +18,55 @@ Rachel directed. AI built. This page says who did what, what went wrong, and how
 3. **Let the tests ride.** The rules know nothing about graphics, so the tests can take 150 whole rides in a few seconds, from beginner to expert. If a change makes the game unfair, they show it.
 4. **Then look at it.** A test can't tell you that a crash feels good. So every round was also checked in pictures, at phone and computer size.
 
+## The JetBrains step
+
+Rachel picked the three biggest changes to how the game plays from a list on December 29. Two of them were built inside WebStorm: Overdrive, where the world slows down and you don't, and the champion's ghost, the best rider of the day made of light. The third, a new power at every gate, was written in Claude's own workspace, and so was the new look. WebStorm's green Run button then put both through every check.
+
+![WebStorm on Rachel's Mac Studio. On the left the rules of Overdrive, on the right the game with a rider on fire, and below 421 passed tests](docs/webstorm-runs-the-game.jpg)
+
+*January 1. Claude asked for the mouse, Rachel allowed it, and Claude started the game and the tests from WebStorm's run menu. Then Rachel opened the game beside its code. On the right a rider is in Overdrive, and on the left are the rules for exactly that. Below, all 421 tests have just passed.*
+
+![WebStorm with the rules of the race open. The word Move is marked in red. Below, a table of robot riders, and 15 passed tests](docs/webstorm-finds-a-mistake.jpg)
+
+*Overdrive's first evening. Nobody had told this file what a `Move` is, so WebStorm marks it in red. Below are the race tests its Run button had run just before, with robot riders of three skills.*
+
+| | |
+|---|---|
+| Tool | WebStorm 2026.3.2 on Rachel's two Macs. On the MacBook its built-in MCP server was switched on, which lets Claude work inside the editor |
+| What Rachel asked for | "You can drive JetBrains as you see fit to really get this game to be a AAA game" |
+| Overdrive, all of it | The rules, the look, the sound, the ring, the flame button for phones, and the crowd that fills the ring by cheering |
+| The ghost, all of it | The rules, the rider made of light, rides that fit into a link, square codes to scan, dares, and new results and crowd screens |
+| How much that is | 23 new files, and changes in more than seventy others |
+| What WebStorm did | It checked the files as they changed, and its green Run button ran the tests: 13 for Overdrive, 15 for the race, 27 for the ghost |
+| What it caught first | The race used a type it had never been given. WebStorm underlined it within a minute, before any test had run on it |
+| The new look and the powers | On January 1 one press of the same button ran every check on them, on Rachel's other Mac: code style, 421 tests, types and a full build. All of it passed |
+| Who holds the keys | WebStorm asks a person before an AI may start a program. We left that switched on |
+| What happened outside it | The numbers were found first, in a throwaway copy: Overdrive's with about 1,500 robot rides, and how small and how exact a ghost can be. Pictures, sound levels, phone checks and the reading of codes happened on a second computer |
+
+![A box from WebStorm: an AI wants to run Play. The buttons say Deny and Allow](docs/webstorm-asks-first.jpg)
+
+*An AI wants to start the game, and WebStorm asks a person first. The box that would stop the questions stayed empty.*
+
+### How the ghost went through it
+
+![WebStorm with the tests for the square codes open. On the right, a list of nine test runs from one evening and the next morning, all passed](docs/webstorm-runs-the-tests.jpg)
+
+*The tests for the square codes. On the right are the runs that passed, from one evening to the next morning.*
+
+| December 30, New York time | What happened |
+|---|---|
+| 1:14 AM | The rules go into WebStorm. The ghost has to stay within a metre of the real ride, and 8 of 8 tests say it does |
+| 1:21 AM | A whole ride fits into a link. But 2 of 6 tests fail: computers know a zero and a minus zero, and the link mixed them up |
+| 1:25 AM | Fixed in WebStorm. 6 of 6 |
+| 10:05 AM | The first pictures. The ghost faded away whenever it came near, so the closest fights were against nobody. No test had noticed. Now it stays |
+| 10:11 AM | The page had squeezed the big code on the crowd's screen until its squares were blurred. Now each one is four sharp dots wide, and a code reader finds it in a picture of the whole screen |
+| 10:25 AM | The phone check, it turned out, had been riding without the ghost. Now it takes the ghost along |
+
 ## From one message to a whole story, in one day
 
 The game was one good race. Then Rachel asked for more: areas that get tougher, waves of bad guys, new scenery, cars, and a cool story to tie it together.
 
-| New York time | What happened |
+| December 29, New York time | What happened |
 |---|---|
 | 11:30 AM | Rachel sends the idea. Claude answers with a few stories to choose from |
 | 11:47 AM | Rachel picks The Heart |
@@ -170,39 +214,12 @@ One ride does no harm, and no test would ever notice. A day at a booth would lea
 ## What we'd tell the next team
 
 - Give the AI a way to check itself. One good test beats a page of instructions.
+- Let the editor look over the AI's shoulder. Ours marked a mistake within a minute, before any test had run on it.
 - Look at the picture, not only at the tests.
 - Let one robot play badly. Ours found what the good ones never could.
 - When the game grows, grow the checks too. A check only protects what it looks at.
 - Let people play the ugly version. The best notes come early.
 - Test where people will play. Our two worst bugs could not happen on the test computer.
-
-## The JetBrains step
-
-Rachel picked the three biggest changes to how the game plays from a list on December 29. Two of them were built inside WebStorm: Overdrive and the champion's ghost. The third, a new power at every gate, was written in Claude's own workspace, and so was the new look. WebStorm's green Run button then put both through every check.
-
-| | |
-|---|---|
-| Tool | WebStorm 2026.3.2 on Rachel's two Macs. On the MacBook its built-in MCP server was switched on, which lets Claude work inside the editor |
-| What Rachel asked for | "You can drive JetBrains as you see fit to really get this game to be a AAA game" |
-| Overdrive, all of it | The rules, the look, the sound, the ring, the flame button for phones, and the crowd that fills the ring by cheering |
-| The ghost, all of it | The rules, the rider made of light, rides that fit into a link, square codes to scan, dares, and new results and crowd screens |
-| How much that is | 23 new files, and changes in more than seventy others |
-| What WebStorm did | It checked the files as they changed, and its green Run button ran the tests: 13 for Overdrive, 15 for the race, 27 for the ghost |
-| What it caught first | The race used a type it had never been given. WebStorm underlined it within a minute, before any test had run |
-| The new look and the powers | On January 1 one press of the same button ran every check on them, on Rachel's other Mac: code style, 421 tests, types and a full build. All of it passed |
-| Who holds the keys | WebStorm asks a person before an AI may start a program. We left that switched on |
-| What happened outside it | The numbers were found first, in a throwaway copy: Overdrive's with about 1,500 robot rides, and how small and how exact a ghost can be. Pictures, sound levels, phone checks and the reading of codes happened on a second computer |
-
-### How the ghost went through it
-
-| December 30, New York time | What happened |
-|---|---|
-| 1:14 AM | The rules go into WebStorm. The ghost has to stay within a metre of the real ride, and 8 of 8 tests say it does |
-| 1:21 AM | A whole ride fits into a link. But 2 of 6 tests fail: computers know a zero and a minus zero, and the link mixed them up |
-| 1:25 AM | Fixed in WebStorm. 6 of 6 |
-| 10:05 AM | The first pictures. The ghost faded away whenever it came near, so the closest fights were against nobody. No test had noticed. Now it stays |
-| 10:11 AM | The page had squeezed the big code on the crowd's screen until its squares were blurred. Now each one is four sharp dots wide, and a code reader finds it in a picture of the whole screen |
-| 10:25 AM | The phone check, it turned out, had been riding without the ghost. Now it takes the ghost along |
 
 ## Check it yourself
 
