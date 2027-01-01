@@ -1,17 +1,19 @@
 import { clamp } from '../sim/math'
 
 /** Most screens show 60 pictures a second. */
-const AIM = 1 / 60
-/** Pictures take this long when about one in six comes too late. */
-const TOO_SLOW = 1 / 52
-/** And this long when hardly any does. */
-const SMOOTH = 1 / 58
+const USUAL_PACE = 1 / 60
+/** Too slow is when a picture takes this many times as long as it should. Then about one in ten comes too late. */
+const TOO_SLOW = 1.1
+/** Smooth is less than this. Then hardly any does. */
+const SMOOTH = 1.04
 const SMALLEST = 0.5
 /** Looks at how it went after this many pictures, or after this many seconds if they take very long. */
 const CHECK_EVERY = 40
 const CHECK_WITHIN = 1
-/** One careful step towards more pixels. */
-const A_BIT_MORE = 1.09
+/** The steps towards fewer pixels are at least this big. */
+const LESS = 0.84
+/** And this is the careful step towards more. */
+const MORE = 1.09
 const MOST_PATIENT = 200
 
 /**
@@ -27,15 +29,15 @@ export class FramePacer {
   private time = 0
   private longest = 0
   /** How long a frame took, the last time somebody looked. */
-  private average = AIM
+  private average = USUAL_PACE
+  /** How long a frame should take. Grows on devices that can't go faster whatever is drawn. */
+  private pace = USUAL_PACE
+  /** How long frames took the last time every pixel was drawn. */
+  private atFull = 0
   private smoothFor = 0
   /** Smooth checks in a row before trying more pixels. Doubles whenever trying turned out badly. */
   private patience = 3
   private trying = false
-  /** Frames slower than this mean fewer pixels. Grows on devices that can't go faster whatever is drawn. */
-  private limit = TOO_SLOW
-  /** How long frames took the last time every pixel was drawn. */
-  private atFull = 0
 
   /** Takes how long the last frame took. Returns true when the scale changed. */
   note(seconds: number): boolean {
@@ -51,25 +53,29 @@ export class FramePacer {
     this.time = 0
     this.longest = 0
     const before = this.scale
-    if (before === 1) this.atFull = this.average
-    // Quicker than it seemed able to be, so a slow start is over or a battery saver is off. Aim high again.
-    if (this.average < this.limit * 0.7) this.limit = TOO_SLOW
-    if (this.average > this.limit) this.hurry()
-    else if (this.average < SMOOTH && before < 1) {
-      this.smoothFor += 1
-      if (this.smoothFor >= this.patience) this.change(A_BIT_MORE)
-    }
+    this.judge()
     return Math.abs(before - this.scale) > 0.01
   }
 
-  /** Too slow. The later the pictures come, the bigger the step. */
-  private hurry(): void {
-    if (this.trying) {
+  private judge(): void {
+    const { average, scale } = this
+    if (scale === 1) this.atFull = average
+    // Quicker than it seemed able to be, so a slow start is over or a battery saver is off. Aim high again.
+    if (average < this.pace * 0.8) this.pace = USUAL_PACE
+    const smooth = average < this.pace * SMOOTH
+    if (this.trying && !smooth) {
       // That was a bit too much, so back to where it was smooth.
       this.patience = Math.min(MOST_PATIENT, this.patience * 2)
-      this.change(1 / A_BIT_MORE)
-    } else if (this.scale > SMALLEST) this.change(Math.min(0.84, Math.sqrt(AIM / this.average)))
-    else if (this.average > this.atFull * 0.9) this.accept()
+      this.change(1 / MORE)
+    } else if (average > this.pace * TOO_SLOW) {
+      // The later the pictures come, the bigger the step.
+      if (scale > SMALLEST) this.change(Math.min(LESS, Math.sqrt(this.pace / average)))
+      else if (average > this.atFull * 0.9) this.accept()
+    } else if (smooth && scale < 1) {
+      this.trying = false
+      this.smoothFor += 1
+      if (this.smoothFor >= this.patience) this.change(MORE)
+    }
   }
 
   private change(by: number): void {
@@ -79,16 +85,16 @@ export class FramePacer {
   }
 
   /**
-   * Fewer pixels changed nothing, so something else sets the speed: a battery saver or a television
+   * Fewer pixels changed nothing, so something else sets the pace: a battery saver or a television
    * that only shows 30 pictures a second, for one. Then the picture may as well be sharp.
    */
   private accept(): void {
-    this.limit = this.average * 1.3
+    this.pace = this.average
     this.scale = 1
   }
 
   /** True when even the smallest picture is too much for this device. */
   get struggling(): boolean {
-    return this.average > 1 / 28 && (this.scale <= SMALLEST || this.limit > TOO_SLOW)
+    return this.average > 1 / 28 && (this.scale <= SMALLEST || this.pace > USUAL_PACE)
   }
 }

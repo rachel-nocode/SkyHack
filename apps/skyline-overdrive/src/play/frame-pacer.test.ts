@@ -26,9 +26,9 @@ test('a very slow device does not have to wait', () => {
   expect(play(pacer, { cost: 1 / 6, seconds: 2 })).toEqual({ scale: 0.5, rate: 24 })
 })
 
-test('a picture that comes late one time in five is not good enough', () => {
+test('a picture that comes late one time in six is not good enough', () => {
   const pacer = new FramePacer()
-  for (let i = 0; i < 80; i += 1) pacer.note(i % 5 === 0 ? 1 / 30 : 1 / 60)
+  for (let i = 0; i < 80; i += 1) pacer.note(i % 6 === 0 ? 1 / 30 : 1 / 60)
   expect(pacer.scale).toBeLessThan(0.85)
 })
 
@@ -44,10 +44,10 @@ test('a slow start is forgiven', () => {
   expect(play(pacer, { cost: 1 / 70, seconds: 30 }).scale).toBe(1)
 })
 
-test('a battery saver that stops at 30 pictures a second does not make them blurry', () => {
+test.each([['a battery saver', 1 / 30], ['a 50 Hz television', 1 / 50]])('%s does not make pictures blurry', (_, fastest) => {
   const pacer = new FramePacer()
-  expect(play(pacer, { cost: 1 / 70, fastest: 1 / 30, seconds: 10 }).scale).toBe(1)
-  expect(play(pacer, { cost: 1 / 70, fastest: 1 / 30, seconds: 60 }).scale).toBe(1)
+  expect(play(pacer, { cost: 1 / 70, fastest, seconds: 10 }).scale).toBe(1)
+  expect(play(pacer, { cost: 1 / 70, fastest, seconds: 60 }).scale).toBe(1)
   expect(pacer.struggling).toBe(false)
 })
 
@@ -55,6 +55,16 @@ test('it aims high again once the battery saver is off', () => {
   const pacer = new FramePacer()
   play(pacer, { cost: 1 / 40, fastest: 1 / 30, seconds: 20 })
   expect(play(pacer, { cost: 1 / 40, seconds: 20 }).rate).toBeGreaterThan(47)
+})
+
+test('more pixels only stay while everything is smooth', () => {
+  const pacer = new FramePacer()
+  play(pacer, { cost: 1 / 40, seconds: 1 })
+  const { scale } = pacer
+  // From now on, anything bigger makes one picture in ten come too late.
+  for (let i = 0; i < 6000; i += 1) pacer.note(pacer.scale > scale && i % 10 === 0 ? 1 / 30 : 1 / 60)
+  expect(scale).toBeLessThan(0.85)
+  expect(pacer.scale).toBeCloseTo(scale)
 })
 
 test('it settles down instead of see-sawing', () => {
