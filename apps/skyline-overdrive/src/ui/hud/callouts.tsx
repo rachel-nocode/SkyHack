@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Game } from '../../play/game'
 import { ghostOf } from '../../sim/quick-race'
 import { clock } from '../format'
@@ -43,18 +43,18 @@ function useMessages(game: Game, limit: number, life: number): readonly [Shown[]
 /** Points add up, so they may repeat. A plain note that is still on screen does not. */
 const sameNews = (one: Message, other: Message) => !one.detail && one.title === other.title
 
-export function Callouts({ game, ref }: { game: Game; ref: Ref<HTMLDivElement> }) {
+export function Callouts({ game }: { game: Game }) {
   const [messages, add] = useMessages(game, 1, 1900)
   useRaceEvent(game, (event) => {
     const message = headline(event, game.race)
     if (message) add(message)
   })
   return (
-    <div className="callouts" role="status" ref={ref}>
+    <div className="callouts" role="status">
       {messages.map(({ id, title, detail, tone = 'hot', caption, rank }) => (
         <p key={id} className={`callout ${tone}${caption ? ' caption' : ''}`}>
-          <strong>{title}</strong>
-          {detail && <span>{detail}</span>}
+          <strong className="worn">{title}</strong>
+          {detail && <span className="paper strip">{detail}</span>}
           {rank && <Stamp rank={rank} />}
         </p>
       ))}
@@ -90,8 +90,8 @@ export function Countdown({ game }: { game: Game }) {
   const gone = beat?.key === 0
   return (
     <div className="countdown">
-      {beat && <strong key={beat.key} className={gone ? 'go' : ''}>{beat.text}</strong>}
-      {ghost && <p className={gone ? 'gone' : ''}>Beat <b>{ghost.ride.tag}</b> {clock(ghost.ride.seconds)}</p>}
+      {beat && <strong key={beat.key} className={gone ? 'worn go' : 'worn'}>{beat.text}</strong>}
+      {ghost && <p className={gone ? 'paper strip gone' : 'paper strip'}>Beat <b>{ghost.ride.tag}</b> {clock(ghost.ride.seconds)}</p>}
     </div>
   )
 }

@@ -18,5 +18,5 @@ export function Lead({ game }: { game: Game }) {
     write(chip.current, race.time < TOGETHER ? '' : gap(ahead, ghost.ride.tag))
     chip.current?.classList.toggle('behind', ahead < 0)
   })
-  return <span className="lead" ref={chip} />
+  return <span className="lead paper strip" ref={chip} />
 }

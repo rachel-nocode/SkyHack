@@ -1,16 +1,18 @@
 import * as THREE from 'three'
 import { isHeavy } from '../sim/bodies'
+import { throb } from '../sim/delivery'
 import type { KnockoutCause, RaceEvent } from '../sim/events'
 import type { Goal } from '../sim/goal'
 import { clamp, clamp01, damp, lerp, smoothstep } from '../sim/math'
 import type { WeaponId } from '../sim/moves'
 import { ghostOf } from '../sim/quick-race'
-import { PLAYER_ID, type Race, type RaceInput } from '../sim/race'
+import { NEUTRAL_INPUT, PLAYER_ID, type Race, type RaceInput } from '../sim/race'
 import { extraLength, extraWidth, isWindingUp, type Rider, type Side } from '../sim/rider'
 import type { Rival } from '../sim/rival'
 import { PLAYER_COLORS } from '../sim/roster'
 import { ROAD_HALF_WIDTH } from '../sim/track'
 import type { Flung } from '../sim/traffic'
+import { layoutFor, pulseNow } from '../start-picture'
 import type { Effects } from './act'
 import type { Actor, Blow, RideContext } from './actor'
 import type { Art } from './art'
@@ -24,7 +26,7 @@ import { Flames } from './flames'
 import { Gates } from './gates'
 import { GhostLook } from './ghost-look'
 import { GlowRibbons } from './glow-ribbons'
-import { HeartBox } from './heart-box'
+import { BOX_WIDTH, HEART_AT, HeartBox } from './heart-box'
 import { mistAround } from './mist'
 import { OverdriveLook } from './overdrive-look'
 import { Particles } from './particles'
@@ -47,6 +49,14 @@ const FLATTENED: Blow = { side: 1, overEdge: false, shove: 1.2, lift: 3 }
 const FIREWORKS = ['#ff6b3d', '#ffd166', '#46d2ff', '#ff4f9a', '#fff4de'].map((color) => new THREE.Color(color))
 /** How big the bang is when something on four wheels goes up, and how hard it takes off. */
 const WRECKING = { boom: 1.7, lift: 3.4, shove: 5 } as const
+/** Seconds of full flight that everything loose gets, before time stands still on the start screen. */
+const SETTLES = 1.6
+/** How many seconds it takes the world to go cold: when somebody waits, and when the battery is empty. */
+const FREEZES = { waiting: 0.2, lost: 1.6 } as const
+/** On the word go the colours run out from the heart: this many screen heights, in this many seconds. After that they fade in where they are still missing. */
+const THAW = { reach: 2.4, seconds: 0.62, fades: 0.3 } as const
+/** The light of the heart in a cold world reaches this many box widths, between two beats and with every beat. From further away it has to reach further to be seen. */
+const WARMS = { close: [0.6, 0.74], far: [1.5, 2.3] } as const
 /** After-images of the player in overdrive. */
 const ECHOES: Record<Quality['id'], number> = { high: 3, medium: 2, low: 0 }
 
@@ -82,6 +92,8 @@ export class Show {
   private time = 0
   private hurt = 0
   private whiteout = 0
+  /** Seconds since the last word go. */
+  private awake = Infinity
   private drained = 0
   private rush = 0
   /** 1 while a takedown has the stage, and everything that could get in its way steps aside. */
@@ -124,7 +136,7 @@ export class Show {
     this.gates.lay(race)
     this.crew.hire(race.goal.lineup)
     this.crew.clear()
-    this.box.group.visible = race.goal.kind === 'delivery'
+    this.box.group.visible = race.goal.kind === 'delivery' || race.waits
     this.seat(race.goal.kind === 'outing')
     this.particles.clear()
     this.debris.clear()
@@ -134,6 +146,9 @@ export class Show {
     this.hurt = 0
     this.whiteout = 0
     this.drained = 0
+    this.awake = Infinity
+    // Somebody frozen in the middle of a ride has a scarf in the wind and fire in the exhausts.
+    for (let t = 0; race.still && t < SETTLES; t += 1 / 30) this.update(race, NEUTRAL_INPUT, 1 / 30)
   }
 
   /** With somebody on the back seat, there is nothing to fight for. */
@@ -402,7 +417,7 @@ export class Show {
     this.glow.begin()
     this.flames.begin()
     this.ribbons.begin(eye)
-    this.updatePlayer(race, input, own)
+    this.updatePlayer(race, input, own, dt)
     this.overdrive.update(this.player, player, race.overdrive, this.glow, this.sparks, dt, own)
     this.crew.update(race, (rival) => this.foeContext(rival, race), this.effects, eye, raceDt)
     const ghost = ghostOf(race)
@@ -425,7 +440,8 @@ export class Show {
     this.focusLens(race, dt)
   }
 
-  private updatePlayer(race: Race, { brake, steer }: RaceInput, dt: number): void {
+  /** `dt` is how much of their own time the player lives through, and `realDt` how much goes by for whoever is watching. */
+  private updatePlayer(race: Race, { brake, steer }: RaceInput, dt: number, realDt: number): void {
     const { player } = race
     const { actor } = this.crew.player
     const { spot } = actor
@@ -442,7 +458,9 @@ export class Show {
       time: this.time,
       pace: race.pace * race.overdrive.quick,
     }, this.effects, dt)
-    if (race.goal.kind === 'delivery') this.box.update(race.goal, actor.crashed ? actor.wreckSpot : spot, this.glow)
+    // On the start screen the heart is the only thing that still has its own time.
+    if (race.still) this.box.update({ charge: 1, pulse: pulseNow() }, spot, this.glow, realDt)
+    else if (race.goal.kind === 'delivery') this.box.update(race.goal, actor.crashed ? actor.wreckSpot : spot, this.glow, dt)
     if (race.goal.kind === 'outing') this.passenger?.update(actor.matrix, actor.pose.joints, this.time)
   }
 
@@ -481,6 +499,33 @@ export class Show {
       crash: this.crash(race),
       solids: [...race.traffic.vehicles, ...this.crew.solids],
     }, dt)
+    this.warm(race, race.still ? FREEZES.waiting : isLost(race) ? FREEZES.lost : 0, dt)
+  }
+
+  /** While the game is paused the world stands still and is as cold as on the start screen. Only the heart goes on beating. */
+  hold(race: Race, dt: number): void {
+    if (race.goal.kind === 'delivery') this.box.beat({ charge: race.goal.charge, pulse: pulseNow() }, dt)
+    this.warm(race, FREEZES.waiting, dt)
+  }
+
+  /**
+   * In a cold world only the heart, whatever it shines on, and the rider keep their colours. On the word go the others
+   * come back. `freezes` is how many seconds the cold takes to come, and 0 when there is no reason for it.
+   */
+  private warm(race: Race, freezes: number, dt: number): void {
+    const { camera: { close }, stage, stage: { camera, post: { lens } } } = this
+    this.awake = freezes > 0 ? 0 : this.awake + dt
+    lens.cold = Math.min(freezes > 0 ? lens.cold + dt / freezes : lens.cold, clamp01((THAW.seconds + THAW.fades - this.awake) / THAW.fades))
+    if (lens.cold === 0) return
+    const { heart, box } = layoutFor(camera.aspect)
+    POINT.copy(HEART_AT).applyMatrix4(this.player.matrix)
+    if (close > 0) stage.pin(POINT, heart.x / camera.aspect, heart.y, close)
+    const seen = lerp(BOX_WIDTH / (POINT.distanceTo(camera.position) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))), box, close)
+    const beats = this.box.group.visible && !isLost(race)
+    const beat = freezes > 0 ? throb(pulseNow()) : 1
+    const reach = [0, 1].map((i) => lerp(WARMS.far[i], WARMS.close[i], close))
+    POINT.project(camera)
+    lens.heart.set(POINT.x * 0.5 + 0.5, POINT.y * 0.5 + 0.5, beats ? seen * lerp(reach[0], reach[1], beat) : 0.001, THAW.reach * Math.min(1, this.awake / THAW.seconds) ** 1.5)
   }
 
   private crash({ takedown }: Race): Crash | null {
@@ -568,6 +613,7 @@ const POINT = new THREE.Vector3()
 
 /** True for a ride that was won, and ends somewhere worth looking at. */
 const arrives = ({ won, arrival }: Goal): boolean => won && arrival !== undefined
+const isLost = ({ goal }: Race): boolean => goal.kind === 'delivery' && goal.lost
 
 /** What the camera does once the ride is over. As long as the player rides on, it stays right behind them. */
 const lastShot = (goal: Goal): CameraMode => (goal.ridesOn ? 'chase' : arrives(goal) ? 'arrive' : 'finish')

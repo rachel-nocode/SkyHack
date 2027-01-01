@@ -79,7 +79,7 @@ const APPEAR = {
 const START_SECONDS = 0.5
 const DROP_HEIGHT = 11
 /** Heartbeats a minute, with the battery full and with it empty. */
-const PULSE = { full: 72, empty: 150 } as const
+export const PULSE = { full: 72, empty: 150 } as const
 /** Seconds the gate takes to come down once the player is through. */
 const GATE_SECONDS = 0.5
 /** Anyone this far ahead at the gate has already gone. */
@@ -157,7 +157,7 @@ export class Delivery implements Goal {
   setUp(race: Race): void {
     race.traffic.crowd = this.current.crowd
     Object.assign(race.player, { s: TRACK_START + 15, x: LANES[1], v: START_SPEED })
-    race.begin()
+    if (!race.waits) race.begin()
   }
 
   attackers(): number {

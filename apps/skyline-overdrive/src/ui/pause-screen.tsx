@@ -2,6 +2,7 @@ import type { Game } from '../play/game'
 import { ControlsGuide } from './controls-guide'
 import { useGameState } from './hooks'
 import { MenuList } from './menu-list'
+import { Slip } from './paper/slip'
 import { SoundToggle } from './sound-toggle'
 
 export function PauseScreen({ game }: { game: Game }) {
@@ -9,14 +10,22 @@ export function PauseScreen({ game }: { game: Game }) {
   const resume = () => game.pause(false)
   return (
     <main className="screen pause">
-      <h2>Paused</h2>
-      <MenuList
-        game={game}
-        onBack={resume}
-        choices={[{ label: 'Ride on', act: resume }, { label: 'Start over', act: () => void game.again() }, { label: 'Quit', act: () => void game.toTitle() }]}
+      <Slip
+        head={(
+          <>
+            <h2 className="worn">Paused</h2>
+            <ControlsGuide device={device} />
+          </>
+        )}
+        ends={(
+          <MenuList
+            game={game}
+            onBack={resume}
+            choices={[{ label: 'Ride on', act: resume }, { label: 'Start over', act: () => void game.again() }, { label: 'Quit', act: () => void game.toTitle() }]}
+          />
+        )}
       />
-      <ControlsGuide device={device} />
-      <SoundToggle game={game} />
+      <footer className="small-print"><SoundToggle game={game} /></footer>
     </main>
   )
 }

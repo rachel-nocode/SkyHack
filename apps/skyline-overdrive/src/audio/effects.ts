@@ -739,6 +739,23 @@ const RECIPES = {
       thud(kit, 0, 100, 48, 0.16, 0.4)
     },
   },
+  /** The end of a paper ticket coming off, and the wind getting hold of the rest. */
+  tear: {
+    seconds: 1.2, peak: 0.6,
+    build(kit) {
+      const { rng } = kit
+      const off = 0.15
+      // One fibre after the other, until the last corner lets go.
+      for (let i = 0; i < 20; i += 1) crack(kit, off * (i / 20) ** 0.8, rng.range(1100, 3800), rng.range(0.3, 1), rng.range(0.003, 0.009))
+      kit.noise({ attack: 0.03, hold: off * 0.6, decay: 0.03, gain: 0.22, filter: { type: 'bandpass', from: 1900, to: 2700, q: 0.6 } })
+      crack(kit, off, 1500, 1.2, 0.016)
+      whump(kit, off, 330, 0.14, 1.2)
+      thud(kit, off, 104, 40, 0.42, 0.7)
+      // The rest claps in the wind on its way past.
+      for (let i = 0; i < 6; i += 1) whump(kit, off + 0.09 + i * 0.062 + rng.range(0, 0.012), rng.range(360, 520), 0.03, 0.62 - i * 0.07)
+      swish(kit, off - 0.04, [210, 900, 240], 0.86, 0.9)
+    },
+  },
   uiTick: { seconds: 0.05, peak: 0.2, build: (kit) => crack(kit, 0, 1900, 1, 0.01) },
   uiStamp: {
     seconds: 0.9, peak: 0.74,

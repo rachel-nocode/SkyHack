@@ -7,7 +7,7 @@ export interface Choice {
   act: () => void
 }
 
-/** A column of buttons that works with a mouse, a thumb, arrow keys or a gamepad. */
+/** The ways on, at the end of a slip. Works with a mouse, a thumb, arrow keys or a gamepad. */
 export function MenuList({ game, choices, onBack }: { game: Game; choices: readonly Choice[]; onBack?: () => void }) {
   const [chosen, setChosen] = useState(0)
   const move = (by: number) => {
@@ -23,7 +23,7 @@ export function MenuList({ game, choices, onBack }: { game: Game; choices: reado
   return (
     <div className="menu-list">
       {choices.map(({ label, act }, i) => (
-        <button key={label} type="button" className={i === chosen ? 'button' : 'button plain'} onPointerEnter={() => setChosen(i)} onClick={act}>
+        <button key={label} type="button" className={i === chosen ? 'button lit' : 'button'} onPointerEnter={() => setChosen(i)} onFocus={() => setChosen(i)} onClick={act}>
           {label}
         </button>
       ))}

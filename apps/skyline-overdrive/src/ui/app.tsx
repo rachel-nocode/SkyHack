@@ -9,9 +9,11 @@ import { EndingScreen } from './ending-screen'
 import { useGameState } from './hooks'
 import { Hud } from './hud/hud'
 import { Mist } from './mist'
+import { Slip } from './paper/slip'
 import { PauseScreen } from './pause-screen'
 import { ReportScreen } from './report-screen'
 import { ResultsScreen } from './results-screen'
+import { StillWorld } from './ticket/still-world'
 import { TitleScreen } from './title-screen'
 import { Wordmark } from './wordmark'
 
@@ -31,13 +33,16 @@ export function App() {
   const [share, setShare] = useState(0.04)
   const [starting, setStarting] = useState(false)
   const [broken, setBroken] = useState(false)
+  const state = useGameState(game)
   /** The ride somebody picked before the game was here. It starts the moment it can. */
   const early = useRef<number | null | undefined>(undefined)
   useEffect(() => {
     load(setShare).then((loaded) => {
       // Lets test scripts drive the real page one step at a time.
       if (import.meta.env.DEV) Object.assign(window, { game: loaded })
-      if (early.current !== undefined) void loaded.ride(early.current)
+      const { current: picked } = early
+      early.current = undefined
+      if (picked !== undefined) void loaded.ride(picked)
       setGame(loaded)
       setStarting(false)
     }, (problem: unknown) => {
@@ -46,6 +51,7 @@ export function App() {
     })
   }, [])
   if (broken) return <Trouble>This browser could not start the game. Update it, or try Chrome, Edge, Firefox or Safari on another device.</Trouble>
+  if (state?.stuck) return <Trouble>The road did not load. Check your connection, then try again.</Trouble>
   const ride = (area: number | null) => {
     if (game) void game.ride(area)
     else {
@@ -57,7 +63,8 @@ export function App() {
     <>
       <Curtain game={game} />
       <Mist game={game} />
-      <CurrentScreen game={game} title={<TitleScreen game={game} share={share} starting={starting} onRide={ride} />} />
+      <CurrentScreen game={game} />
+      <Leaving shown={!state || state.screen === 'title'}><TitleScreen game={game} share={share} starting={starting} onRide={ride} /></Leaving>
     </>
   )
 }
@@ -67,9 +74,12 @@ function Curtain({ game }: { game: Game | null }) {
   const [first] = useState(firstRoad)
   const { ready, screen, area } = useGameState(game) ?? { ready: false, screen: 'title', area: first }
   const drawn = screen === 'cover' || (!ready && screen !== 'passage')
+  /** True for the photo of the start screen. While it fades, it stays the one it was. */
+  const [still, setStill] = useState(true)
+  if (drawn && still !== (screen === 'title')) setStill(!still)
   return (
     <div className={drawn ? 'curtain drawn' : 'curtain'}>
-      <img src={area === null ? BACKDROPS.thunderhead : BACKDROPS[AREAS[area].id]} alt="" />
+      {still ? <StillWorld /> : <img className="road-photo" src={area === null ? BACKDROPS.thunderhead : BACKDROPS[AREAS[area].id]} alt="" />}
     </div>
   )
 }
@@ -80,12 +90,19 @@ const SCREENS: Record<Exclude<Screen, 'title'>, ComponentType<{ game: Game }>> =
   passage: RaceScreen,
 }
 
-function CurrentScreen({ game, title }: { game: Game | null; title: ReactNode }) {
+function CurrentScreen({ game }: { game: Game | null }) {
   const state = useGameState(game)
-  if (state?.stuck) return <Trouble>The road did not load. Check your connection, then try again.</Trouble>
-  if (!game || !state || state.screen === 'title') return title
+  if (!game || !state || state.screen === 'title') return null
   const Current = SCREENS[state.screen]
   return <Current game={game} />
+}
+
+/** Stays for the moment it takes the wind to carry it off. */
+function Leaving({ shown, children }: { shown: boolean; children: ReactNode }) {
+  const [here, setHere] = useState(shown)
+  if (shown && !here) setHere(true)
+  if (!here) return null
+  return <div className={shown ? undefined : 'leaving'} inert={!shown} onAnimationEnd={({ animationName }) => animationName === 'blown' && setHere(false)}>{children}</div>
 }
 
 function RaceScreen({ game }: { game: Game }) {
@@ -98,12 +115,18 @@ function RaceScreen({ game }: { game: Game }) {
   )
 }
 
-function Trouble({ children }: { children: string }) {
+export function Trouble({ children }: { children: string }) {
   return (
     <main className="screen trouble">
-      <Wordmark />
-      <p className="pitch">{children}</p>
-      <button type="button" className="button big" onClick={() => window.location.reload()}>Try again</button>
+      <Slip
+        head={(
+          <>
+            <Wordmark />
+            <p className="verdict">{children}</p>
+          </>
+        )}
+        ends={<div className="menu-list"><button type="button" className="button lit" onClick={() => window.location.reload()}>Try again</button></div>}
+      />
     </main>
   )
 }

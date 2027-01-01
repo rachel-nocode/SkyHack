@@ -69,7 +69,7 @@ export function Coach({ game }: { game: Game }) {
     setTip((current) => (current?.id === lesson ? null : current))
   })
   useFrame(game, (dt) => {
-    if (game.race.phase !== 'racing') return
+    if (game.race.phase !== 'racing' || game.takingOff) return
     if (Math.abs(game.race.player.vx) > 4) learned.add('steer')
     if (tip) {
       shownFor.current += dt
@@ -88,7 +88,7 @@ export function Coach({ game }: { game: Game }) {
   return (
     <div className="coach" role="status">
       {tip && (
-        <p key={tip.id} data-action={tip.action}>
+        <p key={tip.id} className="paper strip" data-action={tip.action}>
           <Keys device={device} action={tip.action} />
           {(device === 'touch' && tip.thumbs) || tip.text}
         </p>

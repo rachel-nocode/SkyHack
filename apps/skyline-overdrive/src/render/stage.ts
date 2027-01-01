@@ -54,6 +54,14 @@ export class Stage {
     this.frame()
   }
 
+  /** Slides the picture so that a point in the world ends up at this place on screen, from 0 at the left and at the top to 1. `share` of the way there. */
+  pin(point: THREE.Vector3, x: number, y: number, share: number): void {
+    const { camera } = this
+    camera.clearViewOffset()
+    const at = this.lightAt.copy(point).project(camera)
+    this.setAside((x - 0.5 - at.x * 0.5) * share, (0.5 - at.y * 0.5 - y) * share)
+  }
+
   private frame(): void {
     const { camera, size, aside } = this
     if (aside.x === 0 && aside.y === 0) camera.clearViewOffset()

@@ -1,9 +1,4 @@
-/** The name of the game, sliced by the horizon. */
+/** The name of the game. Both words are exactly as wide as the line that it is given (--line). */
 export function Wordmark() {
-  return (
-    <h1 className="wordmark" aria-label="Skyline Overdrive">
-      <span data-text="Skyline">Skyline</span>
-      <span data-text="Overdrive">Overdrive</span>
-    </h1>
-  )
+  return <h1 className="wordmark worn"><span>Skyline</span> <span>Overdrive</span></h1>
 }

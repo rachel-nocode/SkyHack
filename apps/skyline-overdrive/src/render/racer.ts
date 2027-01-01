@@ -42,6 +42,8 @@ export function createGarage({ bike, rider, machines }: Art, sharpest: number): 
 
 /** Metres from the camera where the next simpler model takes over. */
 const FARTHEST = [12, 36] as const
+/** From this close a single bike fills the picture, so that even weak phones draw the sharpest one. */
+const UP_CLOSE = 3
 
 interface Wheel {
   spokes: THREE.Mesh
@@ -140,7 +142,7 @@ export class Racer implements Actor {
 
   /** Swaps in simpler models as a rider gets smaller on screen, and drops the shadow at the end. */
   setDistance(metres: number): void {
-    const level = levelAt(metres, FARTHEST, this.garage.sharpest, this.level)
+    const level = levelAt(metres, FARTHEST, metres < UP_CLOSE ? 0 : this.garage.sharpest, this.level)
     if (level === this.level) return
     this.level = level
     for (const [name, mesh] of Object.entries(this.pieces)) this.shape(name, mesh)

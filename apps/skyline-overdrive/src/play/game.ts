@@ -10,7 +10,7 @@ import type { DeliveryStats } from '../sim/delivery'
 import type { RaceEvent } from '../sim/events'
 import { clamp01 } from '../sim/math'
 import { ghostOf, quickRace, type RaceStats } from '../sim/quick-race'
-import { MPH, NEUTRAL_INPUT, PLAYER_ID, Race, type RaceInput, type Ride } from '../sim/race'
+import { MPH, NEUTRAL_INPUT, PLAYER_ID, Race, type RaceInput } from '../sim/race'
 import { Attract } from './attract'
 import { BoothLink } from './booth'
 import { Controls, type Device, type MenuKey, type SystemKey } from './controls'
@@ -19,10 +19,12 @@ import { Epilogue } from './epilogue'
 import type { Film } from './film'
 import { FramePacer } from './frame-pacer'
 import { afterLoss, afterWin, isLast, loadJourney, lossesIn, pointsBefore, saveJourney, type Journey } from './journey'
+import { newRace } from './new-race'
 import { Radio } from './radio'
 import { addScore, champion, loadPreferences, savePreferences } from './scores'
 import { Signal } from './signal'
 import { STORY } from './story'
+import { Title } from './title'
 
 /** 'cover' hides a road that is still being laid, 'passage' is the mist between two areas, and 'report' is how a lost ride went. */
 export type Screen = 'title' | 'cover' | 'race' | 'passage' | 'results' | 'report' | 'ending'
@@ -96,6 +98,7 @@ export class Game {
   state: GameState
 
   private readonly reel = new Attract()
+  private readonly title = new Title((area) => lossesIn(this.state.journey, area))
   /** What plays behind the menus, whenever nobody is riding. */
   private film: Film = this.reel
   private live = false
@@ -145,12 +148,17 @@ export class Game {
   // --- What the menus can ask for ------------------------------------------
 
   /**
-   * Off through an area of the story, or into the quick race when that is null. With the road already
-   * there the player is on the bike at once. Otherwise a cover goes up, and leaves by itself.
+   * Off through an area of the story, or into the quick race when that is null. A ride that is held still on the start
+   * screen simply goes on. With the road already there the player is on the bike at once. Otherwise a cover goes up,
+   * and leaves by itself.
    */
   async ride(area: number | null): Promise<void> {
+    this.sound.play(this.state.screen === 'title' ? 'tear' : 'uiConfirm')
+    if (area !== null && area === this.state.area && this.waiting) {
+      this.setOff(area)
+      return
+    }
     const race = newRace(area === null ? quickRace(DARE ?? champion()) : deliveryThrough(AREAS[area], lossesIn(this.state.journey, area)))
-    this.sound.play('uiConfirm')
     if (!this.stage.world.holds(race.track)) this.cover(area)
     if ((await this.lay(race)) && this.state.screen !== 'cover') this.setOff(area)
   }
@@ -175,13 +183,22 @@ export class Game {
   }
 
   async toTitle(): Promise<void> {
-    const { area, journey } = this.state
     this.sound.music('title')
     // The road behind the start screen is the one that will be asked for next, so that nobody has to wait for it.
-    this.change({ ...FRESH, screen: 'title', area: area === null ? null : journey.area })
-    const laid = this.play(this.reel)
+    this.change({ ...FRESH, screen: 'title', area: DARE ? null : this.state.journey.area })
+    const laid = this.play(this.title)
     this.tellBooth()
     await laid
+  }
+
+  /** True while there is a ride on the road that only needs the word to go. */
+  private get waiting(): boolean {
+    return this.state.ready && this.race.still
+  }
+
+  /** True while the camera still swings from the start screen to the riding position. Nothing should cover that. */
+  get takingOff(): boolean {
+    return this.live && this.show.camera.mode === 'launch'
   }
 
   /** True from the start of a ride until the menus come back. */
@@ -262,8 +279,10 @@ export class Game {
   step(dt: number): void {
     const input = this.controls.read(dt)
     this.idle += dt
-    if (this.state.paused) this.sound.update(this.race, input, 0, dt)
-    else if (!this.visible) {
+    if (this.state.paused) {
+      this.show.hold(this.race, dt)
+      this.sound.update(this.race, input, 0, dt)
+    } else if (!this.visible) {
       // In the middle of the mist, the engine and the radio are all there is.
       this.sound.update(this.race, input, this.volume, dt)
       if (this.live) this.radio.update(dt)
@@ -366,7 +385,10 @@ export class Game {
     const { race, show, sound, radio } = this
     this.live = true
     this.sinceFinish = 0
-    show.camera.switchTo(race.flyingStart ? 'chase' : area === null ? 'grid' : 'gate', true)
+    if (this.waiting) {
+      race.begin()
+      show.camera.switchTo('launch', false)
+    } else show.camera.switchTo(race.flyingStart ? 'chase' : area === null ? 'grid' : 'gate', true)
     sound.reset(race)
     if (!race.flyingStart) {
       sound.music('grid')
@@ -504,7 +526,7 @@ export class Game {
   private makeRoom(): void {
     const { screen } = this.state
     const wide = window.innerWidth > window.innerHeight * 1.15
-    const beside = wide && (screen === 'title' || screen === 'results' || screen === 'report')
+    const beside = wide && (screen === 'results' || screen === 'report')
     const below = !wide && (screen === 'results' || screen === 'report')
     this.stage.setAside(beside ? MENU_ROOM.right : 0, below ? MENU_ROOM.up : 0)
   }
@@ -532,5 +554,3 @@ export class Game {
     this.stage.dispose()
   }
 }
-
-const newRace = (ride: Ride) => new Race(Math.floor(Math.random() * 1e9), ride)

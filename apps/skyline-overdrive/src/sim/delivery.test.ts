@@ -37,6 +37,28 @@ describe('the way into an area', () => {
   })
 })
 
+describe('a ride that waits', () => {
+  const waiting = () => new Race(7, { ...deliveryThrough(GOLDEN), waits: true })
+
+  it('holds the whole world still, whatever the player does, until somebody says go', () => {
+    const race = waiting()
+    const { s, x, v } = race.player
+    expect(hold(race, { steer: 1, nitro: true, strike: true }, 5)).toHaveLength(0)
+    expect(race).toMatchObject({ still: true, time: 0, rivals: [], player: { s, x, v } })
+  })
+
+  it('starts slowly on the word go, and has time back at full speed within a second', () => {
+    const race = waiting()
+    race.begin()
+    hold(race, {}, FRAME)
+    expect(race.still).toBe(false)
+    expect(race.pace).toBeLessThan(0.1)
+    hold(race, {}, 1)
+    expect(race.pace).toBe(1)
+    expect(race.rivals.length).toBeGreaterThan(0)
+  })
+})
+
 describe('waves', () => {
   it('come early once the road is clear, but never before their place on the road', () => {
     const { race, goal } = enter()

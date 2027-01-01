@@ -68,7 +68,7 @@ export function TagEntry({ game, awake, onDone, onSkip }: Props) {
         {letters.map((letter, i) => (
           <button key={i} type="button" className={i === at ? 'on' : ''} onClick={() => setAt(i)} aria-label={`Letter ${i + 1}: ${letter}`}>{letter}</button>
         ))}
-        <button type="button" className={at === TAG_LENGTH ? 'button' : 'button plain'} onClick={finish}>Save</button>
+        <button type="button" className={at === TAG_LENGTH ? 'button lit' : 'button'} onClick={finish}>Save</button>
       </div>
       {device === 'touch' && (
         <div className="letter-pad">

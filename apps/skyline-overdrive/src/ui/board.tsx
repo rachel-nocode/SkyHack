@@ -6,8 +6,10 @@ import type { OverdriveState } from '../sim/overdrive'
 import type { StretchId } from '../sim/track'
 import { BACKDROPS } from './backdrops'
 import { gap, ordinal, points } from './format'
+import { Slip } from './paper/slip'
 import { RideCode } from './ride-code'
 import { ScoreTable } from './score-table'
+import { StillWorld } from './ticket/still-world'
 import { useCrowd, type Ear } from './use-crowd'
 import { Wordmark } from './wordmark'
 
@@ -45,28 +47,38 @@ export function Board() {
   }, [])
   const [champion] = entries
   return (
-    <main className="board">
+    <main className={ride ? 'board' : 'board idle'}>
       <Backdrop stretch={ride?.stretch} />
-      <section className="board-now">
-        <Wordmark />
+      <Slip
+        className="board-now"
+        head={<><Wordmark />{ride ? <Riding ride={ride} /> : <p className="verdict">Next rider, step up.</p>}</>}
+      >
         {ride && ear === 'on' && <Noise overdrive={ride.overdrive} ref={jumper} />}
-        {ride ? <Riding ride={ride} /> : <p className="invite">Next rider, step up.</p>}
-      </section>
-      <section className="board-best">
-        <h2>Today’s best</h2>
-        <ScoreTable entries={entries} best={BEST} newest={newest} />
+      </Slip>
+      <Slip
+        className="board-best"
+        head={<><h2 className="worn">Today’s best</h2><ScoreTable entries={entries} best={BEST} newest={newest} /></>}
+      >
         {champion?.ride && <RideCode link={linkTo(champion.ride)}>Scan to race <strong>{champion.tag}</strong> on your phone</RideCode>}
-      </section>
+      </Slip>
       <Operator entries={entries} onReset={setEntries} ear={ear} onEar={toggle} />
     </main>
   )
 }
 
+/** Nobody riding: the cold world of the start screen, with only the heart beating. Colours come with the first rider. */
+const STILL = 'still'
+type View = StretchId | typeof STILL
+
 /** The view behind the board follows the ride. Each stretch fades in on top of the one before it. */
-function Backdrop({ stretch = 'golden' }: { stretch?: StretchId }) {
-  const [views, setViews] = useState<readonly StretchId[]>([stretch])
+function Backdrop({ stretch = STILL }: { stretch?: View }) {
+  const [views, setViews] = useState<readonly View[]>([stretch])
   if (views[views.length - 1] !== stretch) setViews([views[views.length - 1], stretch])
-  return <div className="backdrop">{views.map((view) => <img key={view} src={BACKDROPS[view]} alt="" />)}</div>
+  return (
+    <div className="backdrop">
+      {views.map((view) => <div key={view}>{view === STILL ? <StillWorld /> : <img className="road-photo" src={BACKDROPS[view]} alt="" />}</div>)}
+    </div>
+  )
 }
 
 const CHANT: Record<OverdriveState, string> = { filling: 'Make some noise!', saved: 'Make some noise!', ready: 'You filled it!', on: 'Overdrive!', ending: 'Overdrive!' }
@@ -85,11 +97,11 @@ function Riding({ ride }: { ride: LiveRide }) {
   const { score, place, ghost, charge = 0, mph, knockouts, progress, road, marks } = ride
   return (
     <div className="riding">
-      <p className={ghost && ghost.lead > 0 ? 'riding-label ahead' : 'riding-label'}>{ghost ? gap(ghost.lead, ghost.tag) : 'Riding now'}</p>
+      <p className={ghost ? 'duel' : 'verdict'}>{ghost ? gap(ghost.lead, ghost.tag) : 'Riding now'}</p>
       {place
-        ? <p className="riding-place"><strong>{place}</strong><em>{ordinal(place)}</em></p>
-        : <p className="riding-place"><strong>{Math.ceil(charge * 100)}</strong><em>% battery</em></p>}
-      <p className="riding-score">{points(score)}</p>
+        ? <p className="finish-place"><strong>{place}</strong><em>{ordinal(place)}</em></p>
+        : <p className="finish-place"><strong>{Math.ceil(charge * 100)}</strong><em>%</em></p>}
+      <p className="final-score">{points(score)}</p>
       <dl>
         <div><dt>Knockouts</dt><dd>{knockouts}</dd></div>
         <div><dt>Speed</dt><dd>{mph} mph</dd></div>
@@ -137,14 +149,14 @@ function Operator({ entries, onReset, ear, onEar }: OperatorProps) {
     <aside className={open ? 'operator open' : 'operator'}>
       <button type="button" className="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>Staff</button>
       {open && (
-        <div>
+        <div className="paper">
           <p>Cheering fills the rider’s overdrive. Only how loud it is gets used. No sound is kept or sent.</p>
-          <button type="button" className="button plain" onClick={onEar}>{EAR[ear]}</button>
+          <button type="button" className="button" onClick={onEar}>{EAR[ear]}</button>
           <p>Scores stay on this computer. Shift+O opens this panel.</p>
-          <button type="button" className="button plain" onClick={() => save(`skyline-overdrive-${today()}.csv`, scoresAsCsv(entries))}>Download scores</button>
+          <button type="button" className="button" onClick={() => save(`skyline-overdrive-${today()}.csv`, scoresAsCsv(entries))}>Download scores</button>
           <button
             type="button"
-            className="button plain"
+            className="button"
             onBlur={() => setSure(false)}
             onClick={() => {
               if (sure) onReset(resetScores())

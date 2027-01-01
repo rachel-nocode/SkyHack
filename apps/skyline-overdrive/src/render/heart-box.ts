@@ -16,11 +16,14 @@ const FADES = [CHARGE_LOW - 0.04, CHARGE_LOW + 0.34] as const
 
 /** Half as wide and as high as the box is, and how long. Metres. */
 const [WIDE, HIGH, LONG] = [0.148, 0.108, 0.37]
+export const BOX_WIDTH = WIDE * 2
 /** Metres from side to side of the heart in the window, and how much brighter it burns than its colour. */
 const HEART = 0.134
 const BURNS = 1.75
 /** The tail of the bike climbs, and the box leans back with it. In the space of the box, its floor is at 0 and +Z is the back. */
 const ON_THE_TAIL = new THREE.Matrix4().makeRotationX(-0.13).setPosition(0, 0.97, 0.55)
+/** The middle of the heart, in the space of the bike. */
+export const HEART_AT = new THREE.Vector3(0, HIGH * 0.92, LONG + 0.012).applyMatrix4(ON_THE_TAIL)
 
 const [SHELL, STRAP, RUBBER, STEEL, LIGHT] = [0, 1, 2, 3, 4]
 const COLORS = ['#f4efe6', '#ff4d2e', '#15181d', '#b4bac0', '#ffa836']
@@ -69,11 +72,15 @@ function buildBox(): THREE.BufferGeometry {
   return m.build()
 }
 
+type Beating = Pick<Delivery, 'charge' | 'pulse'>
+
 /** What everybody is after: a box with a heart in it, strapped to the tail of the bike. It beats and glows for as long as the battery lasts. */
 export class HeartBox {
   readonly group = new THREE.Group()
   private readonly paint = createPaintMaterial(COLORS, { grime: 0.35, motion: 0, fill: 0.34, glossy: true })
-  private readonly heart = new THREE.Mesh(heartCard(HEART), heartMaterial(HEART))
+  /** The heart's own time. It goes on while the rest of the world stands still. */
+  private readonly clock = { value: 0 }
+  private readonly heart = new THREE.Mesh(heartCard(HEART), heartMaterial(HEART, this.clock))
   private readonly tone = new THREE.Color()
 
   constructor() {
@@ -86,7 +93,14 @@ export class HeartBox {
   }
 
   /** `spot` is where the bike is, for the light that falls on the road behind it. */
-  update({ charge, pulse }: Delivery, spot: RoadSpot, glow: RoadGlow): void {
+  update(heart: Beating, spot: RoadSpot, glow: RoadGlow, dt: number): void {
+    const power = this.beat(heart, dt)
+    if (spot.h < 1.5) glow.light('soft', spot.s - 0.9, spot.x, 2.8, 3.8, this.tone, (0.05 + darkness(0.8) * 0.3) * power)
+  }
+
+  /** Only the heart itself. Returns how bright it is. */
+  beat({ charge, pulse }: Beating, dt: number): number {
+    this.clock.value += dt
     const alive = charge > 0
     const beat = alive ? throb(pulse) : 0
     const power = alive ? lerp(0.55, 1.35, beat) : 0.03
@@ -96,7 +110,7 @@ export class HeartBox {
     paint.uShine.value = power
     uniforms.uTone.value.copy(tone).multiplyScalar(alive ? BURNS : 0.04)
     uniforms.uSqueeze.value = beat
-    if (spot.h < 1.5) glow.light('soft', spot.s - 0.9, spot.x, 2.8, 3.8, tone, (0.05 + darkness(0.8) * 0.3) * power)
+    return power
   }
 
   dispose(): void {

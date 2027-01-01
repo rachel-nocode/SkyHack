@@ -30,6 +30,8 @@ const FOUND: Record<PickupKind, string> = { hammer: 'Sledge', chain: 'Chain', re
 const AHEAD: Partial<Record<StretchId, string>> = {
   golden: 'Moth and Grit ride ahead', atrium: 'Anvil charges. Swerve at the last second', thunderhead: 'The bridge is out. Hit the ramp', afterdark: 'Vesper is in front. Take the lead',
 }
+/** Milliseconds the camera needs from the start screen down to the bike. */
+const TAKE_OFF = 1300
 const TANKS_LEFT = ['', 'One tank left', 'Two tanks left', 'Three tanks left']
 
 const rivalOf = ({ rivals }: Race, id: number) => rivals[id - 1]
@@ -52,7 +54,7 @@ export function headline(event: RaceEvent, race: Race): Message | null {
     case 'wave': {
       if (goal.kind !== 'delivery') return null
       const { title = goal.area.name, note, foes } = goal.current
-      return { title, detail: note, tone: foes.some(({ foe }) => isBoss(foe)) ? 'boss' : 'calm' }
+      return { title, detail: note, tone: foes.some(({ foe }) => isBoss(foe)) ? 'boss' : 'calm', ...(race.waits && race.time < 1 && { wait: TAKE_OFF }) }
     }
     case 'waveCleared': {
       if (goal.kind !== 'delivery' || event.number < goal.area.waves.length) return null

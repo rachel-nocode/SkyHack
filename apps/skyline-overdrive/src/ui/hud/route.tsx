@@ -9,10 +9,10 @@ import { Lead } from './lead'
 /** More of the gang than this is never on the road at once. */
 const MARKS = 8
 
-/** The whole road from above, with everyone on it. */
+/** The whole road from above, with everyone on it. In the story, the heart's battery is the only clock. */
 export function Route({ game }: { game: Game }) {
   const time = useRef<HTMLSpanElement>(null)
-  const you = useRef<HTMLElement>(null)
+  const track = useRef<HTMLDivElement>(null)
   const ghostly = useRef<HTMLElement>(null)
   const others = useRef<Array<HTMLElement | null>>([])
   const { length, stretches, gaps } = game.race.track.course
@@ -20,7 +20,7 @@ export function Route({ game }: { game: Game }) {
   useFrame(game, () => {
     const { race } = game
     write(time.current, clock(race.time))
-    if (you.current) you.current.style.left = along(race.player.s)
+    track.current?.style.setProperty('--you', along(race.player.s))
     const ghost = ghostOf(race)
     if (ghost && ghostly.current && race.phase === 'racing') ghostly.current.style.left = along(ghost.rider.s)
     const riding = race.rivals.filter(({ state }) => state !== 'down')
@@ -32,14 +32,14 @@ export function Route({ game }: { game: Game }) {
   })
   return (
     <div className="route">
-      <div className="track">
+      <div className="track" ref={track}>
         {stretches.slice(1).map(({ from }) => <b key={from} style={{ left: along(from) }} />)}
-        {gaps.map(({ from }) => <u key={from} style={{ left: along(from), width: '1.6%' }} />)}
+        {gaps.map(({ from }) => <u key={from} style={{ left: along(from) }} />)}
         {Array.from({ length: MARKS }, (_, i) => <i key={i} className="out" ref={(element) => { others.current[i] = element }} />)}
         {ghostOf(game.race) && <em className="ghost" ref={ghostly} />}
-        <em ref={you} />
+        <em />
       </div>
-      <span ref={time}>0:00.0</span>
+      {game.race.goal.kind === 'race' && <span ref={time}>0:00.0</span>}
       <Lead game={game} />
     </div>
   )

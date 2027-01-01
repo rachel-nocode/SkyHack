@@ -64,6 +64,8 @@ export interface Ride {
   goal: () => AnyGoal
   /** For riders who come straight from the road before. */
   kit?: Kit
+  /** True to hold the whole world still until somebody says go. */
+  waits?: boolean
 }
 
 /** What gets counted on any ride. */
@@ -82,6 +84,8 @@ export const PLAYER_HEALTH = 100
 export const MPH = 2.23694
 
 const MAX_STEP = 1 / 120
+/** While a ride waits for its rider, time as good as stands still. After the word go it needs this many seconds to get back up to speed. */
+const WAITING = { pace: 0.015, wakes: 0.9 } as const
 const COUNTDOWN = 3
 const CRUISE = 52
 const NITRO = 80
@@ -153,6 +157,8 @@ export class Race {
   readonly goal: AnyGoal
   /** True when the player comes straight from the road before, with everything they had there. */
   readonly flyingStart: boolean
+  /** True when the world stands still around the player until somebody says go. */
+  readonly waits: boolean
   readonly player: Rider = createRider(PLAYER_ID, PLAYER_HEALTH, 'pipe')
   /** Everyone who has turned up so far, in order of their ids. */
   readonly rivals: Rival[] = []
@@ -188,12 +194,13 @@ export class Race {
   private facing: Side = 1
   private wasEmpty = false
 
-  constructor(seed: number, { course, goal, kit }: Ride = QUICK_RACE) {
+  constructor(seed: number, { course, goal, kit, waits = false }: Ride = QUICK_RACE) {
     this.rng = new Rng(seed)
     this.track = trackFor(course)
     this.traffic = new Traffic(this.track, new Rng(seed ^ 0x9e3779b9))
     this.pickups = course.pickups.map(([kind, s, x], id) => ({ id, kind, s, x, taken: false }))
     this.flyingStart = kit !== undefined
+    this.waits = waits
     this.goal = goal()
     this.goal.setUp(this)
     if (kit) this.unpack(kit)
@@ -209,6 +216,11 @@ export class Race {
   get riding(): boolean {
     const { ridesOn }: Goal = this.goal
     return this.phase === 'racing' || (this.phase === 'finished' && ridesOn === true)
+  }
+
+  /** True while nothing moves, because nobody has said go yet. */
+  get still(): boolean {
+    return this.waits && this.phase === 'grid'
   }
 
   /** Nobody starts with less nitro than they would have without a kit. */
@@ -228,6 +240,7 @@ export class Race {
   /** Gives the player the controls. */
   begin(): void {
     const { goal }: { goal: Goal } = this
+    if (this.still) this.slow.start(WAITING.pace, 0, WAITING.wakes)
     this.phase = 'racing'
     goal.begin?.(this)
     this.emit({ type: 'go' })
@@ -235,6 +248,10 @@ export class Race {
 
   /** Advances by real time. Slow motion and small physics steps are handled inside. */
   step(realDt: number, input: RaceInput): void {
+    if (this.still) {
+      this.pace = WAITING.pace
+      return
+    }
     this.input = input
     if (this.input.strike) this.buffered = { kind: 'strike', age: 0 }
     if (this.input.kick) this.buffered = { kind: 'kick', age: 0 }

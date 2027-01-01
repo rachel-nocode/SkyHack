@@ -1,0 +1,309 @@
+/*
+ * Everything the game says between rides is printed on paper: the ticket on the start screen, and the slips that all
+ * the other menus come on.
+ */
+@font-face {
+  font-family: 'Archivo Expanded';
+  font-weight: 900;
+  font-display: block;
+  src: url('../fonts/archivo-black-expanded.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo Expanded';
+  font-weight: 700;
+  font-display: block;
+  src: url('../fonts/archivo-bold-wide.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Special Elite';
+  font-display: block;
+  src: url('../fonts/special-elite.woff2') format('woff2');
+}
+
+:root {
+  --heavy: 'Archivo Expanded', 'Arial Black', sans-serif;
+  --typed: 'Special Elite', 'Courier New', monospace;
+  /* Rubber stamps, and what somebody wrote with a ballpoint */
+  --stamp: #cf3a1c;
+  --pen: #14539a;
+}
+
+.paper {
+  --ink: #101418;
+  --faint: #4d5757;
+  --paper: #dfe4e3;
+  --red: #f0431c;
+  color: var(--ink);
+  font-family: var(--heavy);
+  font-weight: 900;
+}
+
+.paper kbd {
+  background: #0b1a2417;
+}
+
+.paper :focus-visible {
+  outline-color: var(--ink);
+  outline-offset: -5px;
+}
+
+/* A slip of paper that comes out of the edge of the screen, one line at a time. */
+.slip {
+  --edge: calc(27 * var(--px));
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  align-self: flex-start;
+  width: calc(var(--width, 430) * var(--px));
+  margin: calc(-1 * var(--top) - 24 * var(--px)) 0 0 clamp(0px, 3.4vw, 72px);
+  rotate: -1.2deg;
+  transform-origin: 0 0;
+  animation: feed 0.62s steps(12) both;
+}
+
+@keyframes feed {
+  from {
+    translate: 0 -108%;
+  }
+}
+
+/* Drawn once and then only moved, unlike a real drop shadow. */
+.slip::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #04080c;
+  opacity: 0.6;
+  filter: blur(calc(15 * var(--px)));
+  translate: calc(4 * var(--px)) calc(16 * var(--px));
+}
+
+.sheet,
+.menu-list .button {
+  background: var(--fold, linear-gradient(#0000, #0000)), var(--paper) url('./paper.webp') 0 0 / calc(300 * var(--px));
+  background-blend-mode: normal, multiply;
+}
+
+.sheet {
+  --fold: linear-gradient(177deg, #0000 57%, #ffffff5c 58.4%, #7c8a902b 59.4%, #0000 63%), linear-gradient(8deg, #a9b7bd4d, #0000 38%);
+  /* How deep the edges are torn, above and below */
+  --above: 0px;
+  --below: 0px;
+  padding: 0 var(--edge) calc(20 * var(--px));
+  mask:
+    linear-gradient(#000 0 0) 0 var(--above) / 100% calc(100% - var(--above) - var(--below)) no-repeat,
+    conic-gradient(from 135deg at 50% 0, #000 90deg, #0000 0) 50% 0 / calc(14 * var(--px)) calc(var(--above) + 0.5px) repeat-x,
+    conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 50% 100% / calc(14 * var(--px)) calc(var(--below) + 0.5px) repeat-x;
+}
+
+.head {
+  padding-top: calc(62 * var(--px));
+}
+
+.sheet:last-child {
+  --below: calc(7 * var(--px));
+  padding-bottom: calc(32 * var(--px));
+}
+
+/* The ways on: strips to tear off, next to each other. The one that Enter picks hangs by a corner already. */
+.menu-list {
+  display: flex;
+}
+
+.button {
+  --hang: 0;
+  min-height: 44px;
+  padding: 0.5em 0.7em;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 900 calc(20 * var(--px)) / 0.94 var(--heavy);
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: rotate 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+.menu-list .button {
+  /* From one hole to the next, wherever an end tears off */
+  --bite: calc(9.6 * var(--px));
+  --dot: #0000 calc(1.9 * var(--px)), #000 calc(2.4 * var(--px));
+  flex: 1 1 0;
+  height: calc(92 * var(--px));
+  padding: calc(10 * var(--px));
+  /* Half a hole above and on both sides: the other half is on the paper next to it. */
+  mask:
+    radial-gradient(circle at 50% 0, var(--dot)) 50% 0 / var(--bite) 100%,
+    radial-gradient(circle at 0 50%, var(--dot)) 0 50% / 100% var(--bite),
+    radial-gradient(circle at 100% 50%, var(--dot)) 0 50% / 100% var(--bite);
+  mask-composite: intersect;
+  rotate: calc(var(--hang) * 1deg);
+  transform-origin: 0 0;
+}
+
+.menu-list .button:last-child {
+  transform-origin: 100% 0;
+}
+
+.button.lit {
+  --hang: 2.6;
+  --fold: linear-gradient(160deg, #ffffff38, #0000 46%);
+  z-index: 1;
+  background-color: var(--red);
+  color: #fff;
+}
+
+.button.lit:last-child {
+  --hang: -2.6;
+}
+
+/* One sentence on a strip off the same roll, torn at both ends */
+.strip {
+  --tooth: 0.28em;
+  --teeth: calc(100% / 5);
+  padding: 0.5em 1.1em 0.4em;
+  background: var(--paper) url('./paper.webp') 50% 50% / 640px;
+  background-blend-mode: multiply;
+  font: 1em/1.2 var(--typed);
+  text-shadow: none;
+  mask:
+    linear-gradient(#000 0 0) 50% / calc(100% - 2 * var(--tooth)) 100% no-repeat,
+    conic-gradient(from 45deg at 0 50%, #000 90deg, #0000 0) 0 0 / calc(var(--tooth) + 0.5px) var(--teeth) repeat-y,
+    conic-gradient(from 225deg at 100% 50%, #000 90deg, #0000 0) 100% 0 / calc(var(--tooth) + 0.5px) var(--teeth) repeat-y;
+}
+
+/* Worn ink: the paper shows through in places. */
+.worn {
+  mask: url('./ink.webp') 0 0 / var(--wear, calc(260 * var(--px)));
+}
+
+/* The name of the game. Both words are exactly as wide as the line. */
+.wordmark {
+  font: 900 1em/0.8 var(--heavy);
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.wordmark span {
+  display: block;
+  font-size: calc(var(--line) / 5.6);
+}
+
+.wordmark span + span {
+  margin-top: 0.17em;
+  font-size: calc(var(--line) / 7.44);
+}
+
+/* What a rubber stamp says */
+.rubber {
+  width: max-content;
+  padding: 0.26em 0.42em 0.22em;
+  border: 0.14em solid;
+  border-radius: 0.2em;
+  color: var(--stamp);
+  font: 900 1em/0.94 var(--heavy);
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+  rotate: -3deg;
+}
+
+/* The way to the hospital: a rubber stamp for every area */
+.stops {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  align-items: center;
+}
+
+.stops button,
+.stops span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.stops button:not(:disabled) {
+  cursor: pointer;
+}
+
+.stops b {
+  display: grid;
+  place-items: center;
+  width: 1.8em;
+  height: 1.8em;
+  border: 0.16em solid;
+  border-radius: 50%;
+  color: var(--ink);
+  font: 900 1em/1 var(--heavy);
+  letter-spacing: -0.045em;
+  transition: scale 0.16s;
+}
+
+/* The names are for whoever has them read out. */
+.stops small {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.stops li:nth-child(odd) b {
+  rotate: -9deg;
+}
+
+.stops li:nth-child(3n + 2) b {
+  rotate: 7deg;
+}
+
+.stops .done b {
+  color: var(--stamp);
+}
+
+.stops .here b {
+  border-color: var(--red);
+  background: var(--red);
+  color: #fff;
+  scale: 1.14;
+}
+
+.stops .shut b {
+  color: #a9b1b3;
+}
+
+/* A code to scan, and a few words on why */
+.ride-code {
+  --code: 30vmin;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  margin: 0;
+  padding: calc(6 * var(--px)) calc(6 * var(--px)) calc(18 * var(--px));
+  background: var(--paper) url('./paper.webp') 0 0 / calc(300 * var(--px));
+  background-blend-mode: multiply;
+  box-shadow: 0 calc(14 * var(--px)) calc(34 * var(--px)) #04080c99;
+}
+
+/* Every square is a whole number of pixels wide, and never fewer than three. */
+.ride-code svg {
+  display: block;
+  flex: none;
+  width: max(var(--squares) * 3px, round(down, var(--code), var(--squares) * 1px));
+  fill: var(--ink);
+}
+
+/* The words are as wide as the code. */
+.ride-code figcaption {
+  width: 0;
+  min-width: 100%;
+  padding: 0 calc(18 * var(--px));
+  font: calc(18 * var(--px)) / 1.25 var(--typed);
+  text-wrap: balance;
+}
+
+.ride-code strong {
+  font: 900 0.94em/1 var(--heavy);
+}

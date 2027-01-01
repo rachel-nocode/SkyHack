@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import { clamp, clamp01, damp, lerp, smoothstep } from '../sim/math'
 import type { Side } from '../sim/rider'
 import { createFrame } from '../sim/track'
+import { fieldOfView, HANGS, layoutFor } from '../start-picture'
 import { onScreen, roadPoint, type RoadSpot } from './ribbon'
 import { TakedownShot, type Crash } from './takedown-shot'
-import { createView, heightOver, mixView, Overtaking, WALL, type Solid } from './view'
+import { createView, heightOver, mixView, Overtaking, WALL, type Solid, type View } from './view'
 
 /** What the camera needs to know about whoever it is filming. */
 export interface Subject {
@@ -28,11 +29,21 @@ export interface Scene {
   solids: readonly Solid[]
 }
 
-export type CameraMode = 'chase' | 'grid' | 'gate' | 'wreck' | 'finish' | 'arrive' | 'stroll' | 'side' | 'front' | 'sky' | 'kerb'
+export type CameraMode = 'title' | 'launch' | 'chase' | 'grid' | 'gate' | 'wreck' | 'finish' | 'arrive' | 'stroll' | 'side' | 'front' | 'sky' | 'kerb'
 
-/** Shots that sweep from the front of the bike round to the riding position: when they set off and when they land, in seconds. */
-const SWEEPS: Partial<Record<CameraMode, readonly [from: number, to: number]>> = { grid: [0.35, 2.9], gate: [0.35, 1.3] }
+/** Shots that end in the riding position, from the front of the bike or from the start screen: when they set off and when they land, in seconds. */
+const SWEEPS = { launch: [0, 1.25], grid: [0.35, 2.9], gate: [0.35, 1.3] } as const
+const sweepOf = (mode: CameraMode): readonly [from: number, to: number] | undefined => (mode in SWEEPS ? SWEEPS[mode as keyof typeof SWEEPS] : undefined)
 
+/** Shots that are exactly right in every single frame. Smoothing would only make them late. */
+const EXACT: ReadonlySet<CameraMode> = new Set(['title', 'launch', 'kerb'])
+
+/** How far the camera floats about on the start screen, in metres. */
+const FLOATS = 0.012
+/** Anything it looks at there is this many metres away. */
+const FAR = 10
+/** How much wider the lens opens on tall screens, which show less to the sides. */
+const TALL_LENS = 0.22
 /** Metres of the world above and below the rider that the trackside camera keeps in the picture. */
 const KERB_FRAMING = 2.1
 /** As high as the camera may fly under a roof. */
@@ -59,6 +70,7 @@ export class ChaseCamera {
   private readonly goal = createView()
   private readonly view = createView()
   private readonly picture = createView()
+  private readonly title = createView()
   private readonly overtaking = new Overtaking()
   private readonly takedown = new TakedownShot()
   private readonly before = new THREE.Vector3()
@@ -94,8 +106,15 @@ export class ChaseCamera {
 
   /** True once a sweep has landed, and there is nothing left to do but ride. */
   get landed(): boolean {
-    const sweep = SWEEPS[this.mode]
+    const sweep = sweepOf(this.mode)
     return sweep !== undefined && this.modeTime > sweep[1]
+  }
+
+  /** How much of the start screen's picture is left: all of it before the ride, and none once the camera has reached the riding position. */
+  get close(): number {
+    const { mode, modeTime } = this
+    if (mode === 'title') return 1
+    return mode === 'launch' ? 1 - smoothstep(...SWEEPS.launch, modeTime) : 0
   }
 
   switchTo(mode: CameraMode, cut: boolean): void {
@@ -117,15 +136,15 @@ export class ChaseCamera {
     const { picture, mode } = this
     mixView(picture, this.view, 1)
     if (mode === 'chase') this.overtaking.pass(picture.eye, subject.spot.x, solids)
-    else if (mode !== 'kerb') picture.eye.h = heightOver(picture.eye, solids)
+    else if (!EXACT.has(mode)) picture.eye.h = heightOver(picture.eye, solids)
     this.takedown.blend(picture, mode === 'chase' ? crash : null, solids, this.camera.aspect)
-    this.apply(dt)
+    this.apply(subject.speed, dt)
   }
 
   /** Sets up on the side with the most road, so there is never a wall right behind the camera. */
   private place({ spot, speed }: Subject): void {
     this.placed = true
-    this.flank = !SWEEPS[this.mode] && spot.x > 0 ? -1 : 1
+    this.flank = !sweepOf(this.mode) && spot.x > 0 ? -1 : 1
     this.kerb.s = spot.s + speed * 1.5
     this.kerb.x = this.flank * 7.6
   }
@@ -134,10 +153,41 @@ export class ChaseCamera {
     return clamp01((1.15 - this.camera.aspect) / 0.6)
   }
 
+  /** Right behind the player, for as long as they ride. */
+  private follow({ spot, speed, drift, lean, boost, overdrive }: Subject, fight: Scene['fight']): void {
+    const { goal, portrait } = this
+    const rush = clamp01((speed - 28) / 52)
+    const bend = onScreen.track.curvatureAt(spot.s + 20)
+    // In overdrive it moves in close and low, because the rider is the whole show.
+    const back = lerp(3.5, 3.95, rush) + boost * 0.75 - overdrive * 0.9 + portrait * 1 + fight.power * 0.55
+    goal.eye.s = spot.s - back
+    goal.eye.x = spot.x * 0.92 - fight.x * fight.power * 0.16 - drift * 0.045
+    goal.eye.h = 1.84 + portrait * 0.35 + spot.h * 0.86 - boost * 0.2 - overdrive * 0.2 + fight.power * 0.1
+    goal.look.s = spot.s + 9
+    goal.look.x = spot.x * 0.94 + fight.x * fight.power * 0.24 + drift * 0.08 + clamp(bend * 160, -0.6, 0.6)
+    goal.look.h = 1.16 + spot.h * 0.86 - portrait * 0.2
+    goal.fov = 60 + rush * 10 + boost * 10 - overdrive * 3
+    goal.roll = lean * 0.2
+  }
+
+  /** The start screen: right behind the box with the heart. The camera floats a little, so that the picture is alive. */
+  private frameTitle(view: View, { spot }: Subject): void {
+    const { clock, camera: { aspect } } = this
+    const layout = layoutFor(aspect)
+    const { behind, right, high, turn, dip } = HANGS[layout.shape]
+    view.eye.s = spot.s - behind
+    view.eye.x = spot.x + right + Math.sin(clock * 0.41) * FLOATS
+    view.eye.h = spot.h + high + Math.sin(clock * 0.29) * FLOATS
+    view.look.s = view.eye.s + Math.cos(turn) * FAR
+    view.look.x = view.eye.x + Math.sin(turn) * FAR
+    view.look.h = view.eye.h - Math.tan(dip) * FAR
+    view.fov = fieldOfView(layout) / (1 + this.portrait * TALL_LENS)
+    view.roll = 0
+  }
+
   private compose(subject: Subject, fight: Scene['fight']): void {
     const { goal, portrait } = this
-    const { spot, speed, drift, lean, boost, overdrive } = subject
-    const rush = clamp01((speed - 28) / 52)
+    const { spot, lean } = subject
     goal.roll = 0
     const orbit = (angle: number, radius: number, height: number, lookHeight = 0.95) => {
       goal.eye.s = spot.s - Math.cos(angle) * radius
@@ -153,23 +203,20 @@ export class ChaseCamera {
       goal.look.s += (1 - smoothstep(0.02, 0.45, Math.abs(angle))) * 8
     }
     switch (this.mode) {
-      case 'chase': {
-        const bend = onScreen.track.curvatureAt(spot.s + 20)
-        // In overdrive it moves in close and low, because the rider is the whole show.
-        const back = lerp(3.5, 3.95, rush) + boost * 0.75 - overdrive * 0.9 + portrait * 1 + fight.power * 0.55
-        goal.eye.s = spot.s - back
-        goal.eye.x = spot.x * 0.92 - fight.x * fight.power * 0.16 - drift * 0.045
-        goal.eye.h = 1.84 + portrait * 0.35 + spot.h * 0.86 - boost * 0.2 - overdrive * 0.2 + fight.power * 0.1
-        goal.look.s = spot.s + 9
-        goal.look.x = spot.x * 0.94 + fight.x * fight.power * 0.24 + drift * 0.08 + clamp(bend * 160, -0.6, 0.6)
-        goal.look.h = 1.16 + spot.h * 0.86 - portrait * 0.2
-        goal.fov = 60 + rush * 10 + boost * 10 - overdrive * 3
-        goal.roll = lean * 0.2
+      case 'title':
+        this.frameTitle(goal, subject)
         break
-      }
+      case 'launch':
+        this.follow(subject, fight)
+        this.frameTitle(this.title, subject)
+        mixView(goal, this.title, this.close)
+        break
+      case 'chase':
+        this.follow(subject, fight)
+        break
       case 'grid':
       case 'gate': {
-        const [from, to] = SWEEPS[this.mode]!
+        const [from, to] = SWEEPS[this.mode]
         const t = smoothstep(from, to, this.modeTime)
         swing(lerp(-2.62, 0, t), lerp(3.3, 3.6, t), lerp(0.75, 1.84, t), lerp(1.02, 1.15, t))
         goal.fov = lerp(46, 60, t)
@@ -246,7 +293,7 @@ export class ChaseCamera {
       roadPoint(view.eye.s, view.eye.x, view.eye.h, this.before)
       return
     }
-    if (this.mode === 'kerb') {
+    if (EXACT.has(this.mode)) {
       mixView(view, goal, 1)
       return
     }
@@ -266,27 +313,29 @@ export class ChaseCamera {
     view.roll = damp(view.roll, goal.roll, 6, dt)
   }
 
-  private apply(dt: number): void {
+  private apply(speed: number, dt: number): void {
     const { camera, picture, trauma, clock } = this
     const { eye, look } = picture
     const power = trauma * trauma
     const wave = (speed: number, phase: number) => Math.sin(clock * speed + phase) * 0.6 + Math.sin(clock * speed * 1.73 + phase * 2.1) * 0.4
     roadPoint(eye.s, eye.x + wave(31, 0.4) * power * 0.22, eye.h + wave(37, 1.9) * power * 0.2, camera.position)
     roadPoint(look.s, look.x + wave(27, 3.1) * power * 0.55, look.h + wave(33, 5.2) * power * 0.5, target)
-    const { up, right } = onScreen.track.frameAt(eye.s, frame)
+    const { forward, up, right } = onScreen.track.frameAt(eye.s, frame)
     // Half of the road's banking, so the horizon still tilts a little in bends.
     const roll = picture.roll + wave(23, 4.4) * power * 0.06
     upward.set(0, 1, 0).lerp(up as THREE.Vector3, 0.6).addScaledVector(right as THREE.Vector3, roll).normalize()
     camera.up.copy(upward)
     camera.lookAt(target)
     // Tall screens show less to the sides, so they open up the lens instead. A takedown has already allowed for it.
-    const fov = clamp(picture.fov * (1 + this.portrait * 0.22 * (1 - this.takedown.share)), 8, 104)
+    const fov = clamp(picture.fov * (1 + this.portrait * TALL_LENS * (1 - this.takedown.share)), 8, 104)
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
     camera.updateMatrixWorld()
-    if (dt > 0) this.travel.subVectors(camera.position, this.before).divideScalar(dt)
+    // On the start screen everything stands still, but the picture looks as fast as the bike was a moment ago.
+    if (this.close > 0) this.travel.copy(forward as THREE.Vector3).multiplyScalar(speed)
+    else if (dt > 0) this.travel.subVectors(camera.position, this.before).divideScalar(dt)
     if (this.travel.lengthSq() > 160 * 160) this.travel.set(0, 0, 0)
     this.before.copy(camera.position)
     this.findFocus()

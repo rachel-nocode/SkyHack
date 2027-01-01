@@ -25,12 +25,16 @@ export interface Lens {
   /** 1 is full colour. Drops for slow-motion moments. */
   saturation: number
   tint: THREE.Color
+  /** 1 on the start screen: a cold grey world, in which only the heart and what it shines on have any colour. 0 is off. */
+  cold: number
+  /** Where that heart is on screen (0 to 1), how far its light reaches, and how far the colours have come back from there. In screen heights. */
+  heart: THREE.Vector4
 }
 
 export function createLens(): Lens {
   return {
     exposure: 1, bloom: 0.55, light: new THREE.Vector3(0.5, 0.5, 0), focus: new THREE.Vector2(0.5, 0.55),
-    rush: 0, hurt: 0, flash: 0, saturation: 1, tint: new THREE.Color('#ffffff'),
+    rush: 0, hurt: 0, flash: 0, saturation: 1, tint: new THREE.Color('#ffffff'), cold: 0, heart: new THREE.Vector4(0.5, 0.5, 0, 0),
   }
 }
 
@@ -178,6 +182,7 @@ void main() {
 
 const COMPOSITE = /* glsl */ `
 varying vec2 vUv;
+uniform sampler2D uScene;
 uniform sampler2D uStreaked;
 uniform sampler2D uBloom;
 uniform sampler2D uShafts;
@@ -191,6 +196,8 @@ uniform float uHurtEdge;
 uniform float uWhite;
 uniform float uSaturation;
 uniform float uClock;
+uniform float uCold;
+uniform vec4 uHeart;
 /** Film grain with no pattern in it. */
 float speck(vec2 p) {
   uvec2 q = uvec2(p) * uvec2(1597334673u, 3812015801u);
@@ -251,10 +258,37 @@ vec3 film(vec3 x) {
   return clamp(back * x, 0.0, 1.0);
 }
 
+/**
+ * The world on the start screen. Everything is cold and grey, apart from the heart, the light it throws, and
+ * whatever burns red or amber on the bike. On the word go, the colours run out from the heart over the whole picture.
+ */
+vec3 chill(vec3 c) {
+  float away = length((vUv - uHeart.xy) * vec2(uAspect, 1.0));
+  float top = max(c.r, max(c.g, c.b));
+  float rich = (top - min(c.r, min(c.g, c.b))) / max(top, 0.02);
+  float luma = dot(c, vec3(0.299, 0.587, 0.114));
+  float warmth = clamp((c.r - c.b) * 4.0, 0.0, 1.0);
+  float held = 1.0 - smoothstep(-3.0, -1.0, texture2D(uScene, vUv).a);
+  float near = 1.0 - smoothstep(uHeart.z * 0.5, uHeart.z, away);
+  float burns = clamp((rich - 0.62) * 5.0, 0.0, 1.0) * clamp((top - 0.42) * 4.0, 0.0, 1.0) * warmth * max(held, near);
+  vec3 cold = clamp(luma * vec3(0.86, 0.99, 1.08), 0.0, 1.0);
+  float dark = (1.0 - luma) * (1.0 - luma);
+  cold = mix(cold, cold * cold * (3.0 - 2.0 * cold), 0.55) * 0.92 + dark * dark * (1.0 - luma) * vec3(0.006, 0.020, 0.030);
+  // The light of the heart falls on whatever is close to it, and on nothing in the distance.
+  cold *= 1.0 + vec3(0.8, 0.12, -0.38) * near * near * held * (1.0 - 0.75 * smoothstep(0.7, 1.0, luma));
+  vec3 still = min(mix(cold, c * 1.04, burns), 1.0);
+  // The front of the wave glows, and drags its light along behind it.
+  float front = uHeart.w - away;
+  float glow = front > 0.0 ? exp(-front * 6.0) : exp(front * 26.0);
+  vec3 run = mix(still, c, smoothstep(-0.02, 0.1, front)) + vec3(1.0, 0.62, 0.2) * glow * 0.5 * step(0.001, uHeart.w);
+  return mix(c, run, uCold);
+}
+
 void main() {
   vec3 color = smoothed();
   color += texture2D(uBloom, vUv).rgb * uBloomPower;
-  color += texture2D(uShafts, vUv).rgb + flare();
+  // A picture that stands still in the cold has no reflections in its lens.
+  color += texture2D(uShafts, vUv).rgb + flare() * (1.0 - uCold);
   color *= uExposure * uTint;
 
   vec2 frame = (vUv - 0.5) * vec2(mix(1.0, uAspect, 0.35), 1.0);
@@ -272,6 +306,7 @@ void main() {
   // A flash burns the picture out from its brightest parts.
   color = mix(color * (1.0 + uWhite * 6.0), vec3(1.0, 0.97, 0.93), uWhite * uWhite * uWhite);
   color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
+  if (uCold > 0.0) color = chill(color);
   color += (speck(gl_FragCoord.xy + floor(fract(uClock * 7.13) * 977.0)) - 0.5) * 0.02;
   gl_FragColor = vec4(color, 1.0);
 }
@@ -325,6 +360,7 @@ export class Post {
       ...both,
     })
     this.composite = screenMaterial(COMPOSITE, {
+      uScene: { value: this.scene.texture },
       uStreaked: { value: this.streaked.texture },
       uBloom: { value: this.mips[0].texture },
       uShafts: { value: this.shafts.texture },
@@ -335,6 +371,8 @@ export class Post {
       uHurtEdge: { value: 0 },
       uWhite: { value: 0 },
       uSaturation: { value: 1 },
+      uCold: { value: 0 },
+      uHeart: { value: this.lens.heart },
       ...both,
     })
     // Writes nothing but alpha.
@@ -381,6 +419,7 @@ export class Post {
     u.uHurtEdge.value = lens.hurt
     u.uWhite.value = lens.flash
     u.uSaturation.value = lens.saturation
+    u.uCold.value = lens.cold
     u.uClock.value = clock
     this.pass.render(renderer, this.streak, this.streaked)
     this.pass.render(renderer, this.composite, target)
