@@ -19,7 +19,7 @@ export async function loadGame(canvas: HTMLCanvasElement, progress: (share: numb
   const area = firstRoad()
   const loading = loadArt(new Race(1, area === null ? QUICK_RACE : deliveryThrough(AREAS[area])))
   // Signs, bike numbers and posters are painted with this font, so it has to be here first.
-  const fonts = Promise.all(['600', '800', 'italic 800'].map((style) => document.fonts.load(`${style} 64px ${FONT}`))).catch(() => {})
+  const fonts = Promise.all(['600', '800'].map((weight) => document.fonts.load(`${weight} 64px ${FONT}`))).catch(() => {})
   // Made while the models are on their way. Nobody has to wait for it, because it joins in whenever it is ready.
   const sound = new Sound()
   sound.prepare().catch((problem: unknown) => console.warn('No sound on this device.', problem))

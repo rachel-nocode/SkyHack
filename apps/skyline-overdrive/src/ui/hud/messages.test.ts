@@ -4,6 +4,7 @@ import { AREAS, deliveryThrough } from '../../sim/areas'
 import type { RaceEvent } from '../../sim/events'
 import { quickRace } from '../../sim/quick-race'
 import { Race } from '../../sim/race'
+import { POINTS } from '../../sim/score'
 import { hold, madeUp } from '../../sim/test-rides'
 import { headline, reward } from './messages'
 
@@ -48,6 +49,16 @@ describe('the words across the screen', () => {
     expect(headline({ type: 'waveCleared', number: GOLDEN.waves.length }, race)?.title).toBe('Road clear')
   })
 
+  it('leave the middle of the screen alone once the signs of a gate are lit', () => {
+    const race = inArea()
+    if (race.goal.kind === 'delivery') race.goal.offering = true
+    expect(headline({ type: 'waveCleared', number: GOLDEN.waves.length }, race)).toBeNull()
+  })
+
+  it('say when a crash was forgiven', () => {
+    expect(headline({ type: 'spared', side: 1 }, inArea())).toEqual({ title: 'Second chance', detail: 'That one did not count', tone: 'cool' })
+  })
+
   const wonIn = (area = GOLDEN) => {
     const race = inArea(area)
     race.player.s = area.course.length
@@ -87,6 +98,12 @@ describe('the small rewards', () => {
     const rig = race.rivals.find(({ tanks }) => tanks.length > 0)
     expect(reward({ type: 'blocked', rider: 1, side: 1 }, race)?.title).toBe('Blocked. Kick to break it')
     expect(reward({ type: 'blocked', rider: rig?.id ?? 0, side: 1 }, race)?.title).toBe('Only the tanks break')
+  })
+
+  it('say what the bike itself did to somebody', () => {
+    const rammed = { type: 'rammed', rider: 1, side: 1 } as const
+    expect(reward({ ...rammed, hard: true }, inArea())).toEqual({ title: 'Rammed', detail: `+${POINTS.heavy}` })
+    expect(reward({ ...rammed, hard: false }, inArea())?.title).toBe('Spiked')
   })
 
   it('count up what there is at a gate', () => {

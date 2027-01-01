@@ -7,6 +7,7 @@ import { Callouts, Countdown, Feed } from './callouts'
 import { Coach } from './coach'
 import { EdgeWarning } from './edges'
 import { Lead } from './lead'
+import { Offer } from './offer'
 import { OverdriveDial } from './overdrive-dial'
 import { PauseButton } from './pause-button'
 import { Plates } from './plates'
@@ -52,6 +53,7 @@ export function Hud({ game }: { game: Game }) {
         <Route game={game} />
         {story && <BossBar game={game} />}
       </div>
+      {story && <Offer game={game} />}
       <div className="hud-right">
         <Score game={game} />
         <Lead game={game} />

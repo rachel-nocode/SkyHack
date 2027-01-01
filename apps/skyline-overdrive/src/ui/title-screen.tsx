@@ -38,7 +38,7 @@ export function TitleScreen({ game, share, starting, onRide }: Props) {
   const layout = useLayout()
   const [saved] = useState(loadJourney)
   const [best] = useState(() => loadScores()[0])
-  const { device, journey } = state ?? { device: likelyDevice(), journey: saved }
+  const { device, journey, reel } = state ?? { device: likelyDevice(), journey: saved, reel: false }
   const [area, setArea] = useState(journey.area)
   /** True while the smaller end of the ticket is the one that Enter tears off. */
   const [second, setSecond] = useState(false)
@@ -66,7 +66,7 @@ export function TitleScreen({ game, share, starting, onRide }: Props) {
     }
   })
   return (
-    <main className="screen title" onPointerMove={lean}>
+    <main className={reel ? 'screen title reel' : 'screen title'} onPointerMove={lean}>
       <Ticket layout={layout} say={say} main={main} side={side} second={second} onLight={setSecond} printed={share} starting={starting}>
         {far && <Stops journey={journey} at={area} onPick={pick} />}
       </Ticket>

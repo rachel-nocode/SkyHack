@@ -61,7 +61,7 @@ const CLIPS: Record<AreaId | 'race', readonly Clip[]> = {
 const SKILL = 0.88
 const STEP = 1 / 60
 
-/** A reel of the game playing itself, shown behind the start screen. */
+/** A reel of the game playing itself, for the start screen when nobody is there, and behind the results. */
 export class Attract implements Film {
   private race!: Race
   private pilot!: Autopilot
@@ -86,6 +86,11 @@ export class Attract implements Film {
 
   get over(): boolean {
     return this.shots.time > this.clips[this.at].seconds
+  }
+
+  /** True once every clip on this road has been shown. */
+  get through(): boolean {
+    return this.over && this.at === this.clips.length - 1
   }
 
   drive(dt: number): RaceInput {

@@ -163,6 +163,15 @@ export class Sparks {
     })
   }
 
+  /** What drips from a burning fuse at the back of the bike. */
+  sizzle({ s, x, h, v }: Rider, dt: number): void {
+    if (Math.random() > 85 * dt * this.amount) return
+    this.particles.spawn({
+      kind: 'spark', s: s - 1.08, x: x + jitter() * 0.1, h: h + 0.8 + jitter() * 0.05, vs: v * between(0.72, 0.95), vx: jitter() * 2.6, vh: between(-0.5, 2.6),
+      life: between(0.18, 0.5), size: between(0.011, 0.024), gravity: 13, drag: 0.8, bounce: 0.4, color: HOT, power: between(5, 13), streak: 0.024,
+    })
+  }
+
   /** `size` is 1 for a mine, and more when something bigger goes up. */
   explode(spot: RoadSpot, v: number, size = 1): void {
     const middle = { ...spot, h: spot.h + 0.8 }

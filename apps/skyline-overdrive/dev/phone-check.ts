@@ -9,6 +9,7 @@ import { Show } from '../src/render/show'
 import { Stage } from '../src/render/stage'
 import { AREAS, deliveryThrough } from '../src/sim/areas'
 import type { RaceEventType } from '../src/sim/events'
+import type { PowerId } from '../src/sim/powers'
 import { quickRace } from '../src/sim/quick-race'
 import { Race, type Ride } from '../src/sim/race'
 import { Playback, STEP } from './playback'
@@ -35,11 +36,14 @@ interface Trip {
 const RACE = quickRace(champion())
 /** Every area but the first is reached at full speed, out of the cloud behind the last gate. */
 const ARRIVING = { ...new Race(1).kit, v: 60 }
+/** What the rider has picked up by then. Shared out so that each power is seen on one of the rides. */
+const PICKED: readonly PowerId[][] = [[], ['wire', 'ram', 'dynamo'], ['boots', 'spikes', 'guard'], ['arm', 'fuse', 'magnet'], ['wire', 'ram', 'guard', 'magnet']]
 const TRIPS: readonly Trip[] = [
   { name: 'Quick race, expert', seed: 44, skill: 0.95, ride: RACE },
   { name: 'Quick race, beginner', seed: 7, skill: 0.35, ride: RACE },
   ...AREAS.map((area, i) => ({
-    name: area.name, seed: 7, skill: 0.85, ride: deliveryThrough(area, 0, i > 0 ? ARRIVING : undefined), afterwards: area.arrival && 14,
+    name: area.name, seed: 7, skill: 0.85, afterwards: area.arrival && 14,
+    ride: deliveryThrough(area, { kit: i > 0 ? ARRIVING : undefined, powers: PICKED[i] }),
   })),
 ]
 const LAST_SCENE = TRIPS.length
@@ -48,7 +52,7 @@ const SCENERY = 1100
 /** Metres between pictures. */
 const EVERY = 50
 /** These get a few pictures of their own, this many seconds apart. */
-const MOMENTS: ReadonlySet<RaceEventType> = new Set(['knockout', 'wreck', 'blast', 'leap', 'land', 'finish'])
+const MOMENTS: ReadonlySet<RaceEventType> = new Set(['knockout', 'wreck', 'blast', 'leap', 'land', 'finish', 'power', 'arc', 'rammed', 'spared'])
 const CLOSE_UPS = 4
 const BETWEEN_CLOSE_UPS = 0.25
 /** A screen that shows 60 pictures a second needs each one within this many milliseconds. */

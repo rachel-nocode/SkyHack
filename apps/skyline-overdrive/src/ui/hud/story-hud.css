@@ -1,6 +1,12 @@
 /* What a ride through the story adds to the screen. */
 .hud-story {
+  /* How big the number next to the heart is */
+  --percent: clamp(34px, 7.6vmin, 78px);
   animation: none;
+}
+
+.hud-story.hud-touch {
+  --percent: clamp(25px, 7vmin, 52px);
 }
 
 /* The heart in the box, as full as its battery */
@@ -8,7 +14,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  font: 900 clamp(34px, 7.6vmin, 78px) / 0.8 var(--heavy);
+  font: 900 var(--percent) / 0.8 var(--heavy);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.05em;
   transform-origin: 0 50%;
@@ -150,6 +156,174 @@
   background: var(--red);
 }
 
+/* What is in the next gate, on tags that hang from the road on the map */
+.offer {
+  --tag: clamp(118px, min(22vmin, 12.6vw), 236px);
+  /* How long the cord is, from the map to the tag, and how far down the hole for it is */
+  --cord: clamp(16px, 3.4vmin, 36px);
+  --hole: clamp(7px, 1.5vmin, 16px);
+  position: absolute;
+  top: calc(var(--top) + 10px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(11px, 2.5vmin, 28px);
+  translate: -50%;
+}
+
+.offer ul {
+  display: flex;
+  gap: clamp(6px, 1.4vmin, 16px);
+}
+
+.power-tag {
+  position: relative;
+  width: var(--tag);
+  padding-top: var(--cord);
+  transform-origin: 50% 0;
+  transition: scale 0.18s ease-out;
+  animation: tag-in 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.power-tag:nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.power-tag:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+@keyframes tag-in {
+  from {
+    opacity: 0;
+    rotate: 24deg;
+    translate: 0 -30px;
+  }
+}
+
+.power-tag::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 3px;
+  height: calc(var(--cord) + var(--hole));
+  margin-left: -1.5px;
+  background: var(--paper);
+}
+
+.power-tag div {
+  --corner: clamp(9px, 1.9vmin, 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35em;
+  height: 100%;
+  padding: calc(var(--hole) * 1.9) 0.55em 0.7em;
+  background: var(--paper) url('../paper/paper.webp') 50% 50% / 300px;
+  background-blend-mode: multiply;
+  font-size: max(12px, var(--tag) * 0.108);
+  letter-spacing: -0.045em;
+  line-height: 0.92;
+  text-align: center;
+  text-shadow: none;
+  text-transform: uppercase;
+  transition: background-color 0.12s;
+  mask:
+    radial-gradient(circle at 50% var(--hole), #0000 calc(var(--hole) * 0.36), #000 calc(var(--hole) * 0.36 + 0.6px)),
+    linear-gradient(135deg, #0000 var(--corner), #000 calc(var(--corner) + 0.6px)) 0 0 / 51% 100% no-repeat,
+    linear-gradient(225deg, #0000 var(--corner), #000 calc(var(--corner) + 0.6px)) 100% 0 / 51% 100% no-repeat;
+  mask-composite: intersect, add;
+}
+
+.power-tag strong {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.power-tag .icon {
+  width: 2.3em;
+  height: 2.3em;
+  stroke-width: 2.1;
+}
+
+.power-tag.mine {
+  z-index: 1;
+  scale: 1.13;
+}
+
+.power-tag.mine div {
+  background-color: var(--tone);
+}
+
+.offer .strip {
+  font-size: clamp(16px, 2.6vmin, 27px);
+  white-space: nowrap;
+  animation: tip-in 0.2s ease-out both;
+}
+
+/* Nothing else is said up there while there is something to pick. */
+.hud:has(.offer:not(.picked) .power-tag) .callout:not(.caption) {
+  visibility: hidden;
+}
+
+/* The one that was picked says what it does, to the left of the big words. It gets a stamp, and then it makes room. */
+.offer.picked {
+  --cord: max(56px, 12vmin);
+  top: 0;
+  left: calc(50% - var(--apart) + var(--aside));
+  animation: callout-out 0.25s ease-in 2.1s forwards;
+}
+
+/* Where the two would be in front of the heart, they both move over. */
+.hud:has(.offer.picked) {
+  --apart: max(268px, 53vmin);
+  --aside: max(0px, var(--left) + 4.2 * var(--percent) + var(--apart) - 50vw);
+}
+
+.hud:has(.offer.picked) .callouts {
+  translate: var(--aside);
+}
+
+.picked .power-tag {
+  width: calc(var(--tag) * 1.25);
+  scale: 1;
+}
+
+.power-tag small {
+  margin-top: 0.3em;
+  font: 1em/1.1 var(--typed);
+  letter-spacing: -0.02em;
+  text-transform: none;
+  text-wrap: balance;
+}
+
+.power-tag .rubber {
+  position: absolute;
+  top: calc(var(--cord) + 0.3em);
+  right: -2.2em;
+  background: var(--paper);
+  font-size: clamp(14px, 2.7vmin, 29px);
+  text-shadow: none;
+  rotate: 9deg;
+  animation: callout-in 0.2s cubic-bezier(0.3, 1.5, 0.5, 1) 0.35s both;
+}
+
+/* The ones that are theirs already */
+.powers {
+  display: flex;
+  gap: 0.18em;
+  margin-left: 0.2em;
+}
+
+.powers .icon {
+  display: block;
+  color: var(--tone);
+  stroke-width: 2.1;
+}
+
 /* Voices on the radio */
 .radio {
   max-width: min(72vw, 25em);
@@ -167,17 +341,40 @@
   }
 }
 
-.hud-touch .charge {
-  font-size: clamp(25px, 7vmin, 52px);
-}
-
 /* The words fit between the thumbs. */
 .hud-touch .radio {
   max-width: 44vw;
 }
 
+/* Tips make room for the tags, and go where the voices are. */
+@media (max-aspect-ratio: 23 / 20), (max-height: 520px) {
+  .hud:has(.power-tag) .coach {
+    position: static;
+  }
+}
+
 /* On a phone on its side, the boss's name goes beside the bar instead of above it. */
 @media (max-height: 520px) and (min-aspect-ratio: 23 / 20) {
+  .offer {
+    --tag: max(90px, 13vw);
+    --cord: 9px;
+  }
+
+  /* Between the heart and the small rewards */
+  .offer.picked {
+    --cord: 44px;
+  }
+
+  .power-tag .icon {
+    width: 2em;
+    height: 2em;
+  }
+
+  .offer .strip {
+    padding-block: 0.34em 0.24em;
+    font-size: 15px;
+  }
+
   .boss-bar {
     display: flex;
     align-items: center;
@@ -192,6 +389,33 @@
 }
 
 @media (max-aspect-ratio: 23 / 20) {
+  /* There is no room around the map, so the tags lie next to each other below the corners. */
+  .offer,
+  .offer.picked {
+    --tag: clamp(94px, 29vw, 200px);
+    --cord: 0px;
+    top: calc(var(--corners) + 6px);
+    left: 50%;
+  }
+
+  .power-tag::before {
+    display: none;
+  }
+
+  .hud:has(.offer:not(.picked) .power-tag) .callout {
+    visibility: hidden;
+  }
+
+  .hud:has(.offer.picked) .callouts {
+    top: calc(var(--top) + 68px);
+    translate: none;
+  }
+
+  /* That is where the small rewards are. They have been read by then. */
+  .hud:has(.offer.picked):has(.callout) .feed {
+    opacity: 0;
+  }
+
   /* Leaves room for the pause button on the smallest phones, even with everyone still on the road. */
   .wave {
     gap: 2px;

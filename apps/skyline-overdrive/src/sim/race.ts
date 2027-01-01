@@ -8,6 +8,7 @@ import { clamp, clamp01, sideOf } from './math'
 import { KICK, WEAPONS, type Move, type WeaponId } from './moves'
 import type { Outing } from './outing'
 import { Overdrive, OVERDRIVE_BLAST, OVERDRIVE_POINTS, supercharged } from './overdrive'
+import { Powers, RAM_TOLL, type PowerId } from './powers'
 import { QUICK_RACE, type QuickRace } from './quick-race'
 import {
   createRider, DOWN_SECONDS, extraLength, extraWidth, inReach, isRamming, isWindingUp, moveRider, overlapOf, separate, startAttack,
@@ -40,6 +41,8 @@ export interface Pickup {
   kind: PickupKind
   s: number
   x: number
+  /** Only for something that flies to the player. */
+  h: number
   taken: boolean
 }
 
@@ -66,6 +69,8 @@ export interface Ride {
   kit?: Kit
   /** True to hold the whole world still until somebody says go. */
   waits?: boolean
+  /** What the player picked at the gates on the way here. */
+  powers?: readonly PowerId[]
 }
 
 /** What gets counted on any ride. */
@@ -153,6 +158,7 @@ export interface Takedown {
 }
 
 export class Race {
+  readonly seed: number
   readonly track: Track
   readonly goal: AnyGoal
   /** True when the player comes straight from the road before, with everything they had there. */
@@ -168,6 +174,7 @@ export class Race {
   readonly score = new ScoreKeeper()
   readonly slow = new SlowMotion()
   readonly overdrive = new Overdrive()
+  readonly powers: Powers
 
   phase: Phase = 'grid'
   /** Seconds since the player got the controls. */
@@ -194,11 +201,13 @@ export class Race {
   private facing: Side = 1
   private wasEmpty = false
 
-  constructor(seed: number, { course, goal, kit, waits = false }: Ride = QUICK_RACE) {
+  constructor(seed: number, { course, goal, kit, waits = false, powers }: Ride = QUICK_RACE) {
+    this.seed = seed
     this.rng = new Rng(seed)
+    this.powers = new Powers(powers)
     this.track = trackFor(course)
     this.traffic = new Traffic(this.track, new Rng(seed ^ 0x9e3779b9))
-    this.pickups = course.pickups.map(([kind, s, x], id) => ({ id, kind, s, x, taken: false }))
+    this.pickups = course.pickups.map(([kind, s, x], id) => ({ id, kind, s, x, h: 0, taken: false }))
     this.flyingStart = kit !== undefined
     this.waits = waits
     this.goal = goal()
@@ -325,6 +334,7 @@ export class Race {
     this.traffic.step(this.player.s, dt)
     this.stepPlayer(dt)
     for (const rival of this.rivals) this.stepRival(rival, dt)
+    this.powers.step(this, dt)
     this.keepApart()
     this.checkVehicles()
     this.hazards.step(this, dt)
@@ -385,16 +395,17 @@ export class Race {
   }
 
   /** Points for doing something with style. They fill up the next overdrive too. */
-  private style(points: number): number {
+  style(points: number): number {
     const earned = this.score.style(points)
-    if (this.overdrive.reward(earned)) this.emit({ type: 'overdriveReady' })
+    if (this.overdrive.reward(earned, this.powers.spark)) this.emit({ type: 'overdriveReady' })
     return earned
   }
 
-  /** In overdrive, traffic is no longer in the way. */
+  /** In overdrive, traffic is no longer in the way. Nor is it for whoever has a ram and the nitro for it. */
   private smash(vehicle: Vehicle): boolean {
-    const { player } = this
-    if (!this.overdrive.on || !insideOf(vehicle, player, SMASH_REACH)) return false
+    const { player, overdrive: { on } } = this
+    if (!(on || this.powers.smashes(this)) || !insideOf(vehicle, player, SMASH_REACH)) return false
+    if (!on) this.nitro = Math.max(0, this.nitro - RAM_TOLL)
     const side = sideOf(vehicle.x - player.x)
     this.traffic.fling(vehicle, side, player.v * 0.85)
     this.style(POINTS.smash)
@@ -537,11 +548,13 @@ export class Race {
     const dx = target ? target.x - player.x : 0
     const side = target && Math.abs(dx) > 0.35 ? sideOf(dx) : this.facing
     const { moves } = WEAPONS[player.weapon]
-    const charged = (move: Move) => (this.overdrive.on ? supercharged(move) : move)
-    if (buffered.kind === 'kick') {
-      startAttack(player, 'kick', side, charged(KICK))
-    } else {
-      startAttack(player, 'strike', side, charged(moves[player.combo % moves.length]))
+    const swing = (kind: AttackKind, move: Move) => {
+      const made = this.powers.forge(move, kind)
+      startAttack(player, kind, side, this.overdrive.on ? supercharged(made) : made)
+    }
+    if (buffered.kind === 'kick') swing('kick', KICK)
+    else {
+      swing('strike', moves[player.combo % moves.length])
       player.combo += 1
       this.sinceStrike = 0
     }
@@ -588,8 +601,10 @@ export class Race {
     player.safe = 0.8
   }
 
-  private wreckPlayer(cause: KnockoutCause, side: Side): void {
+  /** Off the bike. Says no if it was a crash that does not count. */
+  private wreckPlayer(cause: KnockoutCause, side: Side): boolean {
     const { player } = this
+    if (this.powers.spare(this, side)) return false
     player.state = 'down'
     player.stateTime = 0
     player.health = 0
@@ -600,6 +615,7 @@ export class Race {
     this.score.reset()
     this.slow.start(0.3, 0.45, 0.4)
     this.emit({ type: 'wreck', cause, side })
+    return true
   }
 
   private stepWreck(dt: number): void {
@@ -700,7 +716,7 @@ export class Race {
     this.hurtRival(rival, missedRam ? missed : bounced, 'barrier', sideOf(rival.x))
   }
 
-  private daze(rival: Rival, seconds: number): void {
+  daze(rival: Rival, seconds: number): void {
     rival.attack = null
     rival.state = 'stagger'
     rival.stateTime = 0
@@ -774,9 +790,8 @@ export class Race {
   private hitVehicle(rival: Rival, attack: Attack, side: Side): void {
     const { player } = this
     const { move, kind } = attack
-    if (kind === 'kick') player.vx = -side * KICK_OFF
-    const along = player.s - rival.s
-    const tank = rival.tanks.find((each) => each.health > 0 && each.side === -side && Math.abs(each.s - along) < TANK_REACH)
+    if (kind === 'kick' && !this.powers.has('boots')) player.vx = -side * KICK_OFF
+    const tank = this.tankBeside(rival)
     if (rival.tanks.length > 0 && !tank) {
       this.bounceOff(rival, side)
       return
@@ -785,6 +800,12 @@ export class Race {
     this.landHit(rival, attack, side, damage, move.heavy, false)
     if (tank) this.hurtTank(rival, tank, damage, 'strike', side)
     else this.hurtRival(rival, damage, 'strike', side)
+  }
+
+  /** The tank of a rig that the player is level with, if that one is still whole. */
+  tankBeside({ tanks, s, x }: Rival): Tank | undefined {
+    const { player } = this
+    return tanks.find((tank) => tank.health > 0 && tank.side === sideOf(player.x - x) && Math.abs(tank.s - (player.s - s)) < TANK_REACH)
   }
 
   private bounceOff(rival: Rival, side: Side): void {
@@ -799,6 +820,7 @@ export class Race {
     this.slow.start(0.06, strong ? 0.085 : 0.05, 0.08)
     this.emit({ type: 'hit', attacker: PLAYER_ID, victim: rival.id, kind, side, damage, heavy: strong, counter })
     this.wearWeapon(kind)
+    this.powers.passOn(this, rival, damage, side)
   }
 
   private wearWeapon(kind: AttackKind): void {
@@ -961,7 +983,8 @@ export class Race {
     }
     const headOn = overlap.s < overlap.x && rider.s < vehicle.s
     if (isPlayer && headOn && rider.safe <= 0 && this.phase === 'racing') {
-      this.wreckPlayer('traffic', side)
+      // Somebody has to go, and if it is not the player, it is the car.
+      if (!this.wreckPlayer('traffic', side)) this.traffic.fling(vehicle, side === 1 ? -1 : 1, rider.v * 0.85)
       return
     }
     rider.x += side * overlap.x
@@ -973,7 +996,7 @@ export class Race {
     const { player } = this
     if (player.state === 'down') return
     for (const pickup of this.pickups) {
-      const near = Math.abs(pickup.s - player.s) < 1.8 && Math.abs(pickup.x - player.x) < 1.5 && player.h < 2.2
+      const near = Math.abs(pickup.s - player.s) < 1.8 && Math.abs(pickup.x - player.x) < 1.5 && player.h - pickup.h < 2.2
       if (pickup.taken || !near) continue
       pickup.taken = true
       this.usePickup(pickup.kind)

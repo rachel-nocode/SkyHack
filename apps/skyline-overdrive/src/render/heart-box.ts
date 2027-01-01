@@ -82,6 +82,8 @@ export class HeartBox {
   private readonly clock = { value: 0 }
   private readonly heart = new THREE.Mesh(heartCard(HEART), heartMaterial(HEART, this.clock))
   private readonly tone = new THREE.Color()
+  /** From 1 to 0, right after something went into it. */
+  private fed = 0
 
   constructor() {
     const box = new THREE.Mesh(buildBox(), this.paint)
@@ -98,11 +100,17 @@ export class HeartBox {
     if (spot.h < 1.5) glow.light('soft', spot.s - 0.9, spot.x, 2.8, 3.8, this.tone, (0.05 + darkness(0.8) * 0.3) * power)
   }
 
+  /** Something goes into the battery. The heart jumps. */
+  feed(): void {
+    this.fed = 1
+  }
+
   /** Only the heart itself. Returns how bright it is. */
   beat({ charge, pulse }: Beating, dt: number): number {
     this.clock.value += dt
+    this.fed = Math.max(0, this.fed - dt * 3.5)
     const alive = charge > 0
-    const beat = alive ? throb(pulse) : 0
+    const beat = alive ? Math.max(throb(pulse), this.fed * 1.6) : 0
     const power = alive ? lerp(0.55, 1.35, beat) : 0.03
     const { tone, paint: { paint }, heart: { material: { uniforms } } } = this
     tone.lerpColors(FLAT, FULL, smoothstep(...FADES, charge))

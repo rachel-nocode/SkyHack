@@ -1,6 +1,6 @@
 import { brokenBridge, kicker } from '../courses'
 import { AT_THE_GATE, type Area } from '../delivery'
-import { BRUISER, CRUSHER, FLARE, FUSE } from '../foes'
+import { BOMBER, BRUISER, CRUSHER, FLARE } from '../foes'
 import { TRACK_START } from '../track'
 
 const bridge = brokenBridge(2180)
@@ -38,7 +38,7 @@ export const THUNDERHEAD: Area = {
   waves: [
     {
       ...AT_THE_GATE, note: 'They drop mines. Ride round them', attackers: 1, crowd: 6,
-      foes: [{ foe: FUSE, from: 'ahead' }, { foe: BRUISER, from: 'behind', after: 2 }],
+      foes: [{ foe: BOMBER, from: 'ahead' }, { foe: BRUISER, from: 'behind', after: 2 }],
     },
     {
       from: 440, at: 960, title: 'Crusher', note: 'When its lights flash, brake or boost', attackers: 1, crowd: 3,
@@ -46,7 +46,7 @@ export const THUNDERHEAD: Area = {
     },
     {
       from: 1180, at: 1620, title: 'Before the bridge', note: 'Get them to hit each other', attackers: 1, crowd: 5,
-      foes: [{ foe: FUSE, from: 'ahead' }, { foe: BRUISER, from: 'behind', x: -5.4 }, { foe: BRUISER, from: 'behind', x: 5.4, after: 2.5 }],
+      foes: [{ foe: BOMBER, from: 'ahead' }, { foe: BRUISER, from: 'behind', x: -5.4 }, { foe: BRUISER, from: 'behind', x: 5.4, after: 2.5 }],
     },
     {
       from: 2300, at: 2420, title: 'Flare', note: 'She rides fast and leaves a mess', attackers: 2, crowd: 4,

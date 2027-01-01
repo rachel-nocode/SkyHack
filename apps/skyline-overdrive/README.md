@@ -4,11 +4,11 @@
 
 Motorcycle combat on a highway above the clouds. You carry a heart in a glowing box, and it has to reach the hospital before the battery runs out. The gang wants it back.
 
-![A truck with longhorns and a plough chases the rider over a bridge at sunrise](public/preview.jpg)
+![A rider from behind, with a glowing heart in the box on the bike. A paper ticket hangs from it](public/preview.jpg)
 
 There are two ways to play:
 
-- **Ride** is the story, in five areas. Each has its own place, its own enemies and a gate that slams shut behind you. Then a cloud rolls over, and you are on the next road. The whole way takes about seven minutes, and one tap.
+- **Ride** is the story, in five areas. Each has its own place and its own enemies, and ends at a gate with a new power for you. Then a cloud rolls over, and you are on the next road. The whole way takes about seven minutes, and one tap.
 - **Quick race** is eight riders and one road, over in about 80 seconds. The best rider of the day rides along, made of light. Afterwards you get a code to scan, and a friend can race you on their own phone.
 
 Made for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 3: Event Mini Game. It runs in a web browser, on computers and phones, with nothing to install.
@@ -44,6 +44,7 @@ Then open the address it prints. You need [Node](https://nodejs.org) 22.12 or ne
 - **Let cars hurt themselves.** When a car's lights flash, brake or boost. It swings past you, into the barrier or into one of its own.
 - **Send barrels back.** Swing at them as they roll towards you. One swing is enough for two.
 - **Grab better weapons.** Ride through the sledges and chains on the road.
+- **Pick a power at every gate.** Three signs light up over the road. Ride under the one you want: left hits harder, the middle rides harder, and the right keeps the heart alive.
 
 If the battery runs out, only that area starts again, and a little kinder each time.
 
@@ -80,7 +81,7 @@ React draws the menus. Three.js draws the world. Everything else is written for 
 | `src/audio` | The sound: engines, impacts and music, all made from scratch in the browser |
 | `src/play` | One arcade machine: controls, sessions, the story, scores, rides that fit into a link, the crowd screen's connection |
 | `src/ui` | Menus, the race display, touch controls, the poster |
-| `art` | Python scripts that sculpt every bike, vehicle and person with Blender, work out the light in the hospital, and paint the skies and the mist |
+| `art` | Python scripts that sculpt every bike, vehicle and person with Blender, work out the light in the hospital, paint the skies and the mist, and make the paper of the menus |
 | `dev` | Pages for looking at any spot on the road, hearing any sound, and checking for glitches on phones. Never part of the built game |
 
 Every bike, truck, rider, building, sound and song is original. No stock models, pictures or samples.
@@ -125,10 +126,11 @@ python halls.py hospital bake 96                         # work out its light, i
 python sky.py golden --draft     # paint a quick small sky
 python sky.py golden             # paint it at full size, in a few minutes
 python mist.py                   # paint a tuft of the cloud between two areas
+python paper.py                  # make the paper of the menus, and the wear in its ink
 ```
 
 The sky painter follows sunlight through every cloud, one dot at a time. In the hospital, Blender follows it from the window over the floor to the ceiling. That is far too slow for a phone, so the game loads the finished pictures and lights them with its own colours.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The typeface is [Barlow Condensed](https://github.com/jpt/barlow), under the SIL Open Font License.
+MIT. See [LICENSE](LICENSE). The typefaces have their own licences. Signs, bikes and suits are lettered in [Barlow Condensed](https://github.com/jpt/barlow), under the SIL Open Font License. The two on paper, Archivo and Special Elite, are [listed here](src/ui/fonts/README.md).

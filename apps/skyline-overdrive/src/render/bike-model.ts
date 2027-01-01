@@ -55,7 +55,7 @@ export function createSmear(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMate
       varying vec2 vSpot;
       void main() {
         vSpot = position.zy;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.0));
       }
     `,
   })

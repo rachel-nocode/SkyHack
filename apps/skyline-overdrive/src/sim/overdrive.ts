@@ -70,9 +70,9 @@ export class Overdrive {
     return 1 / this.world
   }
 
-  /** Points for style count towards the next one. True when that fills it up. */
-  reward(points: number): boolean {
-    return this.fill(worth(points))
+  /** Points for style count towards the next one, and for some riders more than once. True when that fills it up. */
+  reward(points: number, times = 1): boolean {
+    return this.fill(worth(points) * times)
   }
 
   /** So does the noise a crowd makes, from 0 to 1. True when that fills it up. */

@@ -30,7 +30,7 @@ void main() {
   vHeight = cloudHeight(p.xz) * smoothstep(3200.0, 900.0, reach);
   p.y += vHeight;
   vWorld = p;
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * (viewMatrix * vec4(p, 1.0));
 }
 `
 

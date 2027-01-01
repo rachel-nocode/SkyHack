@@ -11,7 +11,7 @@ const deliveryOf = (race: Race) => race.goal as Delivery
 
 /** The first moment in an area, with nobody else on the road but the gang. */
 function enter(area: Area = GOLDEN, losses = 0) {
-  const race = new Race(7, deliveryThrough(area, losses))
+  const race = new Race(7, deliveryThrough(area, { losses }))
   emptyRoad(race)
   return { race, goal: deliveryOf(race), events: hold(race, {}, FRAME / 2) }
 }
@@ -287,7 +287,7 @@ describe('the road behind a gate', () => {
     Object.assign(before.overdrive, { meter: 0.6, rest: true })
     const arrive = (nitro: number) => {
       before.nitro = nitro
-      return new Race(8, deliveryThrough(AREAS[1], 0, before.kit))
+      return new Race(8, deliveryThrough(AREAS[1], { kit: before.kit }))
     }
     const usual = new Race(8, deliveryThrough(AREAS[1])).nitro
     const [full, empty] = [arrive(1), arrive(0)]
@@ -320,7 +320,7 @@ describe('the hospital', () => {
 describe('whole areas', () => {
   const seeds = Array.from({ length: 8 }, (_, i) => i * 17 + 5)
   const wins = (area: Area, skill: number, losses = 0) =>
-    seeds.filter((seed) => deliveryOf(rideOut(seed, skill, deliveryThrough(area, losses)).race).won).length
+    seeds.filter((seed) => deliveryOf(rideOut(seed, skill, deliveryThrough(area, { losses })).race).won).length
 
   it.each(AREAS)('$name can be won by somebody who knows the game', (area) => {
     expect(wins(area, 1)).toBeGreaterThanOrEqual(seeds.length - 1)

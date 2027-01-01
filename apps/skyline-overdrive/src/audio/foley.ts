@@ -70,6 +70,20 @@ export function hum(kit: Kit, at: number, length: number, gain: number): void {
   kit.noise({ at, color: 'crackle', attack: length * 0.6, decay: length * 0.55, gain: gain * 1.6, filter: { type: 'highpass', from: 2200 } })
 }
 
+/** Current jumping through the air: one hard snap, then a ragged tail of small ones over a rough buzz. */
+export function arc(kit: Kit, at: number, length: number, gain: number): void {
+  const { rng } = kit
+  crack(kit, at, 2300, gain * 1.2, 0.012)
+  whump(kit, at, 350, 0.08, gain)
+  const snaps = Math.ceil(length * 80)
+  for (let i = 0; i < snaps; i += 1) {
+    const t = i / snaps
+    crack(kit, at + length * t + rng.range(0, 0.012), rng.range(700, 3600), gain * (1 - t) * rng.range(0.2, 0.9), rng.range(0.003, 0.01))
+  }
+  const coil = kit.through(kit.drive(5), kit.filter('lowpass', 2200))
+  for (const detune of [-14, 11]) coil.tone({ type: 'sawtooth', at, from: NOTE.b2, detune, decay: length, gain: gain * 0.3, filter: { type: 'bandpass', from: 900, to: 320, q: 0.7 } })
+}
+
 /** Rubber losing its grip. It howls at several pitches at once, and drifts between them. */
 export function skid(kit: Kit, at: number, length: number, gain: number): void {
   for (const [from, to, level] of [[720, 610, 0.8], [980, 1120, 1], [1340, 1190, 0.7], [1830, 1980, 0.4]]) {

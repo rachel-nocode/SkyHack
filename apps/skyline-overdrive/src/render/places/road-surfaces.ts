@@ -304,7 +304,7 @@ function stripMaterial(): THREE.ShaderMaterial {
       void main() {
         vRoad = uv;
         vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+        gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
       }
     `,
     fragmentShader: /* glsl */ `
@@ -331,7 +331,7 @@ function arrowMaterial(hue: string): THREE.ShaderMaterial {
       void main() {
         vUv = uv;
         vWorld = position;
-        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * (viewMatrix * vec4(position, 1.0));
       }
     `,
     fragmentShader: /* glsl */ `

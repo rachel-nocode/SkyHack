@@ -6,7 +6,7 @@ import { PLAYER_ID, type Race } from '../../sim/race'
 import { Keys, type Action } from '../controls-guide'
 import { useFrame, useGameState, useRaceEvent } from '../hooks'
 
-type TipId = 'overdrive' | 'save' | 'steer' | 'strike' | 'counter' | 'dodge' | 'bat' | 'nitro' | 'kick'
+type TipId = 'pick' | 'overdrive' | 'save' | 'steer' | 'strike' | 'counter' | 'dodge' | 'bat' | 'nitro' | 'kick'
 
 interface Tip {
   id: TipId
@@ -28,6 +28,7 @@ const threat = ({ race }: Game, heavy: boolean) => race.rivals.some(({ attack, b
 
 /** Taught one at a time, at the moment each one is useful. Doing it once makes it go away for good. */
 const TIPS: readonly Tip[] = [
+  { id: 'pick', action: 'steer', text: 'Steer to pick one', ready: ({ race: { goal } }) => goal.kind === 'delivery' && goal.offering },
   { id: 'overdrive', action: 'overdrive', text: 'Overdrive', thumbs: 'Tap the flame', ready: ({ race }) => race.overdrive.ready },
   {
     id: 'save', action: 'overdrive', text: 'Save the rest', thumbs: 'Tap again to save the rest',
@@ -46,6 +47,7 @@ const LONGEST = 4.5
 const learned = new Set<TipId>()
 
 function lessonFrom(event: RaceEvent, race: Race): TipId | null {
+  if (event.type === 'power') return 'pick'
   if (event.type === 'boost') return 'nitro'
   if (event.type === 'batted') return 'bat'
   if (event.type === 'overdrive') {

@@ -5,7 +5,7 @@ import type { Photo } from '../render/photo'
 import type { Quality } from '../render/quality'
 import { Show } from '../render/show'
 import { Stage } from '../render/stage'
-import { AREAS, deliveryThrough } from '../sim/areas'
+import { AREAS } from '../sim/areas'
 import type { DeliveryStats } from '../sim/delivery'
 import type { RaceEvent } from '../sim/events'
 import { clamp01 } from '../sim/math'
@@ -18,7 +18,7 @@ import { DARE, firstRoad } from './dare'
 import { Epilogue } from './epilogue'
 import type { Film } from './film'
 import { FramePacer } from './frame-pacer'
-import { afterLoss, afterWin, isLast, loadJourney, lossesIn, pointsBefore, saveJourney, type Journey } from './journey'
+import { afterLoss, afterWin, isLast, loadJourney, pointsBefore, rideTo, saveJourney, type Journey } from './journey'
 import { newRace } from './new-race'
 import { Radio } from './radio'
 import { addScore, champion, loadPreferences, savePreferences } from './scores'
@@ -45,6 +45,8 @@ export interface GameState {
   area: number | null
   /** True when a road could not be laid, because part of it never arrived. */
   stuck: boolean
+  /** True while the start screen shows what a ride is like, because nobody is there. */
+  reel: boolean
   report: DeliveryStats | null
 }
 
@@ -56,8 +58,10 @@ const RESULTS_AFTER = { race: 3.6, delivery: 2.8, outing: Infinity } as const
 const STAYS = { cover: 1.7, passage: 1.3 } as const
 /** How long the mist takes to close. After that nobody can see one road being swapped for another. */
 const MIST_CLOSES = 0.5
-/** How long the winner has the screen before the reel takes over behind the results. */
-const REEL_AFTER = 13
+/** How long the winner has the screen before the reel takes over behind the results, and how long the start screen waits for a touch before it plays there. */
+const REEL_AFTER = { results: 13, title: 14 } as const
+/** A tap has this long to land on something before the start screen changes under it. */
+const TAP_LANDS = 0.4
 /** Seconds without a touch before a screen gives way to the next person, and once there is a poster to share. */
 const PATIENCE: Partial<Record<Screen, number>> = { results: 45, report: 120, ending: 150 }
 const SHARING_LIMIT = 150
@@ -70,7 +74,7 @@ const MENU_ROOM = { right: 0.17, up: 0.075 }
 const VOLUME: Partial<Record<Screen, number>> = { race: 1, passage: 0.4, results: 0.3, report: 0.3 }
 
 /** Nothing left over from the ride before. */
-const FRESH = { paused: false, report: null, stats: null, photo: null } satisfies Partial<GameState>
+const FRESH = { paused: false, report: null, stats: null, photo: null, reel: false } satisfies Partial<GameState>
 
 /** Lets the browser draw what is on the page between heavy jobs. */
 export const breathe = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)))
@@ -98,7 +102,7 @@ export class Game {
   state: GameState
 
   private readonly reel = new Attract()
-  private readonly title = new Title((area) => lossesIn(this.state.journey, area))
+  private readonly title = new Title((area) => rideTo(this.state.journey, area))
   /** What plays behind the menus, whenever nobody is riding. */
   private film: Film = this.reel
   private live = false
@@ -123,7 +127,7 @@ export class Game {
     const { muted } = loadPreferences()
     this.state = {
       screen: 'title', paused: false, muted, device: this.controls.device, ready: false, stats: null, photo: null,
-      journey: loadJourney(), area: firstRoad(), report: null, stuck: false,
+      journey: loadJourney(), area: firstRoad(), report: null, stuck: false, reel: false,
     }
     sound.setMuted(muted)
     this.stage = new Stage(canvas, quality, art)
@@ -158,7 +162,7 @@ export class Game {
       this.setOff(area)
       return
     }
-    const race = newRace(area === null ? quickRace(DARE ?? champion()) : deliveryThrough(AREAS[area], lossesIn(this.state.journey, area)))
+    const race = newRace(area === null ? quickRace(DARE ?? champion()) : rideTo(this.state.journey, area))
     if (!this.stage.world.holds(race.track)) this.cover(area)
     if ((await this.lay(race)) && this.state.screen !== 'cover') this.setOff(area)
   }
@@ -321,7 +325,8 @@ export class Game {
     const { film, show } = this
     if (film.over) {
       // The next ride is on the road by the next frame. Until then its first camera angle has to wait.
-      void this.play(film)
+      if (this.state.reel && this.reel.through) this.entertain(false)
+      else void this.play(film)
       return
     }
     const angle = film.cue(dt)
@@ -337,6 +342,13 @@ export class Game {
     this.live = false
     this.film = film
     await this.lay(film.next(this.state.area))
+  }
+
+  /** With nobody around, the start screen shows what a ride is like: all of the reel, then the heart again. */
+  private entertain(reel: boolean): void {
+    if (!reel) this.idle = 0
+    this.change({ reel })
+    void this.play(reel ? this.reel : this.title)
   }
 
   // --- From one ride to the next --------------------------------------------
@@ -401,7 +413,7 @@ export class Game {
     const { race: { goal }, state: { area, journey } } = this
     if (goal.kind === 'race') this.toResults(goal.stats)
     else if (goal.kind === 'delivery' && goal.stats && area !== null) {
-      if (goal.won) this.goOn(afterWin(journey, area, goal.stats), area)
+      if (goal.won) this.goOn(afterWin(journey, area, goal.stats, goal.picked), area)
       else this.toReport(goal.stats, afterLoss(journey, area))
     }
   }
@@ -445,7 +457,7 @@ export class Game {
     }
     if (this.open < MIST_CLOSES) return
     this.closed = true
-    const next = newRace(deliveryThrough(AREAS[journey.area], 0, this.race.kit))
+    const next = newRace(rideTo(journey, journey.area, this.race.kit))
     this.change({ area: journey.area, ready: false })
     void this.lay(next)
   }
@@ -458,7 +470,12 @@ export class Game {
     if (this.live && race.phase === 'finished') {
       this.sinceFinish += dt
       if (state.screen === 'race' && (swallowed(race) || this.sinceFinish > RESULTS_AFTER[race.goal.kind])) this.wrapUp()
-      if (state.screen === 'results' && this.sinceFinish > REEL_AFTER) void this.play(this.reel)
+      if (state.screen === 'results' && this.sinceFinish > REEL_AFTER.results) void this.play(this.reel)
+    }
+    if (state.screen === 'title') {
+      const alone = this.idle > REEL_AFTER.title
+      if (alone && state.ready && !state.reel) this.entertain(true)
+      else if (!alone && state.reel && this.idle > TAP_LANDS) this.entertain(false)
     }
     // Nobody is here any more, so get ready for the next person.
     if (this.idle > this.patience) void this.toTitle()

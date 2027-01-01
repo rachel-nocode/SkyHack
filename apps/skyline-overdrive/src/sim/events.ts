@@ -1,12 +1,16 @@
 import type { WeaponId } from './moves'
+import type { PowerId } from './powers'
 import type { AttackKind, Side } from './rider'
 import type { StretchId } from './track'
 
-/** 'crash' is one of the gang running into another, 'fall' is not making it over a broken bridge, and 'gate' is a gate coming down on them. */
-export type KnockoutCause = 'strike' | 'kick' | 'barrier' | 'traffic' | 'mine' | 'barrel' | 'crash' | 'fall' | 'gate'
+/**
+ * 'crash' is one of the gang running into another, 'fall' is not making it over a broken bridge, and 'gate' is a gate coming
+ * down on them. 'shock' and 'ram' are powers of the player.
+ */
+export type KnockoutCause = 'strike' | 'kick' | 'barrier' | 'traffic' | 'mine' | 'barrel' | 'crash' | 'fall' | 'gate' | 'shock' | 'ram'
 export type PickupKind = 'hammer' | 'chain' | 'repair' | 'nitro' | 'cell'
 /** What put a charge in the box. */
-export type ChargeSource = 'knockout' | 'tank' | 'cell' | 'wave'
+export type ChargeSource = 'knockout' | 'tank' | 'cell' | 'wave' | 'dynamo'
 /** What there are extra points for at a gate: the battery that is left, not a single wreck, and nobody who got away. */
 export type GateBonus = 'charge' | 'clean' | 'everyone'
 export type Phase = 'grid' | 'racing' | 'finished'
@@ -60,6 +64,16 @@ export type RaceEvent =
   | { type: 'beat' }
   | { type: 'gateBonus'; bonus: GateBonus; score: number }
   | { type: 'gateShut' }
+  /** The gate is in sight, and the signs over its three ways light up. */
+  | { type: 'offer' }
+  /** The player rode through this one on the way out of a gate. */
+  | { type: 'power'; id: PowerId }
+  /** Lightning, from the one who was hit to the next one. */
+  | { type: 'arc'; from: number; to: number }
+  /** Hurt by touching the player's bike. `hard` with a ram and nitro, or else by its spikes. */
+  | { type: 'rammed'; rider: number; side: Side; hard: boolean }
+  /** A crash that did not count. */
+  | { type: 'spared'; side: Side }
   | { type: 'finish' }
 
 export type RaceEventType = RaceEvent['type']

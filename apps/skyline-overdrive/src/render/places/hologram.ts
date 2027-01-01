@@ -76,7 +76,7 @@ void main() {
   vPage = vec2(position.x, position.y + 0.5);
   vec4 world = modelMatrix * vec4(at, 1.0);
   vWorld = world.xyz;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  gl_Position = projectionMatrix * (viewMatrix * world);
 }
 `
 

@@ -16,7 +16,7 @@ void main() {
   vCard = uv * 2.0 - 1.0;
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorld = world.xyz;
-  gl_Position = projectionMatrix * viewMatrix * world;
+  gl_Position = projectionMatrix * (viewMatrix * world);
 }
 `
 
@@ -63,7 +63,7 @@ void main() {
   // A bright dot runs along the line, with a tail behind it.
   float behind = fract(uClock * 0.55 - p.x * 1.05);
   float glow = exp(-max(d, 0.0) * 7.0) * (1.0 - smoothstep(0.75, 1.0, max(abs(vCard.x), abs(vCard.y))));
-  vec3 c = uTone * mix(glow * (0.24 + 0.4 * uSqueeze), (0.34 + 0.5 * uSqueeze) * (0.7 + 0.7 * p.y + 0.9 * exp(d * 9.0)), inside);
+  vec3 c = uTone * mix(glow * (0.24 + 0.4 * uSqueeze), (0.34 + 0.5 * uSqueeze) * (0.7 + 0.7 * p.y + 0.9 * exp(min(d, 0.0) * 9.0)), inside);
   c += (uTone * 2.6 + 0.2) * rim * (1.3 + uSqueeze * 1.1);
   c += mix(uTone, vec3(1.0), 0.8) * line * (0.7 + 3.2 * exp(-behind * 5.0));
   float clear = exp(-hazeTo(vWorld, cameraPosition, dist) * 0.4);

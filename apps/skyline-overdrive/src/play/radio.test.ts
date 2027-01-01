@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AREAS, deliveryThrough } from '../sim/areas'
 import type { RaceEvent } from '../sim/events'
+import { RAZOR, TOLLKEEPER } from '../sim/foes'
 import { Race } from '../sim/race'
 import { Radio } from './radio'
 import { ALWAYS, ENDING, PITCH, STORY, type Line } from './story'
@@ -39,6 +40,31 @@ describe('the radio', () => {
     radio.hear({ type: 'wave', number: 2 }, race)
     radio.hear(LAST_WAVE, race)
     expect(listen(10)).toEqual(STORY.golden.cues.cleared?.map(({ text }) => text))
+  })
+
+  it('never talks about a gate that is already behind the rider', () => {
+    const { radio, listen } = tuned()
+    radio.hear(LAST_WAVE, race)
+    listen(2.5)
+    expect(radio.line).toBe(STORY.golden.cues.cleared?.[0])
+    radio.hear({ type: 'finish' }, race)
+    expect(radio.line).toBeNull()
+    expect(listen(10)).toEqual([])
+  })
+
+  it('cuts off whoever has just been knocked out, and nobody else', () => {
+    const lastRide = new Race(1, deliveryThrough(AREAS[4]))
+    const [boss, razor] = [TOLLKEEPER, RAZOR].map((foe) => lastRide.addRival(foe, { meetAt: 0, leaveAt: Infinity, spacing: 4 }).id)
+    const out = (rider: number): RaceEvent => ({ type: 'knockout', rider, cause: 'barrier', side: 1, overEdge: false, score: 0 })
+    const { radio, listen } = tuned()
+    radio.tune(STORY.dawn)
+    radio.hear({ type: 'tankBurst', rider: boss, tank: 1, left: 2 }, lastRide)
+    listen(2.5)
+    radio.hear(out(razor), lastRide)
+    expect(radio.line).toBe(STORY.dawn.cues.furious?.[0])
+    radio.hear(out(boss), lastRide)
+    expect(radio.line).toBeNull()
+    expect(listen(10)).toEqual([])
   })
 
   it('does not talk about the battery while somebody else is talking', () => {

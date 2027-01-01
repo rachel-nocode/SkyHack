@@ -1,4 +1,4 @@
-import { alarm, crack, hiss, hum, latch, NOTE, skid, steel, swell, swish, thud, whump, wreckage } from './foley'
+import { alarm, arc, crack, hiss, hum, latch, NOTE, skid, steel, swell, swish, thud, whump, wreckage } from './foley'
 import { SHEET, type Kit } from './kit'
 
 /**
@@ -343,6 +343,137 @@ const RECIPES = {
       thud(kit, 0.16, 70, 30, 0.5, 0.5)
       whump(kit, 0.16, 240, 0.2, 0.5)
       kit.noise({ at: 0.03, color: 'crackle', attack: 0.02, decay: 1.4, gain: 1, filter: { type: 'bandpass', from: 2200, q: 0.6 } })
+    },
+  },
+
+  // The gates and their powers
+  /** The three signs of a gate coming on: a switch falls for each of them, and the glass takes a moment to catch. */
+  signsOn: {
+    seconds: 1.7, peak: 0.6,
+    build(kit) {
+      const hall = kit.room(0.9, 0.4)
+      for (const at of [0, 0.19, 0.38]) {
+        latch(hall, at, 1.7, 1)
+        for (const flicker of [0.07, 0.11, 0.18]) arc(hall, at + flicker, 0.05, 0.22)
+      }
+      hum(hall, 0.3, 0.7, 0.4)
+    },
+  },
+  /** A new power locking into the bike, and the current running through both. */
+  powerOn: {
+    seconds: 2, peak: 0.95,
+    build(kit) {
+      const hall = kit.room(0.8, 0.4)
+      const body = hall.through(kit.drive(3.2))
+      thud(body, 0, 138, 32, 0.8, 1)
+      whump(body, 0, 320, 0.3, 1.5)
+      crack(hall, 0, 1700, 0.9, 0.03)
+      steel(hall, 0, 210, 0.34, 0.18)
+      latch(hall, 0.1, 2, 0.9)
+      arc(hall, 0.04, 0.5, 0.35)
+      swell(hall, [NOTE.e2, NOTE.b2, NOTE.e3, NOTE.b3], 0.02, 1.4, 2200, 0.8)
+    },
+  },
+  /** A swing with a long arm: more air, and an edge on it. */
+  swingReach: {
+    seconds: 0.62, peak: 0.33,
+    build(kit) {
+      swish(kit, 0, [170, 900, 150], 0.56, 1)
+      swish(kit, 0.05, [900, 3200, 700], 0.4, 0.5)
+    },
+  },
+  /** A live wire finding the next one in line. */
+  arc: { seconds: 0.7, peak: 0.8, build: (kit) => arc(kit.room(0.4, 0.35), 0, 0.36, 1) },
+  /** A kick with steel at the end of it. */
+  hitBoots: {
+    seconds: 1.1, peak: 0.97,
+    build(kit) {
+      const road = kit.room(0.45, 0.35)
+      const body = road.through(kit.drive(3.2))
+      thud(body, 0, 134, 36, 0.4, 1)
+      whump(body, 0, 300, 0.2, 1.5)
+      body.noise({ decay: 0.16, gain: 0.8, filter: { type: 'bandpass', from: 700, to: 220, q: 0.7 } })
+      crack(road, 0, 1500, 0.9, 0.04)
+      steel(road, 0, 230, 0.2, 0.2)
+      swish(kit, 0.05, [420, 1400, 220], 0.5, 0.5)
+    },
+  },
+  /** A bike with a wall of air in front of it, meeting one without. */
+  ram: {
+    seconds: 1.4, peak: 0.8,
+    build(kit) {
+      const road = kit.room(0.5, 0.35)
+      const body = road.through(kit.drive(3.6))
+      thud(body, 0, 140, 32, 0.6, 1)
+      whump(body, 0, 310, 0.28, 1.3)
+      body.noise({ decay: 0.26, gain: 0.9, filter: { type: 'lowpass', from: 4200, to: 150 } })
+      crack(road, 0, 1600, 1.1, 0.05)
+      steel(road, 0, 170, 0.28, 0.18)
+      wreckage(road, 0.02, 0.6, 9, 0.5)
+      swish(kit, 0.03, [300, 1500, 180], 0.6, 0.6)
+    },
+  },
+  /** The blades on a hub going through somebody's spokes. */
+  spikes: {
+    seconds: 0.7, peak: 0.86,
+    build(kit) {
+      const { rng } = kit
+      const road = kit.room(0.3, 0.3)
+      for (let i = 0; i < 7; i += 1) {
+        const at = i * 0.034 + rng.range(0, 0.006)
+        const level = 1 - i * 0.1
+        crack(road, at, rng.range(1500, 2600), level, 0.014)
+        steel(road, at, rng.range(300, 460), 0.06, level * 0.16)
+        whump(road, at, 330, 0.05, level)
+      }
+      road.noise({ at: 0.01, attack: 0.01, decay: 0.34, gain: 0.5, filter: { type: 'bandpass', from: 3400, to: 1300, q: 1.2 } })
+      thud(road, 0, 132, 50, 0.2, 0.7)
+    },
+  },
+  /** A fuse burning down a little further. */
+  fuse: {
+    seconds: 0.7, peak: 0.34,
+    build(kit) {
+      whump(kit, 0.02, 360, 0.14, 0.7)
+      kit.noise({ color: 'pink', attack: 0.04, decay: 0.42, gain: 0.7, filter: { type: 'bandpass', from: 700, via: 2600, to: 900, q: 0.8 } })
+      kit.noise({ color: 'crackle', attack: 0.03, decay: 0.5, gain: 1.4, filter: { type: 'highpass', from: 1500 } })
+    },
+  },
+  /** Something around the rider takes the blow and goes to pieces. Then the heart beats once, hard. */
+  spared: {
+    seconds: 2, peak: 1,
+    build(kit) {
+      const { rng } = kit
+      const body = kit.through(kit.drive(3.4))
+      thud(body, 0, 150, 34, 0.6, 1)
+      whump(body, 0, 330, 0.26, 1.3)
+      crack(kit, 0, 2200, 1, 0.05)
+      for (let i = 0; i < 24; i += 1) {
+        const t = i / 24
+        kit.noise({ at: 0.01 + 0.6 * t ** 1.5 + rng.range(0, 0.02), attack: 0.0008, decay: rng.range(0.012, 0.05), gain: (1 - t * 0.8) * rng.range(0.3, 0.7), filter: { type: 'highpass', from: rng.range(2600, 5600) } })
+      }
+      swish(kit, 0.04, [500, 1900, 200], 0.8, 0.8)
+      for (const [at, gain] of [[0.5, 1], [0.68, 0.8]]) {
+        thud(body, at, 92, 40, 0.24, gain)
+        whump(body, at, 290, 0.12, gain * 0.9)
+      }
+    },
+  },
+  /** One turn of the dynamo. */
+  dynamo: {
+    seconds: 0.5, peak: 0.64,
+    build(kit) {
+      hum(kit, 0, 0.16, 0.7)
+      latch(kit, 0.13, 0.9, 1)
+      whump(kit, 0.17, 290, 0.1, 0.8)
+    },
+  },
+  /** A field getting hold of something, and pulling harder the closer it comes. */
+  magnet: {
+    seconds: 1.1, peak: 0.34,
+    build(kit) {
+      hum(kit, 0, 0.7, 0.8)
+      for (let i = 0; i < 7; i += 1) whump(kit, i * 0.1, 260, 0.07, 0.25 + i * 0.14)
     },
   },
 

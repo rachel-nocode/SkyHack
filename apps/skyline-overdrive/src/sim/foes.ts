@@ -8,7 +8,7 @@ const bike = (over: Pick<Fighter, 'name' | 'style' | 'colors'> & Partial<Fighter
 
 export const RUNNER = bike({ name: 'Runner', style: 'brawler', health: 46, tell: 0.68, rest: 2.1, damage: 10, bounty: 700, colors: ['#d9a441', '#d8582e', '#3b332c'] })
 export const BRUISER = bike({ name: 'Bruiser', style: 'brawler', health: 76, tell: 0.56, damage: 14, bounty: 900, colors: ['#7d3b2a', '#e8c27a', '#2c2624'] })
-export const FUSE = bike({ name: 'Fuse', style: 'bomber', health: 60, tell: 0.56, rest: 1.5, bounty: 1000, colors: ['#e9c62f', '#fff3c4', '#26251f'] })
+export const BOMBER = bike({ name: 'Bomber', style: 'bomber', health: 60, tell: 0.56, rest: 1.5, bounty: 1000, colors: ['#e9c62f', '#fff3c4', '#26251f'] })
 export const LINK = bike({ name: 'Link', style: 'brawler', weapon: 'chain', health: 70, tell: 0.6, damage: 13, bounty: 1000, colors: ['#4c5a66', '#d7dde2', '#23282d'] })
 export const MAUL = bike({
   name: 'Maul', style: 'rammer', weapon: 'hammer', health: 104, weight: 0.4, tell: 0.7, damage: 22, bounty: 1200, colors: ['#8a4b1f', '#f0a93a', '#2e2a27'],

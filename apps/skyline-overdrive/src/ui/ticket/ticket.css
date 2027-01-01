@@ -6,6 +6,8 @@
   --hole: calc(var(--u) * var(--hole-x)) calc(var(--u) * var(--hole-y));
   --wear: calc(var(--u) * 260);
   position: absolute;
+  left: var(--x);
+  top: var(--y);
   width: calc(var(--u) * var(--wide));
   height: calc(var(--u) * var(--high));
   perspective: calc(var(--u) * 1500);
@@ -14,6 +16,17 @@
   transform-origin: var(--hole);
   /* As it turns, parts of the paper go behind the flat boxes that it is made of. Those must not catch a tap. */
   pointer-events: none;
+  transition: translate 0.5s cubic-bezier(0.5, 0, 0.1, 1), scale 0.5s cubic-bezier(0.5, 0, 0.1, 1);
+}
+
+/* While nobody is there, it makes room for the ride behind it, and waits in the corner. */
+.reel .ticket {
+  --small: 0.52;
+  --stays: calc(1 - var(--small));
+  scale: var(--small);
+  translate:
+    calc(var(--left) - var(--x) - var(--u) * var(--hole-x) * var(--stays))
+    calc(var(--top) + var(--u) * 16 - var(--y) - var(--u) * var(--hole-y) * var(--stays));
 }
 
 .ticket button {
@@ -117,7 +130,11 @@
   --fold: linear-gradient(176deg, #0000 40%, #ffffff66 42.6%, #7c8a9038 43.6%, #0000 46%);
 }
 
-/* The heart shines on the paper, and brightens with every beat. */
+/* The heart shines on the paper, and brightens with every beat. In the reel it is far away. */
+.reel .warmth {
+  display: none;
+}
+
 .warmth {
   position: absolute;
   inset: 0;
@@ -387,6 +404,10 @@
   height: 100%;
   overflow: visible;
   pointer-events: none;
+}
+
+.reel .cord {
+  opacity: 0;
 }
 
 /*

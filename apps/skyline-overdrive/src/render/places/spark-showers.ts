@@ -30,7 +30,7 @@ void main() {
   float thick = max(0.028, dist * uPixel * 1.6);
   vCard = position.xy;
   vHeat = pow(1.0 - age, 1.4) * (0.028 / thick) * smoothstep(1.0, 4.0, dist);
-  gl_Position = projectionMatrix * viewMatrix * vec4(at + way * 0.035 * position.y + across * position.x * thick, 1.0);
+  gl_Position = projectionMatrix * (viewMatrix * vec4(at + way * 0.035 * position.y + across * position.x * thick, 1.0));
 }
 `
 
@@ -38,7 +38,9 @@ const FRAGMENT = /* glsl */ `
 varying vec2 vCard;
 varying float vHeat;
 void main() {
-  float line = exp(-vCard.x * vCard.x * 4.0) * (1.0 - vCard.y * vCard.y);
+  // Where a spark is cut off at the edge of the picture, numbers can end up far outside those at its corners.
+  vec2 card = clamp(vCard, -1.0, 1.0);
+  float line = exp(-card.x * card.x * 4.0) * (1.0 - card.y * card.y);
   gl_FragColor = vec4(mix(vec3(1.0, 0.24, 0.04), vec3(1.0, 0.8, 0.46), vHeat) * line * vHeat * 9.0, 1.0);
 }
 `

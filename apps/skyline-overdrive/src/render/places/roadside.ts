@@ -46,7 +46,7 @@ export function lampConeMaterial(): THREE.Material {
         vWorld = world.xyz;
         vFace = normalize(mat3(instanceMatrix) * normal);
         vDrop = uv.y;
-        gl_Position = projectionMatrix * viewMatrix * world;
+        gl_Position = projectionMatrix * (viewMatrix * world);
       }
     `,
     fragmentShader: /* glsl */ `

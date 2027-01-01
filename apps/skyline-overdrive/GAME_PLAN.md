@@ -57,7 +57,7 @@ You are Nine, the best rider of a gang called The Toll. Their boss, the Tollkeep
 | Area | The place | Who is waiting | New here |
 |---|---|---|---|
 | 1. Golden Mile | Low sun, towers above the clouds, a glass hall | Runners and Bruisers. Then Salt and Pepper, who used to ride with you. Then four at once | Knockouts charge the heart |
-| 2. Thunderhead | Fog, rain, lightning, and a bridge with its middle gone | Fuses with mines, the first Crusher, and Flare | A car. When its lights flash, brake or boost |
+| 2. Thunderhead | Fog, rain, lightning, and a bridge with its middle gone | Bombers with mines, the first Crusher, and Flare | A car. When its lights flash, brake or boost |
 | 3. Rustworks | A steel mill: fire, slag, and rivers of melted steel | Mauls with hammers, Links with chains, a Hauler, and Anvil, who built your bike | Barrels roll at you. Swing to send them back |
 | 4. Neon Quarter | Narrow streets, shops, and your face on a wanted poster | Razors from the rooftops, two Crushers, and Vesper, who wants your place | Blades block. Kick to break through |
 | 5. First Light | Snowy mountains, a giant white bridge, sunrise | Everyone who is left, and the Tollkeeper in his truck | Smash his four glowing tanks |
@@ -67,7 +67,7 @@ You are Nine, the best rider of a gang called The Toll. Their boss, the Tollkeep
 | | What they do | What beats them |
 |---|---|---|
 | Runner, Bruiser | Ride up beside you and swing | A kick into something hard |
-| Fuse | Drops mines in your lane | Ride round them, then catch up |
+| Bomber | Drops mines in your lane | Ride round them, then catch up |
 | Link | A chain, with a long reach | Get close, or strike first |
 | Maul | Charges with a hammer | Swerve at the last second |
 | Razor | Blocks light swings | A kick, a counter or a heavy weapon |
@@ -189,16 +189,26 @@ In the quick race, the best rider of the day rides along, made of light. After y
 - an old or broken link still opens the game, and the race is as good as ever;
 - the link holds the ride and its three-letter tag, and nothing else about anyone.
 
-### 3. A new power at every gate
+### 3. A new power at every gate ✓
 
-Not started. When a gate slams shut behind you, three powers light up. You no longer stop at a gate, so there is nothing to tap: ride through one of them, and it is yours.
+Three big signs light up in every gate but the last, one over each third of the road. Ride under one of them, and it is yours all the way to the hospital. Nobody has to stop, and there is no button.
+
+| Way through | What can wait there |
+|---|---|
+| Left: hit harder | **Long arm**, hit them from further away. **Live wire**, hits jump to the next rider. **Steel boots**, one kick sends them flying. |
+| Middle: ride harder | **Battering ram**, nitro smashes whatever is ahead. **Wheel spikes**, bumping into them hurts them. **Quick fuse**, the flame fills twice as fast. |
+| Right: live longer | **Second chance**, your first crash does not count. **Dynamo**, every hit charges the heart. **Magnet**, everything close by flies to you. |
+
+The gang gets a little tougher with every power, or the last area would be a walk in the park.
 
 *Done when*
 
 - picking one takes no button and no stop;
-- you can feel each one in the very next fight, and it is explained in six words or fewer;
+- you can read the three signs on a phone long before you get to them, and always tell which one you are about to get;
+- you can see, hear and feel each one in the very next fight, and it is explained in six words or fewer;
 - robot riders reach the hospital with any mix of them, and no single one makes the last area easy;
-- they stay with you when an area starts again, and they are gone when the story does.
+- they stay with you when an area starts again, and they are gone when the story does;
+- the quick race has none of them, so that everybody at a booth gets the same ride.
 
 ## Not in this version
 

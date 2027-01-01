@@ -34,4 +34,5 @@ Keep it serious. No bleeps, chimes or slide whistles: a clean note sounds like a
 - Never raise a number that could be below zero to a power, or normalize a zero-length direction.
 - Clamp values that arrive from the vertex shader. They can overshoot at the edges.
 - Take derivatives outside `if` blocks, and use `textureLod` inside them.
+- Keep the brackets in `projectionMatrix * (viewMatrix * world)`. The roads are kilometres long, and without them things that lie close together flicker through each other.
 - Do not add lights while the game runs. Every shader would rebuild, and phones would freeze.

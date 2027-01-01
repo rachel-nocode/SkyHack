@@ -57,7 +57,33 @@ On December 31, Rachel wrote from a phone: "We need a way to pause and I want to
 - **There already was a pause button.** It only worked with no other finger on the glass, because a phone makes no click while a second finger is down. In this game a second finger is nearly always down. Every test had tapped with one. Now a test steers with the left thumb, holds nitro with the right one, and pauses with a third finger. It does so in every moment of a ride, up to the cloud between two areas.
 - **Saving the fire sounded easy.** One tap puts it out, and the next one lights what is left. Then robot riders switched it on and off as fast as they could, and won 69 of 100 races instead of 39. So lighting it again now costs one beat of music. With that price, the trick wins 40 races in 100, and riding normally wins 45.
 
-## Six bugs worth telling
+## "It looks too similar to games made with AI"
+
+Rachel wrote that about the start screen on December 30, and asked for "maybe different placement, font, and vibe".
+
+Claude first listed what gave it away. A big slanted title on the left. Two slanted buttons under it. A row of keys, small links along the bottom, a purple sunset, and a dark fade so the words could be read. It was a website with a motorcycle behind it.
+
+Two things had to stay: one sentence about the heart, and one tap to ride. Everything else was open.
+
+| December 31, New York time | What happened |
+|---|---|
+| 3:45 PM | Three looks that have nothing in common, all drawn with the real game: the name built as towers, the name as a patch on a biker's back, and a heart in a box |
+| 5:18 PM | Rachel picks the heart, with one tap |
+| 6:14 PM | It can be played. The world is cold and stands still, and only the heart beats. A paper tag hangs from the box. Tear off its red end, the colours rush back, and you are riding, all in one take |
+| 7:14 PM | The same paper is everywhere: the pause screen, the results, the poster, the crowd's screen and the words during a ride |
+
+What we kept from that day: ask for three ideas that share nothing. Three versions of one idea only tell you which shade you like.
+
+## Nine powers, and none of them a must
+
+Every gate offers three powers. Riding through one picks it, with no button and no stop.
+
+Nine powers are easy to think up and hard to keep fair. So every one has a test, and robot riders took them to the hospital in many different mixes. Two rules came out of that:
+
+- **The gang answers.** With every power you pick, the gang takes 9% more hits and the heart runs down 7% faster. Without that, the last area was a walk in the park.
+- **No best one.** If the robots win much more often with one power than with the others, it is too strong, and gets weaker until they don't.
+
+## Seven bugs worth telling
 
 ### The black lines only a phone could see
 
@@ -96,6 +122,12 @@ Echoes now match the device, and a sound problem can never stop a key press agai
 ### The rider who came 0th
 
 The score board kept the best 100 rides of the day. Anyone below that was told they came "0th". Codex spotted it by reading the code. Every ride is kept now, and a test checks it.
+
+### The neon that flickered from far away
+
+A sign of light hangs a hand's width in front of a wall. From close by it was fine. From far away, bits of it came and went.
+
+To know what is in front, a graphics card turns every point into a distance, with three numbers multiplied together. The order should not matter, but computers round after every step, so it does, a little. The wall did the sum in one order and the sign in the other. Far away, that little was more than a hand's width. Now everything in the game does it in the same order.
 
 ## What we'd tell the next team
 

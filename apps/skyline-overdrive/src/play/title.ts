@@ -1,7 +1,6 @@
 import type { CameraMode } from '../render/chase-camera'
-import { AREAS, deliveryThrough } from '../sim/areas'
 import { quickRace } from '../sim/quick-race'
-import { NEUTRAL_INPUT, type Race, type RaceInput } from '../sim/race'
+import { NEUTRAL_INPUT, type Race, type RaceInput, type Ride } from '../sim/race'
 import type { Film } from './film'
 import { newRace } from './new-race'
 
@@ -12,17 +11,17 @@ const SPEED = 50
 export class Title implements Film {
   /** It stays for as long as it takes. */
   readonly over = false
-  private readonly losses: (area: number) => number
+  private readonly rideTo: (area: number) => Ride
   private set = false
 
-  /** `losses` is how often an area has been lost so far, because the ride that starts from here is a real one. */
-  constructor(losses: (area: number) => number) {
-    this.losses = losses
+  /** `rideTo` knows what somebody brings to an area, because the ride that starts from here is a real one. */
+  constructor(rideTo: (area: number) => Ride) {
+    this.rideTo = rideTo
   }
 
   next(area: number | null): Race {
     this.set = false
-    const race = newRace({ ...(area === null ? quickRace() : deliveryThrough(AREAS[area], this.losses(area))), waits: true })
+    const race = newRace({ ...(area === null ? quickRace() : this.rideTo(area)), waits: true })
     race.player.v = SPEED
     return race
   }

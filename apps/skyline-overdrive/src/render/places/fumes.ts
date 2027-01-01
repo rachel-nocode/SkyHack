@@ -41,7 +41,7 @@ void main() {
   // Nothing may fill the lens on the way past.
   vLook = vec2(aLook.x, aLook.y * smoothstep(1.5, 9.0, length(vWorld - cameraPosition)));
   vSun = normalize(vec2(dot(uKeyDir, side), uKeyDir.y + 0.15) + vec2(1e-4));
-  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+  gl_Position = projectionMatrix * (viewMatrix * vec4(vWorld, 1.0));
 }
 `
 

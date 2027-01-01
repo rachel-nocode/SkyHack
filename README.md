@@ -6,7 +6,7 @@ One home for all of Rachel's hackathon projects. Each project has its own folder
 |---|---|---|---|
 | [Skyline Overdrive](apps/skyline-overdrive) | [skyline-overdrive.vercel.app](https://skyline-overdrive.vercel.app) | Motorcycle combat on a highway above the clouds. Get a heart to the hospital while a gang tries to take it back. | Cloud9 x JetBrains "Sky's The Limit" 2026, Category 3: Event Mini Game |
 
-![Skyline Overdrive: a truck with longhorns chases a rider over a bridge at sunrise](apps/skyline-overdrive/public/preview.jpg)
+![Skyline Overdrive: a rider from behind, with a glowing heart in the box on the bike. A paper ticket hangs from it](apps/skyline-overdrive/public/preview.jpg)
 
 ## Run a project
 

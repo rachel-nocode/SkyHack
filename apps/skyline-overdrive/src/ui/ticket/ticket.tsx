@@ -42,7 +42,7 @@ export function Ticket({ layout, say, main, side, second, onLight, printed, star
     ...beat,
     '--u': `${unit * screen}px`, '--wide': TICKET[shape].wide, '--high': TICKET[shape].high, '--hole-x': EYELET[shape].x, '--hole-y': EYELET[shape].y,
     '--printed': printed,
-    left: x * screen, top: y * screen,
+    '--x': `${x * screen}px`, '--y': `${y * screen}px`,
   } as CSSProperties
   const [wide, high] = BARS[shape]
   return (

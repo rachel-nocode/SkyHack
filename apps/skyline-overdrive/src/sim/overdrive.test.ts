@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { RaceEvent } from './events'
 import { OVERDRIVE_SECONDS } from './overdrive'
 import { NEUTRAL_INPUT, Race } from './race'
-import { emptyRoad, FRAME, hold, tap } from './test-rides'
-import { VEHICLE_SHAPES, type Vehicle } from './traffic'
+import { emptyRoad, FRAME, hold, park, tap } from './test-rides'
 
 /** On the road, with the meter full and nobody else in sight. */
 function ready(): Race {
@@ -21,13 +20,6 @@ function alongside(race: Race) {
   const [rival] = race.rivals
   Object.assign(rival, { s: race.player.s, x: race.player.x + 1.8, v: race.player.v, mode: 'fight' })
   return rival
-}
-
-function parked(race: Race, ahead: number): Vehicle {
-  const { halfLength, halfWidth, height } = VEHICLE_SHAPES.van
-  const vehicle: Vehicle = { id: 99, kind: 'van', s: race.player.s + ahead, x: race.player.x, v: 20, halfLength, halfWidth, height, passed: false, paint: 0 }
-  race.traffic.vehicles.push(vehicle)
-  return vehicle
 }
 
 /** Taps the flame, and waits. One tap lights it, and the next one puts it out. */
@@ -136,7 +128,7 @@ describe('while it is on', () => {
 
   it('sends traffic flying instead of ending the ride', () => {
     const race = ready()
-    parked(race, 60)
+    park(race, 60)
     flame(race)
     const events = hold(race, {}, 3)
     expect(named(events, 'smashed')).toHaveLength(1)

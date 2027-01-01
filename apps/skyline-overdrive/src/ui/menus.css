@@ -70,6 +70,52 @@
   text-wrap: balance;
 }
 
+/* Whoever has been through a gate knows how to ride. */
+.guide-touch:has(+ .power-list) {
+  display: none;
+}
+
+/* What was picked at the gates, each in the sign it came from */
+.power-list {
+  display: grid;
+  gap: calc(10 * var(--px));
+  margin-top: calc(24 * var(--px));
+}
+
+.power-list li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: calc(13 * var(--px));
+}
+
+.power-list b {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: calc(46 * var(--px));
+  height: calc(40 * var(--px));
+  background: var(--tone);
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+
+.power-list .icon {
+  width: calc(25 * var(--px));
+  height: calc(25 * var(--px));
+  stroke-width: 2.1;
+}
+
+.power-list strong {
+  align-self: end;
+  font: 900 max(14px, 18 * var(--px)) / 1.05 var(--heavy);
+  letter-spacing: -0.035em;
+}
+
+.power-list span {
+  align-self: start;
+  font: max(13px, 16 * var(--px)) / 1.15 var(--typed);
+}
+
 .verdict,
 .duel,
 .standing,
@@ -468,6 +514,22 @@
 
   .pause .slip {
     --px: min(1.15px, 100vh / 340);
+  }
+
+  .power-list {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .power-list span {
+    display: none;
+  }
+
+  .power-list b {
+    grid-row: auto;
+  }
+
+  .power-list strong {
+    align-self: center;
   }
 
   .head {

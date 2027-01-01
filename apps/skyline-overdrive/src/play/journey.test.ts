@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AREAS } from '../sim/areas'
 import type { DeliveryStats } from '../sim/delivery'
-import { afterLoss, afterWin, isLast, lossesIn, newJourney, pointsBefore, reached, totalOf } from './journey'
+import { afterLoss, afterWin, isLast, lossesIn, newJourney, pointsBefore, powersFor, reached, totalOf } from './journey'
 
 const LAST = AREAS.length - 1
 const ride = (score: number, over: Partial<DeliveryStats> = {}) =>
@@ -42,6 +42,23 @@ describe('a journey', () => {
   })
 })
 
+describe('the powers on the way', () => {
+  const journey = afterWin(afterWin(afterWin(newJourney(), 0, ride(1), 'arm'), 1, ride(1), 'ram'), 2, ride(1), 'guard')
+
+  it('are one for every gate behind a rider', () => {
+    expect([0, 1, 2, 3].map((area) => powersFor(journey, area))).toEqual([[], ['arm'], ['arm', 'ram'], ['arm', 'ram', 'guard']])
+  })
+
+  it('stay after a loss, and change for whoever goes back and picks again', () => {
+    expect(afterLoss(journey, 3).powers).toEqual(journey.powers)
+    expect(afterWin(journey, 1, ride(1), 'magnet').powers).toEqual(['arm', 'magnet', 'guard'])
+  })
+
+  it('are never there twice: picking one from further on swaps the two', () => {
+    expect(afterWin(journey, 0, ride(1), 'guard').powers).toEqual(['guard', 'ram', 'arm'])
+  })
+})
+
 describe('a saved journey', () => {
   const KEY = 'skyline-overdrive-2:journey'
   let saved: Map<string, string>
@@ -56,7 +73,7 @@ describe('a saved journey', () => {
 
   it('carries on where it was', async () => {
     const { loadJourney, saveJourney } = await fresh()
-    const journey = afterLoss(afterWin(newJourney(), 0, ride(100)), 1)
+    const journey = afterLoss(afterWin(newJourney(), 0, ride(100), 'ram'), 1)
     saveJourney(journey)
     expect(loadJourney()).toEqual(journey)
   })
@@ -74,8 +91,20 @@ describe('a saved journey', () => {
 
   it('never opens an area that was not reached', async () => {
     const cleared = [{ rank: 'A', score: 1, knockouts: 1, wrecks: 0, seconds: 60 }]
-    saved.set(KEY, JSON.stringify({ area: 4, losses: -3, cleared }))
+    saved.set(KEY, JSON.stringify({ area: 4, losses: -3, cleared, powers: ['ram'] }))
     const { loadJourney } = await fresh()
-    expect(loadJourney()).toEqual({ area: 0, losses: 0, cleared })
+    expect(loadJourney()).toEqual({ area: 0, losses: 0, cleared, powers: ['ram'] })
+  })
+
+  it.each([
+    ['from before there were powers', undefined],
+    ['with powers that nobody knows', ['wings', 7, null]],
+  ])('%s gets one for every gate behind it', async (_, powers) => {
+    const cleared = [1, 2, 3].map((score) => ({ rank: 'A', score, knockouts: 1, wrecks: 0, seconds: 60 }))
+    saved.set(KEY, JSON.stringify({ area: 3, losses: 0, cleared, powers }))
+    const { loadJourney } = await fresh()
+    const loaded = loadJourney()
+    expect(loaded.area).toBe(3)
+    expect(new Set(loaded.powers).size).toBe(3)
   })
 })

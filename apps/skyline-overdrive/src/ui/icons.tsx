@@ -1,5 +1,7 @@
-import type { JSX, Ref } from 'react'
+import type { CSSProperties, JSX, Ref } from 'react'
+import { POWER_ICONS, toneOf } from '../power-icons'
 import type { WeaponId } from '../sim/moves'
+import type { PowerId } from '../sim/powers'
 
 /** Drawn for this game. Thick strokes, so they read at a glance and from across a room. */
 const SHAPES = {
@@ -37,6 +39,15 @@ export function Icon({ name }: { name: IconName }) {
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
       {SHAPES[name]}
+    </svg>
+  )
+}
+
+/** The same drawing that hangs over the road as neon. It knows its colour, for whoever wants to paint something with it. */
+export function PowerIcon({ id }: { id: PowerId }) {
+  return (
+    <svg className="icon power-icon" viewBox="0 0 24 24" aria-hidden="true" style={{ '--tone': toneOf(id) } as CSSProperties}>
+      <path d={POWER_ICONS[id].join('')} />
     </svg>
   )
 }

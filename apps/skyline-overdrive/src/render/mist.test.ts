@@ -33,7 +33,7 @@ describe('the mist between two areas', () => {
 
   it('opens again for whoever rides out of it, and was never there for anyone who starts on this road', () => {
     const { kit } = new Race(1, deliveryThrough(GOLDEN))
-    const arriving = new Race(1, deliveryThrough(THUNDERHEAD, 0, kit))
+    const arriving = new Race(1, deliveryThrough(THUNDERHEAD, { kit }))
     expect(mistAround(arriving).depth).toBe(1)
     arriving.player.s += 90
     expect(mistAround(arriving).depth).toBe(0)

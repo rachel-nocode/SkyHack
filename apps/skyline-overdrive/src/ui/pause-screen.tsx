@@ -3,10 +3,12 @@ import { ControlsGuide } from './controls-guide'
 import { useGameState } from './hooks'
 import { MenuList } from './menu-list'
 import { Slip } from './paper/slip'
+import { PowerList } from './power-list'
 import { SoundToggle } from './sound-toggle'
 
 export function PauseScreen({ game }: { game: Game }) {
   const { device } = useGameState(game)
+  const { owned } = game.race.powers
   const resume = () => game.pause(false)
   return (
     <main className="screen pause">
@@ -15,6 +17,7 @@ export function PauseScreen({ game }: { game: Game }) {
           <>
             <h2 className="worn">Paused</h2>
             <ControlsGuide device={device} />
+            {owned.length > 0 && <PowerList powers={owned} />}
           </>
         )}
         ends={(

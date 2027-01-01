@@ -1,6 +1,7 @@
 import { ARRIVED, STORY } from '../../play/story'
 import { isHeavy } from '../../sim/bodies'
 import type { GateBonus, KnockoutCause, PickupKind, RaceEvent } from '../../sim/events'
+import { POWERS } from '../../sim/powers'
 import { ghostOf } from '../../sim/quick-race'
 import { PLAYER_ID, type Race } from '../../sim/race'
 import { isBoss } from '../../sim/roster'
@@ -22,7 +23,7 @@ export interface Message {
 
 const HOW: Record<KnockoutCause, string> = {
   strike: 'Clean hit', kick: 'Kicked off the bike', barrier: 'Into the barrier', traffic: 'Into traffic', mine: 'By their own mine',
-  barrel: 'By their own barrel', crash: 'Hit by their own', fall: 'Missed the jump', gate: 'Under the gate',
+  barrel: 'By their own barrel', crash: 'Hit by their own', fall: 'Missed the jump', gate: 'Under the gate', shock: 'By lightning', ram: 'Run over',
 }
 const EARNED: Record<GateBonus, string> = { charge: 'Battery left', clean: 'No wrecks', everyone: 'Everyone beaten' }
 const FOUND: Record<PickupKind, string> = { hammer: 'Sledge', chain: 'Chain', repair: 'Armour repaired', nitro: 'Nitro', cell: 'Power cell' }
@@ -57,7 +58,8 @@ export function headline(event: RaceEvent, race: Race): Message | null {
       return { title, detail: note, tone: foes.some(({ foe }) => isBoss(foe)) ? 'boss' : 'calm', ...(race.waits && race.time < 1 && { wait: TAKE_OFF }) }
     }
     case 'waveCleared': {
-      if (goal.kind !== 'delivery' || event.number < goal.area.waves.length) return null
+      // With three signs in sight there is something better to look at.
+      if (goal.kind !== 'delivery' || event.number < goal.area.waves.length || goal.offering) return null
       return { title: 'Road clear', detail: STORY[goal.area.id].onwards, tone: 'calm', wait: 1400 }
     }
     case 'leaderEnraged':
@@ -68,6 +70,8 @@ export function headline(event: RaceEvent, race: Race): Message | null {
       return { title: 'Battery low', detail: 'Knock somebody out, or find a cell', tone: 'boss' }
     case 'leap':
       return { title: 'Hold on', tone: 'cool' }
+    case 'spared':
+      return { title: POWERS.guard.name, detail: 'That one did not count', tone: 'cool' }
     case 'overdrive':
       return event.on && event.blast ? { title: 'Overdrive' } : null
     case 'escaped':
@@ -97,6 +101,8 @@ export function reward(event: RaceEvent, race: Race): Message | null {
       return { title: 'Near miss', detail: `+${event.score}` }
     case 'smashed':
       return { title: 'Smashed', detail: `+${POINTS.smash}` }
+    case 'rammed':
+      return { title: event.hard ? 'Rammed' : 'Spiked', detail: `+${POINTS.heavy}` }
     case 'overdrive':
       return !event.on && event.left > 0 && race.phase === 'racing' ? { title: 'Fire saved' } : null
     case 'blocked':
