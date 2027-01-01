@@ -8,10 +8,10 @@ import { PULSE } from './sim/delivery'
 
 export type Shape = 'wide' | 'tall'
 
-/** Screens narrower than this get the tall picture. The menus turn over at the same shape. */
+/** Screens of this shape and narrower ones get the tall picture. The menus turn over at the same shape. */
 const TURNS_TALL = 23 / 20
 
-export const shapeOf = (aspect: number): Shape => (aspect < TURNS_TALL ? 'tall' : 'wide')
+export const shapeOf = (aspect: number): Shape => (aspect <= TURNS_TALL ? 'tall' : 'wide')
 
 /** Where the camera hangs, in metres behind the middle of the bike, to the right of it and above the road, and where it looks, in radians to the right and down. */
 export interface Hang { behind: number; right: number; high: number; turn: number; dip: number }

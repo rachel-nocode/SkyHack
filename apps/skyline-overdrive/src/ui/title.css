@@ -25,5 +25,6 @@
   background: radial-gradient(closest-side, #ffb94a, #ffa02a66 46%, #ffa02a00);
   mix-blend-mode: screen;
   translate: -50% -50%;
-  animation: glow var(--beat) var(--fell) linear infinite;
+  opacity: 0.5;
+  animation: heart-glow var(--beat) var(--fell) linear infinite;
 }

@@ -364,6 +364,7 @@
 
 /* In time with the music: a beat up, and a beat down. */
 .overdrive[data-state='ready']::after {
+  opacity: 0.6;
   animation: glow 0.411s ease-in-out infinite alternate;
 }
 
@@ -372,6 +373,7 @@
 }
 
 .overdrive[data-state='ending']::after {
+  opacity: 0.6;
   animation: glow 0.206s linear infinite alternate;
 }
 
@@ -801,6 +803,13 @@
   100% {
     opacity: 0;
     scale: 1.7;
+  }
+}
+
+/* With less motion each number stands still, and is gone before the next one comes. */
+@media (prefers-reduced-motion: reduce) {
+  .countdown :is(strong, .go) {
+    animation: callout-out 1ms 0.75s forwards;
   }
 }
 

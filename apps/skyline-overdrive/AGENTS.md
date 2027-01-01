@@ -19,6 +19,7 @@ Read [README.md](README.md) for the layout and [GAME_PLAN.md](GAME_PLAN.md) for 
 - Metres, with bikes facing down −Z. Never edit the `.bin` models by hand: change the scripts in `art` and export again.
 - Nothing borrowed: no brands, no downloaded models, pictures or sounds.
 - Nothing big may flash more than three times in a second. That can harm people with epilepsy. Arrows, stripes and puddles that race past under the wheels must melt away at speed: `racing` in `src/render/atmosphere.ts` says how much. Anything that lights up a big part of the picture asks `src/render/dazzle.ts` how brightly it may shine. `src/render/iris.ts` counts the flashes in the finished picture and dims it before there are too many. That is a safety net, not a reason to add more light. After changing lights, patterns or the camera, open `/dev/flash-check.html`. It must say "Nothing flashes too fast".
+- Some people set their device to show less motion. Then nothing in the styles may go on for ever: next to an endless `animation`, give it an `opacity` to come to rest in. All style sheets share the names of their `@keyframes`.
 - Lines thinner than about three pixels break up into dots. `uPixel` tells a shader how wide a pixel is: keep the line that wide, and fade it instead.
 - Send directions along with the corners of a shape. Measured from one pixel to the next, with `dFdx`, they are too coarse out where the road ends.
 
