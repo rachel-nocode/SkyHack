@@ -7,7 +7,7 @@ import { guessQuality, QUALITY, type QualityId } from '../src/render/quality'
 import { Show } from '../src/render/show'
 import { Stage } from '../src/render/stage'
 import type { RaceEventType } from '../src/sim/events'
-import { Race } from '../src/sim/race'
+import { NEUTRAL_INPUT, Race } from '../src/sim/race'
 import { Playback, STEP } from './playback'
 import { beStrict } from './strict-maths'
 import { TRIPS, type Trip } from './trips'
@@ -109,10 +109,17 @@ async function snap(name: string, s: number): Promise<void> {
   await nextFrame()
 }
 
+/** Gets a road ready like the game does behind its cover. Without that, the first pictures of a ride take far longer than anybody sees. */
+async function warmUp(race: Race): Promise<void> {
+  show.update(race, NEUTRAL_INPUT, 0)
+  await stage.rehearse()
+}
+
 async function travel(trip: Trip): Promise<void> {
   const { name, afterwards = 3 } = trip
   const playback = new Playback(show, trip)
   const { race } = playback
+  await warmUp(race)
   let due = -Infinity
   let closeUps = 0
   let wait = 0
@@ -136,6 +143,7 @@ async function lastScene(): Promise<void> {
   const film = new Epilogue()
   const race = film.next()
   show.enter(race)
+  await warmUp(race)
   const { player } = race
   const end = player.s + SCENERY
   for (let due = player.s; player.s < end;) {
@@ -161,7 +169,8 @@ async function leftovers(): Promise<number> {
       const playback = new Playback(show, trip)
       for (let time = 0; time < UNDERWAY; time += STEP) playback.skip()
       playback.step()
-      stage.render()
+      // Everything once, in view or not. Otherwise the count would depend on what the camera happened to see.
+      await stage.rehearse()
       await nextFrame()
     }
     const { textures, geometries } = renderer.info.memory
