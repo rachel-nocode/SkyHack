@@ -7,7 +7,7 @@ import { guessQuality, QUALITY, type QualityId } from '../src/render/quality'
 import { Show } from '../src/render/show'
 import { Stage } from '../src/render/stage'
 import type { RaceEventType } from '../src/sim/events'
-import { Race } from '../src/sim/race'
+import { NEUTRAL_INPUT, Race } from '../src/sim/race'
 import { Playback, STEP } from './playback'
 import { beStrict } from './strict-maths'
 import { TRIPS, type Trip } from './trips'
@@ -31,6 +31,8 @@ const CLOSE_UPS = 4
 const BETWEEN_CLOSE_UPS = 0.25
 /** After this many seconds the first of the gang have been on the screen. */
 const UNDERWAY = 12
+/** How often rides come and go while the page counts what they leave behind. */
+const ROUNDS = 6
 /** A screen that shows 60 pictures a second needs each one within this many milliseconds. */
 const SMOOTH = 1000 / 60
 
@@ -109,10 +111,17 @@ async function snap(name: string, s: number): Promise<void> {
   await nextFrame()
 }
 
+/** Gets a road ready like the game does behind its cover. Without that, the first pictures of a ride take far longer than anybody sees. */
+async function warmUp(race: Race): Promise<void> {
+  show.update(race, NEUTRAL_INPUT, 0)
+  await stage.rehearse()
+}
+
 async function travel(trip: Trip): Promise<void> {
   const { name, afterwards = 3 } = trip
   const playback = new Playback(show, trip)
   const { race } = playback
+  await warmUp(race)
   let due = -Infinity
   let closeUps = 0
   let wait = 0
@@ -136,6 +145,7 @@ async function lastScene(): Promise<void> {
   const film = new Epilogue()
   const race = film.next()
   show.enter(race)
+  await warmUp(race)
   const { player } = race
   const end = player.s + SCENERY
   for (let due = player.s; player.s < end;) {
@@ -171,7 +181,10 @@ async function leftovers(): Promise<number> {
   // The first time round makes a few things that are meant to stay.
   await comeAndGo()
   const before = await comeAndGo()
-  return await comeAndGo() - before
+  let after = before
+  for (let round = 0; round < ROUNDS; round += 1) after = await comeAndGo()
+  // What is in view at the end is never quite the same, so one or two more mean nothing. A real leftover adds up.
+  return Math.round((after - before) / ROUNDS)
 }
 
 /** Speakers and headphones run at different rates, and part of the sound has to match exactly. */
