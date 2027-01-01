@@ -20,6 +20,24 @@ test('never too few, even where that is not enough', () => {
   expect(pacer.struggling).toBe(true)
 })
 
+test('a very slow device does not have to wait', () => {
+  const pacer = new FramePacer()
+  // Six pictures a second, and two seconds later as smooth as it gets.
+  expect(play(pacer, { cost: 1 / 6, seconds: 2 })).toEqual({ scale: 0.5, rate: 24 })
+})
+
+test('a picture that comes late one time in five is not good enough', () => {
+  const pacer = new FramePacer()
+  for (let i = 0; i < 80; i += 1) pacer.note(i % 5 === 0 ? 1 / 30 : 1 / 60)
+  expect(pacer.scale).toBeLessThan(0.85)
+})
+
+test.each([['a hiccup', 0.6], ['a tab waking up', 5]])('%s is not mistaken for a slow device', (_, gap) => {
+  const pacer = new FramePacer()
+  for (let i = 0; i < 400; i += 1) pacer.note(i % 100 === 99 ? gap : 1 / 60)
+  expect(pacer.scale).toBe(1)
+})
+
 test('a slow start is forgiven', () => {
   const pacer = new FramePacer()
   play(pacer, { cost: 0, fastest: 1 / 20, seconds: 10 })
@@ -47,10 +65,4 @@ test('it settles down instead of see-sawing', () => {
   for (let i = 0; i < 10 * minute; i += 1) if (pacer.note(pacer.scale > 0.7 ? 1 / 40 : 1 / 60) && i > 5 * minute) late += 1
   expect(pacer.scale).toBeLessThanOrEqual(0.77)
   expect(late).toBeLessThan(5)
-})
-
-test('a tab waking up is not mistaken for a slow device', () => {
-  const pacer = new FramePacer()
-  for (let i = 0; i < 200; i += 1) pacer.note(5)
-  expect(pacer.scale).toBe(1)
 })

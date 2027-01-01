@@ -3,7 +3,7 @@ import type { Art } from './art'
 import { air, FURTHEST } from './atmosphere'
 import { createFilm, develop, hide, type Photo } from './photo'
 import { Post } from './post'
-import type { Quality } from './quality'
+import { sharpness, type Quality } from './quality'
 import { World } from './world'
 
 /** Pixels along each side of the picture that is only drawn to warm up. */
@@ -34,8 +34,7 @@ export class Stage {
   }
 
   resize(width: number, height: number, scale = 1): void {
-    const ratio = Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio) * scale
-    this.renderer.setPixelRatio(ratio)
+    this.renderer.setPixelRatio(sharpness(this.quality, width, height, window.devicePixelRatio || 1) * scale)
     this.renderer.setSize(width, height, false)
     this.fitPost()
     this.camera.aspect = width / height

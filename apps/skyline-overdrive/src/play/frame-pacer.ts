@@ -1,9 +1,17 @@
-import { clamp, damp } from '../sim/math'
+import { clamp } from '../sim/math'
 
-const TOO_SLOW = 1 / 47
-const SMOOTH = 1 / 56
+/** Most screens show 60 pictures a second. */
+const AIM = 1 / 60
+/** Pictures take this long when about one in six comes too late. */
+const TOO_SLOW = 1 / 52
+/** And this long when hardly any does. */
+const SMOOTH = 1 / 58
 const SMALLEST = 0.5
+/** Looks at how it went after this many pictures, or after this many seconds if they take very long. */
 const CHECK_EVERY = 40
+const CHECK_WITHIN = 1
+/** One careful step towards more pixels. */
+const A_BIT_MORE = 1.09
 const MOST_PATIENT = 200
 
 /**
@@ -15,8 +23,11 @@ export class FramePacer {
   scale = 1
   /** Set to hold the resolution still, for screenshots. */
   locked = false
-  private average = 1 / 60
   private frames = 0
+  private time = 0
+  private longest = 0
+  /** How long a frame took, the last time somebody looked. */
+  private average = AIM
   private smoothFor = 0
   /** Smooth checks in a row before trying more pixels. Doubles whenever trying turned out badly. */
   private patience = 3
@@ -28,30 +39,41 @@ export class FramePacer {
 
   /** Takes how long the last frame took. Returns true when the scale changed. */
   note(seconds: number): boolean {
-    // Long gaps are the tab waking up, not a slow device.
-    if (this.locked || seconds > 0.4) return false
-    this.average = damp(this.average, seconds, 5, seconds)
+    if (this.locked) return false
     this.frames += 1
-    if (this.frames < CHECK_EVERY) return false
+    this.time += seconds
+    this.longest = Math.max(this.longest, seconds)
+    // One hiccup or a tab waking up does not make a slow device, so the longest frame does not count.
+    const counted = this.time - this.longest
+    if (this.frames < CHECK_EVERY && counted < CHECK_WITHIN) return false
+    this.average = counted / (this.frames - 1)
     this.frames = 0
+    this.time = 0
+    this.longest = 0
     const before = this.scale
     if (before === 1) this.atFull = this.average
     // Quicker than it seemed able to be, so a slow start is over or a battery saver is off. Aim high again.
     if (this.average < this.limit * 0.7) this.limit = TOO_SLOW
-    if (this.average > this.limit) {
-      if (before > SMALLEST) this.ease(0.84)
-      else if (this.average > this.atFull * 0.9) this.accept()
-    } else if (this.average < SMOOTH && before < 1) {
+    if (this.average > this.limit) this.hurry()
+    else if (this.average < SMOOTH && before < 1) {
       this.smoothFor += 1
-      if (this.smoothFor >= this.patience) this.ease(1.09)
+      if (this.smoothFor >= this.patience) this.change(A_BIT_MORE)
     }
     return Math.abs(before - this.scale) > 0.01
   }
 
-  private ease(by: number): void {
-    const more = by > 1
-    if (!more && this.trying) this.patience = Math.min(MOST_PATIENT, this.patience * 2)
-    this.trying = more
+  /** Too slow. The later the pictures come, the bigger the step. */
+  private hurry(): void {
+    if (this.trying) {
+      // That was a bit too much, so back to where it was smooth.
+      this.patience = Math.min(MOST_PATIENT, this.patience * 2)
+      this.change(1 / A_BIT_MORE)
+    } else if (this.scale > SMALLEST) this.change(Math.min(0.84, Math.sqrt(AIM / this.average)))
+    else if (this.average > this.atFull * 0.9) this.accept()
+  }
+
+  private change(by: number): void {
+    this.trying = by > 1
     this.smoothFor = 0
     this.scale = clamp(this.scale * by, SMALLEST, 1)
   }

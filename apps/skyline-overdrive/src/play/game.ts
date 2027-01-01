@@ -262,7 +262,7 @@ export class Game {
       this.request = requestAnimationFrame(loop)
       const seconds = Math.max(0, (now - this.last) / 1000)
       this.last = now
-      if (this.pacer.note(seconds)) this.fit()
+      if (this.visible && this.pacer.note(seconds)) this.fit()
       this.step(Math.min(seconds, LONGEST_STEP))
       if (this.visible) this.stage.render()
     }
