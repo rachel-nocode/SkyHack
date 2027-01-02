@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm ci --prefix ../heartbrawl",
+  "buildCommand": "npm run build --prefix ../heartbrawl && cp -R ../heartbrawl/dist dist",
+  "outputDirectory": "dist"
+}
