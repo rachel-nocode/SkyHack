@@ -5,6 +5,8 @@
   pointer-events: none;
   text-shadow: var(--shade);
   animation: hud-in 0.5s ease-out 0.4s both;
+  /* The numbers in the top corners are measured in these. */
+  --step: 1vmin;
   /* How big the pause button is. Others make room for it. */
   --pause: clamp(38px, 5.6vmin, 58px);
   /* What stands at the bottom right: how wide the bars are, and the flame with room on both sides of it */
@@ -18,6 +20,13 @@
   --bar: clamp(108px, 30vmin, 170px);
   /* How big the button that strikes is. The others are arranged around it. */
   --strike: clamp(92px, 24vmin, 118px);
+}
+
+/* When a screen is not much wider than it is high, those numbers leave more room for the route between them. */
+@media (min-aspect-ratio: 23 / 20) {
+  .hud {
+    --step: min(1vmin, 0.6vw);
+  }
 }
 
 .hud.away {
@@ -94,7 +103,7 @@
 .place {
   display: flex;
   align-items: flex-start;
-  font: 900 clamp(46px, 11.2vmin, 108px) / 0.72 var(--heavy);
+  font: 900 clamp(46px, 11.2 * var(--step), 108px) / 0.72 var(--heavy);
   letter-spacing: -0.05em;
   transform-origin: 0 0;
 }
@@ -393,7 +402,7 @@
 
 .score > strong {
   display: block;
-  font: 900 clamp(24px, 5.2vmin, 52px) / 0.8 var(--heavy);
+  font: 900 clamp(24px, 5.2 * var(--step), 52px) / 0.8 var(--heavy);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.045em;
 }
@@ -1040,7 +1049,7 @@
 }
 
 .hud-touch .place {
-  font-size: clamp(38px, 11vmin, 70px);
+  font-size: clamp(38px, 11 * var(--step), 70px);
 }
 
 .hud-touch .dash {
@@ -1057,7 +1066,7 @@
 }
 
 .hud-touch .score > strong {
-  font-size: clamp(19px, 5.2vmin, 32px);
+  font-size: clamp(19px, 5.2 * var(--step), 32px);
 }
 
 .hud-touch .hud-talk {
