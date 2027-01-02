@@ -4,15 +4,15 @@ One home for all of Rachel's hackathon projects. Each project has its own folder
 
 | Project | Play it | What it is | Hackathon |
 |---|---|---|---|
-| [Skyline Overdrive](apps/skyline-overdrive) | [skyline-overdrive.vercel.app](https://skyline-overdrive.vercel.app) | Motorcycle combat on a highway above the clouds. Get a heart to the hospital while a gang tries to take it back. | Cloud9 x JetBrains "Sky's The Limit" 2026, Category 3: Event Mini Game |
+| [HeartBrawl](apps/heartbrawl) | [heartbrawl.vercel.app](https://heartbrawl.vercel.app) | Motorcycle combat on a highway above the clouds. Get a heart to the hospital while a gang tries to take it back. | Cloud9 x JetBrains "Sky's The Limit" 2026, Category 3: Event Mini Game |
 
-![Skyline Overdrive: a rider from behind, with a glowing heart in the box on the bike. A paper ticket hangs from it](apps/skyline-overdrive/public/preview.jpg)
+![HeartBrawl: a rider from behind, with a glowing heart in the box on the bike. A paper ticket hangs from it](apps/heartbrawl/public/preview.jpg)
 
 ## Run a project
 
 ```bash
 git clone https://github.com/rachel-nocode/SkyHack.git
-cd SkyHack/apps/skyline-overdrive
+cd SkyHack/apps/heartbrawl
 npm install
 npm run dev
 ```
@@ -36,7 +36,7 @@ You need [Node](https://nodejs.org) 22.12 or newer.
 ## Send a project to a hackathon
 
 1. Merge everything, then open the live website and try it once.
-2. Freeze it: `git tag skyline-overdrive-cloud9-2026 && git push origin skyline-overdrive-cloud9-2026`
+2. Freeze it: `git tag heartbrawl-cloud9-2026 && git push origin heartbrawl-cloud9-2026`
 3. Send the judges the website, this repo and the video.
 
 AI coding tools should read [AGENTS.md](AGENTS.md) before they change anything.

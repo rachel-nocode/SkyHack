@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#101418" />
+    <meta name="description" content="Get this heart to the hospital before it stops. Motorcycle combat on a highway above the clouds, free in your browser." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="%VITE_NAME%" />
+    <meta property="og:description" content="Get this heart to the hospital before it stops. Motorcycle combat on a highway above the clouds, free in your browser." />
+    <meta property="og:url" content="%VITE_SITE%" />
+    <meta property="og:image" content="%VITE_SITE%preview.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="/src/ui/favicon.svg" />
+    <!-- The start screen's photo and letters, asked for before the game's own code is here to ask. -->
+    <link rel="preload" as="image" href="/src/ui/backdrops/title-tall.webp" media="(max-aspect-ratio: 23/20)" />
+    <link rel="preload" as="image" href="/src/ui/backdrops/title-wide.webp" media="(min-aspect-ratio: 23/20)" />
+    <link rel="preload" as="font" type="font/woff2" href="/src/ui/fonts/archivo-black-expanded.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/src/ui/fonts/special-elite.woff2" crossorigin />
+    <title>%VITE_NAME%</title>
+    <style>
+      html, body { margin: 0; background: #101418; }
+    </style>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
