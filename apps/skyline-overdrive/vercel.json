@@ -1,10 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
-  "headers": [
-    {
-      "source": "/assets/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
-    }
-  ]
+  "installCommand": "npm ci --prefix ../heartbrawl",
+  "buildCommand": "npm run build --prefix ../heartbrawl && cp -R ../heartbrawl/dist dist",
+  "outputDirectory": "dist"
 }
